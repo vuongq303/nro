@@ -6,6 +6,7 @@ import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
 import nro.models.item.Item;
+import nro.models.npc.MagicTree;
 import nro.models.player.Player;
 import nro.models.player_system.Template;
 import nro.models.server.Manager;
@@ -66,11 +67,12 @@ public final class AdminItems {
             for (Shop shop : Manager.SHOPS) {
                 ItemShop item = shop.getItemShop(itemId);
                 if (item != null && !item.options.isEmpty()) {
-                    List<Item.ItemOption> defaults = new ArrayList<>();
-                    for (Item.ItemOption option : item.options) {
-                        defaults.add(createOption(option.optionTemplate.id, option.param));
-                    }
-                    return defaults;
+                    return item.options;
+                }
+            }
+            for (int tier = 0; tier < MagicTree.PEA_TEMP.length; tier++) {
+                if (MagicTree.PEA_TEMP[tier] == itemId) {
+                    return List.of(createOption(tier > 1 ? 2 : 48, MagicTree.PEA_PARAM[tier]));
                 }
             }
             return List.of(createOption(73, 0));

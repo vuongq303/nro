@@ -18,15 +18,21 @@ const state = {
   refreshTimer: 0,
   playerTimer: 0,
   itemTimer: 0,
+  recipientTimer: 0,
   toastTimer: 0,
   playerRequest: 0,
   itemRequest: 0,
+  recipientRequest: 0,
   rateRequest: 0,
   overviewBusy: false,
   playerRows: new Map(),
   selected: null,
   statsBaseline: {},
-  account: null
+  account: null,
+  catalogPage: 1,
+  giftItem: null,
+  recipient: null,
+  sendingGift: false
 };
 
 function setMessage(id, message = "", kind = "error") {
@@ -214,17 +220,8 @@ function select(player) {
   if (state.selected?.id === player.id) return;
   state.selected = player;
   state.statsBaseline = {};
-  clearTimeout(state.itemTimer);
-  ++state.itemRequest;
   byId("detail-empty").hidden = true;
   byId("details").hidden = false;
-  byId("item-query").value = "";
-  byId("item-results").hidden = true;
-  byId("item-results").replaceChildren();
-  byId("chosen-item").hidden = true;
-  setMessage("item-message");
-  setMessage("action-message");
-  giveForm.reset();
   activateTab(tabs[0]);
   for (const row of state.playerRows.values()) {
     row.button.setAttribute("aria-pressed", String(row.player.id === player.id));
@@ -262,37 +259,127 @@ for (const [index, tab] of tabs.entries()) {
   });
 }
 
-function showItems(items) {
-  const list = byId("item-results");
-  list.replaceChildren();
-  for (const item of items) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.textContent = item.name + " · ID " + item.id;
-    button.addEventListener("click", () => {
-      byId("item-id").value = String(item.id);
-      byId("chosen-item").textContent = "Đã chọn " + item.name;
-      byId("chosen-item").hidden = false;
-      byId("quantity").focus();
-    });
-    list.append(button);
-  }
-  list.hidden = !items.length;
-  setMessage("item-message", items.length ? "" : "Không tìm thấy vật phẩm.", "success");
+function showView(gifts) {
+  byId("players-view").hidden = gifts;
+  byId("gifts-view").hidden = !gifts;
+  byId("workspace-title").textContent = gifts ? "Tặng vật phẩm" : "Quản lý nhân vật";
+  byId(gifts ? "nav-gifts" : "nav-players").setAttribute("aria-current", "page");
+  byId(gifts ? "nav-players" : "nav-gifts").removeAttribute("aria-current");
+  byId(gifts ? "catalog-title" : "players-title").focus();
+  if (gifts) loadCatalog(state.catalogPage);
 }
 
-async function refreshItems(query) {
+function itemName(item) {
+  return item.name?.trim() || "Vật phẩm chưa đặt tên";
+}
+
+function updateGift() {
+  const item = state.giftItem;
+  const recipient = state.recipient;
+  byId("chosen-item").textContent = item ? itemName(item) + " · ID " + item.id : "Chọn vật phẩm trong danh mục";
+  byId("chosen-recipient").textContent = recipient ? recipient.name + " · ID " + recipient.id : "";
+  byId("recipient-card").hidden = !recipient;
+  byId("give-submit").disabled = state.sendingGift || !item || !recipient;
+  for (const row of byId("catalog-rows").rows) {
+    const selected = row.dataset.itemId === String(item?.id);
+    row.dataset.selected = String(selected);
+    row.querySelector("button").setAttribute("aria-pressed", String(selected));
+  }
+}
+
+function pickRecipient(player) {
+  state.recipient = player;
+  clearTimeout(state.recipientTimer);
+  ++state.recipientRequest;
+  byId("recipient-query").value = "";
+  byId("recipient-results").replaceChildren();
+  byId("recipient-results").hidden = true;
+  setMessage("recipient-message");
+  setMessage("gift-message");
+  updateGift();
+}
+
+function showItems(items, total, page, pageSize) {
+  const list = byId("catalog-rows");
+  list.replaceChildren();
+  for (const item of items) {
+    const row = list.insertRow();
+    row.dataset.itemId = String(item.id);
+    row.insertCell().textContent = String(item.id);
+    row.insertCell().textContent = itemName(item);
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "button secondary";
+    button.textContent = "Chọn";
+    button.setAttribute("aria-label", "Chọn " + itemName(item) + " ID " + item.id);
+    button.addEventListener("click", () => {
+      state.giftItem = item;
+      setMessage("gift-message");
+      updateGift();
+      byId(state.recipient ? "quantity" : "recipient-query").focus();
+    });
+    row.insertCell().append(button);
+  }
+  const lastPage = Math.max(1, Math.ceil(total / pageSize));
+  state.catalogPage = page;
+  byId("catalog-total").textContent = count(total) + " vật phẩm";
+  byId("catalog-range").textContent = total ? "Trang " + count(page) + " / " + count(lastPage) : "";
+  byId("catalog-table-wrap").hidden = !items.length;
+  byId("catalog-table-wrap").scrollTop = 0;
+  byId("catalog-prev").disabled = page <= 1;
+  byId("catalog-next").disabled = page >= lastPage;
+  setMessage("catalog-message", items.length ? "" : "Không tìm thấy vật phẩm.", "success");
+  updateGift();
+}
+
+async function loadCatalog(page = 1) {
   const lifetime = state.lifetime;
+  if (!lifetime) return;
   const version = ++state.itemRequest;
-  if (!lifetime || !query) return;
+  const query = byId("item-query").value.trim();
+  byId("catalog-table-wrap").hidden = true;
+  byId("catalog-prev").disabled = true;
+  byId("catalog-next").disabled = true;
+  byId("catalog-retry").hidden = true;
+  setMessage("catalog-message", "Đang tải danh mục…", "success");
   try {
-    const data = await api("/api/items?q=" + encodeURIComponent(query));
+    const data = await api("/api/items?q=" + encodeURIComponent(query) + "&page=" + page);
     if (state.lifetime === lifetime && version === state.itemRequest && byId("item-query").value.trim() === query) {
-      showItems(Array.isArray(data.items) ? data.items : []);
+      showItems(data.items, data.total, data.page, data.pageSize);
     }
   } catch (error) {
     if (state.lifetime === lifetime && version === state.itemRequest && error.name !== "AbortError") {
-      setMessage("item-message", failure(error));
+      setMessage("catalog-message", failure(error));
+      byId("catalog-retry").hidden = false;
+    }
+  }
+}
+
+async function loadRecipients(query) {
+  const lifetime = state.lifetime;
+  if (!lifetime) return;
+  const version = ++state.recipientRequest;
+  const results = byId("recipient-results");
+  setMessage("recipient-message", "Đang tìm nhân vật…", "success");
+  try {
+    const { players } = await api("/api/players?q=" + encodeURIComponent(query));
+    if (state.lifetime !== lifetime || version !== state.recipientRequest) return;
+    results.replaceChildren();
+    for (const player of players) {
+      const choice = document.createElement("button");
+      choice.type = "button";
+      choice.textContent = player.name + " · ID " + player.id + (player.online ? " · Online" : " · Offline");
+      choice.addEventListener("click", () => {
+        pickRecipient(player);
+        byId("quantity").focus();
+      });
+      results.append(choice);
+    }
+    results.hidden = !players.length;
+    setMessage("recipient-message", players.length ? "" : "Không tìm thấy nhân vật.", "success");
+  } catch (error) {
+    if (state.lifetime === lifetime && version === state.recipientRequest && error.name !== "AbortError") {
+      setMessage("recipient-message", failure(error));
     }
   }
 }
@@ -307,6 +394,7 @@ async function submit(form, path, body, messageId, done) {
   const button = form.querySelector('[type="submit"]');
   if (button.disabled) return;
   button.disabled = true;
+  if (form === giveForm) state.sendingGift = true;
   setMessage(messageId);
   const playerId = state.selected?.id;
   const messageStillRelevant = () => messageId !== "action-message" || state.selected?.id === playerId;
@@ -316,7 +404,7 @@ async function submit(form, path, body, messageId, done) {
     const message = data.message || "Thao tác thành công.";
     if (messageStillRelevant()) {
       setMessage(messageId, message, "success");
-      done(message);
+      done?.(message);
     } else {
       toast(message);
     }
@@ -326,7 +414,12 @@ async function submit(form, path, body, messageId, done) {
       setMessage(messageId, failure(error));
     }
   } finally {
-    button.disabled = false;
+    if (form === giveForm) {
+      state.sendingGift = false;
+      updateGift();
+    } else {
+      button.disabled = false;
+    }
   }
 }
 
@@ -336,33 +429,52 @@ byId("player-query").addEventListener("input", () => {
   state.playerTimer = setTimeout(refreshPlayers, 230);
 });
 
-byId("item-query").addEventListener("input", event => {
-  clearTimeout(state.itemTimer);
-  ++state.itemRequest;
-  const query = event.currentTarget.value.trim();
-  byId("item-results").hidden = true;
-  byId("item-results").replaceChildren();
-  setMessage("item-message");
-  if (query) state.itemTimer = setTimeout(() => refreshItems(query), 230);
+byId("nav-players").addEventListener("click", () => showView(false));
+byId("nav-gifts").addEventListener("click", () => showView(true));
+byId("gift-selected").addEventListener("click", () => {
+  if (!state.selected) return;
+  pickRecipient(state.selected);
+  showView(true);
 });
 
-byId("item-id").addEventListener("input", () => { byId("chosen-item").hidden = true; });
+byId("catalog-prev").addEventListener("click", () => loadCatalog(state.catalogPage - 1));
+byId("catalog-next").addEventListener("click", () => loadCatalog(state.catalogPage + 1));
+byId("catalog-retry").addEventListener("click", () => loadCatalog(state.catalogPage));
+byId("item-query").addEventListener("input", () => {
+  clearTimeout(state.itemTimer);
+  ++state.itemRequest;
+  state.catalogPage = 1;
+  byId("catalog-prev").disabled = true;
+  byId("catalog-next").disabled = true;
+  state.itemTimer = setTimeout(loadCatalog, 230);
+});
+
+byId("recipient-query").addEventListener("input", event => {
+  clearTimeout(state.recipientTimer);
+  ++state.recipientRequest;
+  const query = event.currentTarget.value.trim();
+  byId("recipient-results").hidden = true;
+  byId("recipient-results").replaceChildren();
+  setMessage("recipient-message");
+  if (query) state.recipientTimer = setTimeout(() => loadRecipients(query), 230);
+});
+byId("clear-recipient").addEventListener("click", () => {
+  pickRecipient(null);
+  byId("recipient-query").focus();
+});
 
 giveForm.addEventListener("submit", event => {
   event.preventDefault();
-  const player = state.selected;
-  if (!player) return;
-  const itemId = Number(byId("item-id").value);
+  const recipient = state.recipient;
+  const itemId = state.giftItem?.id;
+  if (!recipient || itemId === undefined) return;
   const quantity = Number(byId("quantity").value);
   const options = byId("item-options").value.trim();
-  if (!Number.isInteger(itemId) || itemId < 0 || itemId > 32767 || !Number.isInteger(quantity) || quantity < 1 || quantity > 100) {
-    setMessage("action-message", "Nhập ID hợp lệ và số lượng từ 1 đến 100.");
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100) {
+    setMessage("gift-message", "Nhập số lượng từ 1 đến 100.");
     return;
   }
-  submit(giveForm, playerPath(player, "give"), { itemId, quantity, options }, "action-message", () => {
-    giveForm.reset();
-    byId("chosen-item").hidden = true;
-  });
+  submit(giveForm, playerPath(recipient, "give"), { itemId, quantity, options }, "gift-message");
 });
 
 statsForm.addEventListener("submit", event => {
@@ -482,6 +594,7 @@ function startPolling() {
   if (state.lifetime) return;
   state.lifetime = new AbortController();
   refresh();
+  if (!byId("gifts-view").hidden) loadCatalog(state.catalogPage);
   state.refreshTimer = setInterval(refresh, 5000);
 }
 
@@ -492,6 +605,7 @@ window.addEventListener("pagehide", () => {
   clearInterval(state.refreshTimer);
   clearTimeout(state.playerTimer);
   clearTimeout(state.itemTimer);
+  clearTimeout(state.recipientTimer);
   clearTimeout(state.toastTimer);
 });
 

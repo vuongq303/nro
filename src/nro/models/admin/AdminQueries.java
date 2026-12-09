@@ -25,6 +25,9 @@ import java.sql.Types;
 
 public final class AdminQueries {
 
+    private static final int ITEM_PAGE_SIZE = 50;
+    private static final String ITEM_FILTER = " FROM item_template WHERE ? = '' OR id = ? OR LOCATE(?, name) > 0";
+
     private AdminQueries() {
     }
 
@@ -70,35 +73,59 @@ public final class AdminQueries {
         return result;
     }
 
-    public static JsonObject items(String query) throws SQLException {
+    public static JsonObject items(String query, int requestedPage) throws SQLException {
         String search = query == null ? "" : query.strip();
+        boolean numeric = search.matches("[+-]?[0-9]+");
+        Integer id = numeric ? parseId(search) : null;
         JsonArray items = new JsonArray();
-        String sql = """
-                SELECT id, name, gender, type
-                FROM item_template
-                WHERE ? = '' OR id = ? OR LOCATE(?, name) > 0
-                ORDER BY id
-                LIMIT 60
-                """;
-        try (Connection connection = LocalManager.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setString(1, search);
-            bindId(statement, 2, parseId(search));
-            statement.setString(3, search);
-            try (ResultSet rows = statement.executeQuery()) {
-                while (rows.next()) {
-                    JsonObject item = new JsonObject();
-                    item.addProperty("id", rows.getInt("id"));
-                    item.addProperty("name", rows.getString("name"));
-                    item.addProperty("gender", rows.getInt("gender"));
-                    item.addProperty("type", rows.getInt("type"));
-                    items.add(item);
+        long total;
+        int page;
+        try (Connection connection = LocalManager.getConnection()) {
+            // Keep the total and page rows from the same catalog snapshot.
+            connection.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);
+            connection.setAutoCommit(false);
+            try (PreparedStatement count = connection.prepareStatement("SELECT COUNT(*)" + ITEM_FILTER)) {
+                bindItemFilter(count, search, numeric, id);
+                try (ResultSet rows = count.executeQuery()) {
+                    rows.next();
+                    total = rows.getLong(1);
                 }
             }
+            long lastPage = Math.max(1, (total + ITEM_PAGE_SIZE - 1) / ITEM_PAGE_SIZE);
+            page = (int) Math.min(lastPage, Math.max(1, requestedPage));
+            if (total > 0) {
+                try (PreparedStatement statement = connection.prepareStatement(
+                        "SELECT id, name, gender, type" + ITEM_FILTER + " ORDER BY id LIMIT ? OFFSET ?")) {
+                    bindItemFilter(statement, search, numeric, id);
+                    statement.setInt(4, ITEM_PAGE_SIZE);
+                    statement.setLong(5, (long) (page - 1) * ITEM_PAGE_SIZE);
+                    try (ResultSet rows = statement.executeQuery()) {
+                        while (rows.next()) {
+                            JsonObject item = new JsonObject();
+                            item.addProperty("id", rows.getInt("id"));
+                            item.addProperty("name", rows.getString("name"));
+                            item.addProperty("gender", rows.getInt("gender"));
+                            item.addProperty("type", rows.getInt("type"));
+                            items.add(item);
+                        }
+                    }
+                }
+            }
+            connection.commit();
         }
         JsonObject result = new JsonObject();
         result.add("items", items);
+        result.addProperty("total", total);
+        result.addProperty("page", page);
+        result.addProperty("pageSize", ITEM_PAGE_SIZE);
         return result;
+    }
+
+    private static void bindItemFilter(PreparedStatement statement, String search, boolean numeric, Integer id)
+            throws SQLException {
+        statement.setString(1, search);
+        bindId(statement, 2, id);
+        statement.setString(3, numeric ? null : search);
     }
 
     private static JsonObject readPlayer(ResultSet rows) throws SQLException {

@@ -23,117 +23,165 @@
     <main class="workspace">
       <div class="page-header">
         <div>
-          <h1>Quản lý nhân vật</h1>
+          <h1 id="workspace-title">Quản lý nhân vật</h1>
           <p>Truy cập từ máy đang chạy máy chủ game.</p>
         </div>
         <div id="connection" class="status-pill" data-state="waiting" role="status"><span class="status-dot" aria-hidden="true"></span><span id="connection-text">Đang kết nối</span></div>
       </div>
       <p id="connection-help" class="connection-help" role="status" hidden>Máy chủ quản trị chưa phản hồi. Kiểm tra cửa sổ chạy máy chủ game. Trang sẽ thử lại sau vài giây.</p>
+      <nav class="workspace-nav" aria-label="Chức năng quản trị">
+        <button type="button" id="nav-players" aria-current="page" aria-controls="players-view">Nhân vật</button>
+        <button type="button" id="nav-gifts" aria-controls="gifts-view">Tặng vật phẩm</button>
+      </nav>
 
-      <section class="metrics" aria-label="Tổng quan máy chủ">
-        <article class="metric">
-          <span class="metric-icon online-icon" aria-hidden="true"><i></i><i></i><i></i></span>
-          <div><span class="metric-label">Đang online</span><strong id="online-count">—</strong></div>
-        </article>
-        <article class="metric">
-          <span class="metric-icon characters-icon" aria-hidden="true"><i></i><i></i></span>
-          <div><span class="metric-label">Tổng nhân vật</span><strong id="character-count">—</strong></div>
-        </article>
-        <article class="metric">
-          <span class="metric-icon server-icon" aria-hidden="true"><i></i><i></i></span>
-          <div><span class="metric-label">Máy chủ</span><strong id="server-name">—</strong></div>
-        </article>
-      </section>
-
-      <div class="work-grid">
-        <section class="panel player-panel" aria-labelledby="players-title">
-          <div class="panel-header">
-            <h2 id="players-title">Danh sách nhân vật</h2>
-            <span id="result-count" class="small-text"></span>
-          </div>
-          <div class="search-wrap">
-            <span class="search-icon" aria-hidden="true"></span>
-            <input id="player-query" type="search" autocomplete="off" placeholder="Tìm tên hoặc ID nhân vật" aria-label="Tìm tên hoặc ID nhân vật">
-          </div>
-          <div id="player-results" class="player-results" aria-label="Kết quả tìm kiếm"></div>
-          <p id="player-list-message" class="empty-list" role="status">Đang tải danh sách…</p>
+      <div id="players-view">
+        <section class="metrics" aria-label="Tổng quan máy chủ">
+          <article class="metric">
+            <span class="metric-icon online-icon" aria-hidden="true"><i></i><i></i><i></i></span>
+            <div><span class="metric-label">Đang online</span><strong id="online-count">—</strong></div>
+          </article>
+          <article class="metric">
+            <span class="metric-icon characters-icon" aria-hidden="true"><i></i><i></i></span>
+            <div><span class="metric-label">Tổng nhân vật</span><strong id="character-count">—</strong></div>
+          </article>
+          <article class="metric">
+            <span class="metric-icon server-icon" aria-hidden="true"><i></i><i></i></span>
+            <div><span class="metric-label">Máy chủ</span><strong id="server-name">—</strong></div>
+          </article>
         </section>
 
-        <section class="panel detail-panel" aria-labelledby="detail-title">
-          <div id="detail-empty" class="detail-empty">
-            <span class="metric-icon characters-icon" aria-hidden="true"><i></i><i></i></span>
-            <h2 id="detail-title">Chọn một nhân vật</h2>
-            <p>Tìm và chọn nhân vật trong danh sách để xem hoặc chỉnh sửa.</p>
-          </div>
-          <div id="details" hidden>
-            <div class="player-summary">
-              <span id="selected-initial" class="avatar large" aria-hidden="true"></span>
-              <div class="player-identity">
-                <h2 id="selected-name"></h2>
-                <p id="selected-id"></p>
-              </div>
-              <span id="selected-online" class="status-pill"><span class="status-dot" aria-hidden="true"></span><span id="selected-status-text"></span></span>
+        <div class="work-grid">
+          <section class="panel player-panel" aria-labelledby="players-title">
+            <div class="panel-header">
+              <h2 id="players-title" tabindex="-1">Danh sách nhân vật</h2>
+              <span id="result-count" class="small-text"></span>
             </div>
-            <div class="stat-summary">
-              <div><span>Sức mạnh</span><strong id="selected-power">—</strong></div>
-              <div><span>Vàng</span><strong id="selected-gold">—</strong></div>
-              <div><span>Tiềm năng</span><strong id="selected-potential">—</strong></div>
+            <div class="search-wrap">
+              <span class="search-icon" aria-hidden="true"></span>
+              <input id="player-query" type="search" autocomplete="off" placeholder="Tìm tên hoặc ID nhân vật" aria-label="Tìm tên hoặc ID nhân vật">
             </div>
-            <div class="tabs" role="tablist" aria-label="Thao tác nhân vật">
-              <button type="button" id="tab-give" role="tab" aria-controls="give-panel" aria-selected="true">Vật phẩm</button>
-              <button type="button" id="tab-stats" role="tab" aria-controls="stats-panel" aria-selected="false" tabindex="-1">Chỉ số</button>
-              <button type="button" id="tab-account" role="tab" aria-controls="account-panel" aria-selected="false" tabindex="-1">Tài khoản</button>
+            <div id="player-results" class="player-results" aria-label="Kết quả tìm kiếm"></div>
+            <p id="player-list-message" class="empty-list" role="status">Đang tải danh sách…</p>
+          </section>
+
+          <section class="panel detail-panel" aria-labelledby="detail-title">
+            <div id="detail-empty" class="detail-empty">
+              <span class="metric-icon characters-icon" aria-hidden="true"><i></i><i></i></span>
+              <h2 id="detail-title">Chọn một nhân vật</h2>
+              <p>Tìm và chọn nhân vật trong danh sách để xem hoặc chỉnh sửa.</p>
             </div>
-            <section id="give-panel" class="tab-panel" role="tabpanel" aria-labelledby="tab-give">
-              <h3>Phát vật phẩm</h3>
-              <label for="item-query">Tìm vật phẩm</label>
-              <div class="search-wrap">
-                <span class="search-icon" aria-hidden="true"></span>
-                <input id="item-query" type="search" autocomplete="off" placeholder="Nhập tên hoặc ID vật phẩm">
-              </div>
-              <div id="item-results" class="item-results" aria-label="Vật phẩm tìm được" hidden></div>
-              <p id="item-message" class="small-text" role="status" hidden></p>
-              <form id="give-form" class="action-form">
-                <div class="form-grid">
-                  <div><label for="item-id">ID vật phẩm</label><input id="item-id" name="itemId" inputmode="numeric" pattern="[0-9]+" required></div>
-                  <div><label for="quantity">Số lượng</label><input id="quantity" name="quantity" inputmode="numeric" pattern="[0-9]+" value="1" required></div>
+            <div id="details" hidden>
+              <div class="player-summary">
+                <span id="selected-initial" class="avatar large" aria-hidden="true"></span>
+                <div class="player-identity">
+                  <h2 id="selected-name"></h2>
+                  <p id="selected-id"></p>
                 </div>
-                <p id="chosen-item" class="small-text" hidden></p>
-                <label for="item-options">Chỉ số vật phẩm <span class="small-text">(không bắt buộc)</span></label>
-                <input id="item-options" name="options" placeholder="47:800 21:15" maxlength="400" autocomplete="off" aria-describedby="option-format">
-                <p id="option-format" class="small-text">Nhập theo dạng ID:giá trị, cách nhau bằng dấu cách.</p>
-                <button type="submit" class="button primary">Phát vật phẩm</button>
-              </form>
-            </section>
-            <section id="stats-panel" class="tab-panel" role="tabpanel" aria-labelledby="tab-stats" hidden>
-              <h3>Chỉnh chỉ số</h3>
-              <form id="stats-form" class="action-form">
-                <div class="form-grid">
-                  <div><label for="stat-gold">Vàng</label><input id="stat-gold" name="gold" inputmode="numeric" pattern="[0-9]+"></div>
-                  <div><label for="stat-gem">Ngọc</label><input id="stat-gem" name="gem" inputmode="numeric" pattern="[0-9]+"></div>
-                  <div><label for="stat-ruby">Hồng ngọc</label><input id="stat-ruby" name="ruby" inputmode="numeric" pattern="[0-9]+"></div>
-                  <div><label for="stat-event-point">Điểm sự kiện</label><input id="stat-event-point" name="eventPoint" inputmode="numeric" pattern="[0-9]+"></div>
-                  <div><label for="stat-power">Sức mạnh</label><input id="stat-power" name="power" inputmode="numeric" pattern="[0-9]+"></div>
-                  <div><label for="stat-potential">Tiềm năng</label><input id="stat-potential" name="potential" inputmode="numeric" pattern="[0-9]+"></div>
-                  <div><label for="stat-pet">Sức mạnh đệ tử</label><input id="stat-pet" name="petPower" inputmode="numeric" pattern="[0-9]+"></div>
-                  <div><label for="stat-task">ID nhiệm vụ</label><input id="stat-task" name="taskId" inputmode="numeric" pattern="[0-9]+"></div>
-                  <div><label for="stat-task-index">Bước nhiệm vụ</label><input id="stat-task-index" name="taskIndex" inputmode="numeric" pattern="[0-9]+"></div>
-                </div>
-                <p class="small-text">Đổi ID nhiệm vụ sẽ đưa tiến độ về bước 0 nếu bạn chưa chọn bước khác.</p>
-                <button type="submit" class="button primary">Lưu thay đổi</button>
-              </form>
-            </section>
-            <section id="account-panel" class="tab-panel" role="tabpanel" aria-labelledby="tab-account" hidden>
-              <h3>Điều khiển tài khoản</h3>
-              <p id="account-status" class="account-status"></p>
-              <div class="account-actions">
-                <button type="button" class="button secondary" id="kick-player">Ngắt kết nối</button>
-                <button type="button" class="button danger" id="ban-player">Khóa tài khoản</button>
-                <button type="button" class="button secondary" id="unban-player">Mở khóa tài khoản</button>
+                <span id="selected-online" class="status-pill"><span class="status-dot" aria-hidden="true"></span><span id="selected-status-text"></span></span>
               </div>
-            </section>
-            <p id="action-message" class="form-message action-message" role="status" hidden></p>
+              <div class="stat-summary">
+                <div><span>Sức mạnh</span><strong id="selected-power">—</strong></div>
+                <div><span>Vàng</span><strong id="selected-gold">—</strong></div>
+                <div><span>Tiềm năng</span><strong id="selected-potential">—</strong></div>
+              </div>
+              <div class="detail-actions">
+                <div class="tabs" role="tablist" aria-label="Thao tác nhân vật">
+                  <button type="button" id="tab-stats" role="tab" aria-controls="stats-panel" aria-selected="true">Chỉ số</button>
+                  <button type="button" id="tab-account" role="tab" aria-controls="account-panel" aria-selected="false" tabindex="-1">Tài khoản</button>
+                </div>
+                <button type="button" id="gift-selected" class="button secondary">Tặng vật phẩm</button>
+              </div>
+              <section id="stats-panel" class="tab-panel" role="tabpanel" aria-labelledby="tab-stats">
+                <h3>Chỉnh chỉ số</h3>
+                <form id="stats-form" class="action-form">
+                  <div class="form-grid">
+                    <div><label for="stat-gold">Vàng</label><input id="stat-gold" name="gold" inputmode="numeric" pattern="[0-9]+"></div>
+                    <div><label for="stat-gem">Ngọc</label><input id="stat-gem" name="gem" inputmode="numeric" pattern="[0-9]+"></div>
+                    <div><label for="stat-ruby">Hồng ngọc</label><input id="stat-ruby" name="ruby" inputmode="numeric" pattern="[0-9]+"></div>
+                    <div><label for="stat-event-point">Điểm sự kiện</label><input id="stat-event-point" name="eventPoint" inputmode="numeric" pattern="[0-9]+"></div>
+                    <div><label for="stat-power">Sức mạnh</label><input id="stat-power" name="power" inputmode="numeric" pattern="[0-9]+"></div>
+                    <div><label for="stat-potential">Tiềm năng</label><input id="stat-potential" name="potential" inputmode="numeric" pattern="[0-9]+"></div>
+                    <div><label for="stat-pet">Sức mạnh đệ tử</label><input id="stat-pet" name="petPower" inputmode="numeric" pattern="[0-9]+"></div>
+                    <div><label for="stat-task">ID nhiệm vụ</label><input id="stat-task" name="taskId" inputmode="numeric" pattern="[0-9]+"></div>
+                    <div><label for="stat-task-index">Bước nhiệm vụ</label><input id="stat-task-index" name="taskIndex" inputmode="numeric" pattern="[0-9]+"></div>
+                  </div>
+                  <p class="small-text">Đổi ID nhiệm vụ sẽ đưa tiến độ về bước 0 nếu bạn chưa chọn bước khác.</p>
+                  <button type="submit" class="button primary">Lưu thay đổi</button>
+                </form>
+              </section>
+              <section id="account-panel" class="tab-panel" role="tabpanel" aria-labelledby="tab-account" hidden>
+                <h3>Điều khiển tài khoản</h3>
+                <p id="account-status" class="account-status"></p>
+                <div class="account-actions">
+                  <button type="button" class="button secondary" id="kick-player">Ngắt kết nối</button>
+                  <button type="button" class="button danger" id="ban-player">Khóa tài khoản</button>
+                  <button type="button" class="button secondary" id="unban-player">Mở khóa tài khoản</button>
+                </div>
+              </section>
+              <p id="action-message" class="form-message action-message" role="status" hidden></p>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <div id="gifts-view" class="gift-grid" hidden>
+        <section class="panel catalog-panel" aria-labelledby="catalog-title">
+          <div class="panel-header">
+            <h2 id="catalog-title" tabindex="-1">Danh mục vật phẩm</h2>
+            <span id="catalog-total" class="small-text" aria-live="polite"></span>
           </div>
+          <div class="search-wrap catalog-search">
+            <span class="search-icon" aria-hidden="true"></span>
+            <input id="item-query" type="search" autocomplete="off" placeholder="Tìm tên hoặc ID vật phẩm" aria-label="Tìm tên hoặc ID vật phẩm">
+          </div>
+          <p id="catalog-message" class="empty-list" role="status" hidden></p>
+          <div class="catalog-pagination" aria-label="Phân trang danh mục">
+            <span id="catalog-range" class="small-text" aria-live="polite"></span>
+            <div class="pagination-buttons">
+              <button type="button" id="catalog-retry" class="button secondary" hidden>Tải lại</button>
+              <button type="button" id="catalog-prev" class="button secondary" disabled>Trang trước</button>
+              <button type="button" id="catalog-next" class="button secondary" disabled>Trang sau</button>
+            </div>
+          </div>
+          <div id="catalog-table-wrap" class="catalog-table-wrap" role="region" aria-label="Danh sách vật phẩm" tabindex="0">
+            <table class="catalog-table" aria-labelledby="catalog-title">
+              <thead><tr><th scope="col">ID</th><th scope="col">Tên vật phẩm</th><th scope="col">Hành động</th></tr></thead>
+              <tbody id="catalog-rows"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel gift-panel" aria-labelledby="gift-title">
+          <div class="panel-header"><h2 id="gift-title">Tặng vật phẩm</h2></div>
+          <form id="give-form" class="gift-form">
+            <div class="gift-selection">
+              <span class="metric-label">Vật phẩm đã chọn</span>
+              <strong id="chosen-item" class="chosen-item" aria-live="polite">Chọn vật phẩm trong danh mục</strong>
+            </div>
+            <label for="recipient-query">Tìm người nhận</label>
+            <div class="search-wrap">
+              <span class="search-icon" aria-hidden="true"></span>
+              <input id="recipient-query" type="search" placeholder="Tên hoặc ID nhân vật" autocomplete="off" aria-controls="recipient-results">
+            </div>
+            <div id="recipient-results" class="recipient-results" aria-label="Danh sách người nhận" hidden></div>
+            <p id="recipient-message" class="small-text" role="status" hidden></p>
+            <div class="gift-selection" id="recipient-card" hidden>
+              <div>
+                <span class="metric-label">Người nhận</span>
+                <strong id="chosen-recipient" class="chosen-item" aria-live="polite"></strong>
+              </div>
+              <button type="button" id="clear-recipient" class="button quiet">Bỏ chọn</button>
+            </div>
+            <div class="gift-quantity">
+              <label for="quantity">Số lượng</label>
+              <input id="quantity" name="quantity" type="number" min="1" max="100" step="1" inputmode="numeric" value="1" required>
+            </div>
+            <label for="item-options">Chỉ số vật phẩm <span class="small-text">(không bắt buộc)</span></label>
+            <input id="item-options" name="options" placeholder="47:800 21:15" maxlength="400" autocomplete="off" aria-describedby="option-format">
+            <p id="option-format" class="small-text">Nhập theo dạng ID:giá trị, cách nhau bằng dấu cách.</p>
+            <button type="submit" id="give-submit" class="button primary" disabled>Tặng vật phẩm</button>
+            <p id="gift-message" class="form-message" role="status" hidden></p>
+          </form>
         </section>
       </div>
     </main>

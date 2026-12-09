@@ -139,7 +139,7 @@ public final class AdminWeb {
                     result = AdminQueries.players(search(exchange));
                 }
             }
-            case "/api/items" -> result = AdminQueries.items(search(exchange));
+            case "/api/items" -> result = AdminQueries.items(search(exchange), itemPage(exchange));
             case "/api/rate" -> {
                 result = new JsonObject();
                 result.addProperty("rate", Manager.RATE_EXP_SERVER);
@@ -194,11 +194,34 @@ public final class AdminWeb {
     }
 
     private static String search(HttpExchange exchange) {
-        String query = exchange.getRequestURI().getRawQuery();
-        if (query == null || !query.startsWith("q=")) return "";
-        String value = URLDecoder.decode(query.substring(2), StandardCharsets.UTF_8);
+        String value = queryParameter(exchange, "q");
         if (value.length() > 100) throw new IllegalArgumentException("Từ khóa quá dài.");
         return value;
+    }
+
+    private static int itemPage(HttpExchange exchange) {
+        String value = queryParameter(exchange, "page");
+        if (value.isEmpty()) return 1;
+        try {
+            if (value.matches("[0-9]+")) {
+                int page = Integer.parseInt(value);
+                if (page > 0) return page;
+            }
+        } catch (NumberFormatException ignored) {
+        }
+        throw new IllegalArgumentException("Số trang phải là số nguyên dương.");
+    }
+
+    private static String queryParameter(HttpExchange exchange, String name) {
+        String query = exchange.getRequestURI().getRawQuery();
+        if (query == null) return "";
+        for (String part : query.split("&")) {
+            String[] parameter = part.split("=", 2);
+            if (name.equals(URLDecoder.decode(parameter[0], StandardCharsets.UTF_8))) {
+                return parameter.length == 2 ? URLDecoder.decode(parameter[1], StandardCharsets.UTF_8) : "";
+            }
+        }
+        return "";
     }
 
     private static void serveAsset(HttpExchange exchange, String method, String path) throws IOException {
