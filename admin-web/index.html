@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Quản trị Ngọc Rồng</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main id="login-view" class="login-view">
+    <section class="login-card" aria-labelledby="login-title">
+      <div class="brand-mark" aria-hidden="true">NR</div>
+      <h1 id="login-title">Quản trị Ngọc Rồng</h1>
+      <p>Nhập mật khẩu quản trị để kết nối với máy chủ.</p>
+      <form id="login-form">
+        <label for="password">Mật khẩu quản trị</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required autofocus>
+        <button type="submit" class="button primary">Kết nối</button>
+        <p id="login-error" class="form-message" role="status" hidden></p>
+      </form>
+    </section>
+  </main>
+
+  <div id="dashboard" hidden>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand"><span class="brand-mark" aria-hidden="true">NR</span> <span>Quản trị Ngọc Rồng</span></div>
+        <div class="header-actions">
+          <button type="button" class="button secondary" id="open-rate">Hệ số EXP</button>
+          <button type="button" class="button secondary" id="open-announce">Thông báo</button>
+          <button type="button" class="button quiet" id="logout">Đăng xuất</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <div class="page-header">
+        <div>
+          <h1>Quản lý nhân vật</h1>
+          <p>Theo dõi người chơi và thao tác trên máy chủ.</p>
+        </div>
+        <div id="connection" class="status-pill" data-state="waiting" role="status"><span class="status-dot" aria-hidden="true"></span><span id="connection-text">Đang kết nối</span></div>
+      </div>
+
+      <section class="metrics" aria-label="Tổng quan máy chủ">
+        <article class="metric">
+          <span class="metric-icon online-icon" aria-hidden="true"><i></i><i></i><i></i></span>
+          <div><span class="metric-label">Đang online</span><strong id="online-count">—</strong></div>
+        </article>
+        <article class="metric">
+          <span class="metric-icon characters-icon" aria-hidden="true"><i></i><i></i></span>
+          <div><span class="metric-label">Tổng nhân vật</span><strong id="character-count">—</strong></div>
+        </article>
+        <article class="metric">
+          <span class="metric-icon server-icon" aria-hidden="true"><i></i><i></i></span>
+          <div><span class="metric-label">Máy chủ</span><strong id="server-name">—</strong></div>
+        </article>
+      </section>
+
+      <div class="work-grid">
+        <section class="panel player-panel" aria-labelledby="players-title">
+          <div class="panel-header">
+            <h2 id="players-title">Danh sách nhân vật</h2>
+            <span id="result-count" class="small-text"></span>
+          </div>
+          <div class="search-wrap">
+            <span class="search-icon" aria-hidden="true"></span>
+            <input id="player-query" type="search" autocomplete="off" placeholder="Tìm tên hoặc ID nhân vật" aria-label="Tìm tên hoặc ID nhân vật">
+          </div>
+          <div id="player-results" class="player-results" aria-label="Kết quả tìm kiếm"></div>
+          <p id="player-list-message" class="empty-list" role="status">Đang tải danh sách…</p>
+        </section>
+
+        <section class="panel detail-panel" aria-labelledby="detail-title">
+          <div id="detail-empty" class="detail-empty">
+            <span class="metric-icon characters-icon" aria-hidden="true"><i></i><i></i></span>
+            <h2 id="detail-title">Chọn một nhân vật</h2>
+            <p>Tìm và chọn nhân vật trong danh sách để xem hoặc chỉnh sửa.</p>
+          </div>
+          <div id="details" hidden>
+            <div class="player-summary">
+              <span id="selected-initial" class="avatar large" aria-hidden="true"></span>
+              <div class="player-identity">
+                <h2 id="selected-name"></h2>
+                <p id="selected-id"></p>
+              </div>
+              <span id="selected-online" class="status-pill"><span class="status-dot" aria-hidden="true"></span><span id="selected-status-text"></span></span>
+            </div>
+            <div class="stat-summary">
+              <div><span>Sức mạnh</span><strong id="selected-power">—</strong></div>
+              <div><span>Vàng</span><strong id="selected-gold">—</strong></div>
+              <div><span>Tiềm năng</span><strong id="selected-potential">—</strong></div>
+            </div>
+            <div class="tabs" role="tablist" aria-label="Thao tác nhân vật">
+              <button type="button" id="tab-give" role="tab" aria-controls="give-panel" aria-selected="true">Vật phẩm</button>
+              <button type="button" id="tab-stats" role="tab" aria-controls="stats-panel" aria-selected="false" tabindex="-1">Chỉ số</button>
+              <button type="button" id="tab-account" role="tab" aria-controls="account-panel" aria-selected="false" tabindex="-1">Tài khoản</button>
+            </div>
+            <section id="give-panel" class="tab-panel" role="tabpanel" aria-labelledby="tab-give">
+              <h3>Phát vật phẩm</h3>
+              <label for="item-query">Tìm vật phẩm</label>
+              <div class="search-wrap">
+                <span class="search-icon" aria-hidden="true"></span>
+                <input id="item-query" type="search" autocomplete="off" placeholder="Nhập tên hoặc ID vật phẩm">
+              </div>
+              <div id="item-results" class="item-results" aria-label="Vật phẩm tìm được" hidden></div>
+              <p id="item-message" class="small-text" role="status" hidden></p>
+              <form id="give-form" class="action-form">
+                <div class="form-grid">
+                  <div><label for="item-id">ID vật phẩm</label><input id="item-id" name="itemId" inputmode="numeric" pattern="[0-9]+" required></div>
+                  <div><label for="quantity">Số lượng</label><input id="quantity" name="quantity" inputmode="numeric" pattern="[0-9]+" value="1" required></div>
+                </div>
+                <p id="chosen-item" class="small-text" hidden></p>
+                <label for="item-options">Chỉ số vật phẩm <span class="small-text">(không bắt buộc)</span></label>
+                <input id="item-options" name="options" placeholder="47:800 21:15" maxlength="400" autocomplete="off" aria-describedby="option-format">
+                <p id="option-format" class="small-text">Nhập theo dạng ID:giá trị, cách nhau bằng dấu cách.</p>
+                <button type="submit" class="button primary">Phát vật phẩm</button>
+              </form>
+            </section>
+            <section id="stats-panel" class="tab-panel" role="tabpanel" aria-labelledby="tab-stats" hidden>
+              <h3>Chỉnh chỉ số</h3>
+              <form id="stats-form" class="action-form">
+                <div class="form-grid">
+                  <div><label for="stat-gold">Vàng</label><input id="stat-gold" name="gold" inputmode="numeric" pattern="[0-9]+"></div>
+                  <div><label for="stat-gem">Ngọc</label><input id="stat-gem" name="gem" inputmode="numeric" pattern="[0-9]+"></div>
+                  <div><label for="stat-ruby">Hồng ngọc</label><input id="stat-ruby" name="ruby" inputmode="numeric" pattern="[0-9]+"></div>
+                  <div><label for="stat-event-point">Điểm sự kiện</label><input id="stat-event-point" name="eventPoint" inputmode="numeric" pattern="[0-9]+"></div>
+                  <div><label for="stat-power">Sức mạnh</label><input id="stat-power" name="power" inputmode="numeric" pattern="[0-9]+"></div>
+                  <div><label for="stat-potential">Tiềm năng</label><input id="stat-potential" name="potential" inputmode="numeric" pattern="[0-9]+"></div>
+                  <div><label for="stat-pet">Sức mạnh đệ tử</label><input id="stat-pet" name="petPower" inputmode="numeric" pattern="[0-9]+"></div>
+                  <div><label for="stat-task">ID nhiệm vụ</label><input id="stat-task" name="taskId" inputmode="numeric" pattern="[0-9]+"></div>
+                  <div><label for="stat-task-index">Bước nhiệm vụ</label><input id="stat-task-index" name="taskIndex" inputmode="numeric" pattern="[0-9]+"></div>
+                </div>
+                <p class="small-text">Đổi ID nhiệm vụ sẽ đưa tiến độ về bước 0 nếu bạn chưa chọn bước khác.</p>
+                <button type="submit" class="button primary">Lưu thay đổi</button>
+              </form>
+            </section>
+            <section id="account-panel" class="tab-panel" role="tabpanel" aria-labelledby="tab-account" hidden>
+              <h3>Điều khiển tài khoản</h3>
+              <p id="account-status" class="account-status"></p>
+              <div class="account-actions">
+                <button type="button" class="button secondary" id="kick-player">Ngắt kết nối</button>
+                <button type="button" class="button danger" id="ban-player">Khóa tài khoản</button>
+                <button type="button" class="button secondary" id="unban-player">Mở khóa tài khoản</button>
+              </div>
+            </section>
+            <p id="action-message" class="form-message action-message" role="status" hidden></p>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <dialog id="rate-dialog" aria-labelledby="rate-title">
+    <form id="rate-form">
+      <h2 id="rate-title">Hệ số EXP</h2>
+      <p class="dialog-description">Mức mới áp dụng đến khi máy chủ khởi động lại.</p>
+      <label for="rate">Hệ số từ 1 đến 127</label>
+      <input id="rate" name="rate" type="number" min="1" max="127" step="1" inputmode="numeric" required>
+      <p id="rate-message" class="form-message" role="status" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" class="button quiet" id="close-rate">Hủy</button>
+        <button type="submit" class="button primary">Lưu hệ số</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="announce-dialog" aria-labelledby="announce-title">
+    <form id="announce-form">
+      <h2 id="announce-title">Thông báo toàn máy chủ</h2>
+      <label for="announcement">Nội dung thông báo</label>
+      <textarea id="announcement" name="message" rows="4" maxlength="500" required></textarea>
+      <p id="announce-message" class="form-message" role="status" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" class="button quiet" id="close-announce">Hủy</button>
+        <button type="submit" class="button primary">Gửi thông báo</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="account-dialog" aria-labelledby="confirm-title">
+    <form id="account-form">
+      <h2 id="confirm-title"></h2>
+      <p id="confirm-text"></p>
+      <p id="confirm-message" class="form-message" role="status" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" class="button quiet" id="close-account">Hủy</button>
+        <button type="submit" class="button danger">Xác nhận</button>
+      </div>
+    </form>
+  </dialog>
+
+  <p id="global-message" class="toast" role="status" hidden></p>
+</body>
+</html>

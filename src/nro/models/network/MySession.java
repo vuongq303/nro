@@ -92,6 +92,12 @@ public class MySession extends Session {
     }
 
     public void login(String username, String password) {
+        synchronized (Client.PLAYER_STATE_LOCK) {
+            loginWithPlayerStateLock(username, password);
+        }
+    }
+
+    private void loginWithPlayerStateLock(String username, String password) {
         AntiLogin al = ANTILOGIN.get(this.ipAddress);
         if (al == null) {
             al = new AntiLogin();

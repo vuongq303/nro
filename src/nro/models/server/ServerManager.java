@@ -5,6 +5,7 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import nro.models.admin.AdminWeb;
 import nro.models.database.HistoryTransactionDAO;
 import nro.models.boss.Boss_Manager.BossManager;
 import nro.models.boss.Boss_Manager.OtherBossManager;
@@ -140,6 +141,7 @@ public class ServerManager {
             new Thread(ConSoMayManGem.gI(), "ConSoMayManGemThread").start();
 
             startTopUpdater();
+            AdminWeb.start();
         } catch (Exception e) {
             Logger.logException(this.getClass(), e);
         }
@@ -276,6 +278,7 @@ public class ServerManager {
 
     public void close() {
         isRunning = false;
+        AdminWeb.stop();
         try {
             ClanService.gI().close();
         } catch (Exception e) {

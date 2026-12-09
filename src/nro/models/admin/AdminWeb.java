@@ -1,0 +1,223 @@
+package nro.models.admin;
+
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
+import com.google.gson.JsonParser;
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+import nro.models.server.Client;
+import nro.models.server.Manager;
+import nro.models.utils.Logger;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.InetSocketAddress;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.sql.SQLException;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+public final class AdminWeb {
+
+    private static final int MAX_BODY_SIZE = 8192;
+    private static final Pattern ADMIN_TOKEN = Pattern.compile("[A-Za-z0-9]{16,}");
+    private static final Pattern PLAYER_ACTION = Pattern.compile("/api/players/([1-9][0-9]*)/(give|stats|account)");
+    private static final Map<String, Asset> ASSETS = Map.of(
+            "/", new Asset("index.html", "text/html; charset=utf-8"),
+            "/index.html", new Asset("index.html", "text/html; charset=utf-8"),
+            "/styles.css", new Asset("styles.css", "text/css; charset=utf-8"),
+            "/app.js", new Asset("app.js", "text/javascript; charset=utf-8"));
+
+    private static HttpServer server;
+
+    private AdminWeb() {
+    }
+
+    public static synchronized void start() {
+        String token = System.getenv("NRO_ADMIN_TOKEN");
+        if (token == null || token.isBlank() || server != null) {
+            return;
+        }
+        if (!ADMIN_TOKEN.matcher(token).matches()) {
+            Logger.error("Admin web: NRO_ADMIN_TOKEN cần ít nhất 16 ký tự gồm chữ cái Latin và chữ số.\n");
+            return;
+        }
+
+        try {
+            String value = System.getenv("NRO_ADMIN_PORT");
+            int port = value == null || value.isBlank() ? 8090 : Integer.parseInt(value);
+            if (port < 1 || port > 65535) throw new IllegalArgumentException();
+            byte[] expected = ("Bearer " + token).getBytes(StandardCharsets.UTF_8);
+            HttpServer listener = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 16);
+            listener.createContext("/", exchange -> handle(exchange, expected));
+            listener.start();
+            server = listener;
+            Logger.success("Admin web: http://127.0.0.1:" + port + "\n");
+        } catch (IOException | IllegalArgumentException e) {
+            Logger.error("Admin web không khởi động được. Kiểm tra NRO_ADMIN_PORT và cổng đang sử dụng.\n");
+        }
+    }
+
+    public static synchronized void stop() {
+        if (server != null) {
+            server.stop(0);
+            server = null;
+        }
+    }
+
+    private static void handle(HttpExchange exchange, byte[] expected) throws IOException {
+        try (exchange) {
+            exchange.getResponseHeaders().set("Cache-Control", "no-store");
+            exchange.getResponseHeaders().set("X-Content-Type-Options", "nosniff");
+            exchange.getResponseHeaders().set("Referrer-Policy", "no-referrer");
+            exchange.getResponseHeaders().set("Content-Security-Policy",
+                    "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
+            String path = exchange.getRequestURI().getPath();
+            String method = exchange.getRequestMethod();
+            if (!path.startsWith("/api/")) {
+                serveAsset(exchange, method, path);
+                return;
+            }
+
+            String auth = exchange.getRequestHeaders().getFirst("Authorization");
+            if (auth == null || !MessageDigest.isEqual(expected, auth.getBytes(StandardCharsets.UTF_8))) {
+                reply(exchange, 401, jsonText("error", "Khóa quản trị không đúng."));
+                return;
+            }
+
+            try {
+                if ("GET".equals(method)) {
+                    readApi(exchange, path);
+                } else if ("POST".equals(method)) {
+                    writeApi(exchange, path);
+                } else {
+                    reply(exchange, 405, jsonText("error", "Phương thức không được hỗ trợ."));
+                }
+            } catch (IllegalArgumentException | JsonParseException e) {
+                String message = e instanceof JsonParseException ? "Dữ liệu JSON không hợp lệ." : e.getMessage();
+                reply(exchange, 400, jsonText("error", message));
+            } catch (SQLException e) {
+                Logger.error("Admin web: lỗi cơ sở dữ liệu (" + e.getSQLState() + ").\n");
+                reply(exchange, 500, jsonText("error", "Thao tác cơ sở dữ liệu thất bại. Hãy kiểm tra log server."));
+            } catch (RuntimeException e) {
+                Logger.error("Admin web: " + e.getClass().getSimpleName() + ".\n");
+                reply(exchange, 500, jsonText("error", "Server không xử lý được thao tác."));
+            }
+        }
+    }
+
+    private static void readApi(HttpExchange exchange, String path) throws IOException, SQLException {
+        JsonObject result;
+        switch (path) {
+            case "/api/overview" -> {
+                synchronized (Client.PLAYER_STATE_LOCK) {
+                    result = AdminQueries.overview();
+                }
+            }
+            case "/api/players" -> {
+                synchronized (Client.PLAYER_STATE_LOCK) {
+                    result = AdminQueries.players(search(exchange));
+                }
+            }
+            case "/api/items" -> result = AdminQueries.items(search(exchange));
+            case "/api/rate" -> {
+                result = new JsonObject();
+                result.addProperty("rate", Manager.RATE_EXP_SERVER);
+            }
+            default -> {
+                reply(exchange, 404, jsonText("error", "Không tìm thấy chức năng."));
+                return;
+            }
+        }
+        reply(exchange, 200, result);
+    }
+
+    private static void writeApi(HttpExchange exchange, String path) throws IOException, SQLException {
+        Matcher match = PLAYER_ACTION.matcher(path);
+        if (!match.matches() && !"/api/announce".equals(path) && !"/api/rate".equals(path)) {
+            reply(exchange, 404, jsonText("error", "Không tìm thấy chức năng."));
+            return;
+        }
+        JsonObject body = readBody(exchange);
+        String result;
+        if ("/api/announce".equals(path)) {
+            result = AdminOperations.announce(body);
+        } else if ("/api/rate".equals(path)) {
+            int rate = AdminOperations.integer(body, "rate", Byte.MAX_VALUE);
+            if (rate < 1) throw new IllegalArgumentException("Hệ số phải từ 1 đến 127.");
+            Manager.RATE_EXP_SERVER = (byte) rate;
+            Logger.log(Logger.YELLOW, "[Admin web] set EXP rate to " + rate + "\n");
+            result = "Đã áp dụng hệ số x" + rate + " đến khi server khởi động lại.";
+        } else {
+            int id = Integer.parseInt(match.group(1));
+            result = switch (match.group(2)) {
+                case "give" -> AdminOperations.give(id, body);
+                case "stats" -> AdminOperations.stats(id, body);
+                default -> AdminOperations.account(id, body);
+            };
+        }
+        reply(exchange, 200, jsonText("message", result));
+    }
+
+    private static JsonObject readBody(HttpExchange exchange) throws IOException {
+        String contentType = exchange.getRequestHeaders().getFirst("Content-Type");
+        if (contentType == null || !contentType.split(";", 2)[0].strip().equalsIgnoreCase("application/json")) {
+            throw new IllegalArgumentException("Yêu cầu phải dùng application/json.");
+        }
+        byte[] data = exchange.getRequestBody().readNBytes(MAX_BODY_SIZE + 1);
+        if (data.length > MAX_BODY_SIZE) {
+            throw new IllegalArgumentException("Dữ liệu gửi lên quá lớn.");
+        }
+        var value = new JsonParser().parse(new String(data, StandardCharsets.UTF_8));
+        if (!value.isJsonObject()) throw new IllegalArgumentException("Dữ liệu gửi lên phải là một JSON object.");
+        return value.getAsJsonObject();
+    }
+
+    private static String search(HttpExchange exchange) {
+        String query = exchange.getRequestURI().getRawQuery();
+        if (query == null || !query.startsWith("q=")) return "";
+        String value = URLDecoder.decode(query.substring(2), StandardCharsets.UTF_8);
+        if (value.length() > 100) throw new IllegalArgumentException("Từ khóa quá dài.");
+        return value;
+    }
+
+    private static void serveAsset(HttpExchange exchange, String method, String path) throws IOException {
+        Asset asset = ASSETS.get(path);
+        if (asset == null || !"GET".equals(method)) {
+            reply(exchange, 404, jsonText("error", "Không tìm thấy trang."));
+            return;
+        }
+        byte[] bytes;
+        try (InputStream stream = AdminWeb.class.getResourceAsStream("/admin-web/" + asset.file())) {
+            bytes = stream == null ? Files.readAllBytes(Path.of("admin-web", asset.file())) : stream.readAllBytes();
+        } catch (IOException e) {
+            reply(exchange, 503, jsonText("error", "Thiếu tệp giao diện quản trị."));
+            return;
+        }
+        send(exchange, 200, asset.contentType(), bytes);
+    }
+
+    private static JsonObject jsonText(String key, String message) {
+        JsonObject value = new JsonObject();
+        value.addProperty(key, message);
+        return value;
+    }
+
+    private static void reply(HttpExchange exchange, int status, JsonObject body) throws IOException {
+        send(exchange, status, "application/json; charset=utf-8", body.toString().getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static void send(HttpExchange exchange, int status, String contentType, byte[] bytes) throws IOException {
+        exchange.getResponseHeaders().set("Content-Type", contentType);
+        exchange.sendResponseHeaders(status, bytes.length);
+        exchange.getResponseBody().write(bytes);
+    }
+
+    private record Asset(String file, String contentType) {
+    }
+}

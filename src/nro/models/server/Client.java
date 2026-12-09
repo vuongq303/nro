@@ -31,6 +31,9 @@ import nro.models.services.shenron.SummonDragonNamek;
 
 public class Client implements Runnable {
 
+    // Coordinate loading, saving and administrative changes to player state.
+    public static final Object PLAYER_STATE_LOCK = new Object();
+
     private static Client instance;
 
     private final Map<Long, Player> players_id = new HashMap<>();
@@ -127,9 +130,11 @@ public class Client implements Runnable {
     }
 
     public void kickSession(MySession session) {
-        if (session != null) {
-            this.remove(session);
-            session.disconnect();
+        synchronized (PLAYER_STATE_LOCK) {
+            if (session != null) {
+                this.remove(session);
+                session.disconnect();
+            }
         }
     }
 
@@ -146,14 +151,16 @@ public class Client implements Runnable {
     }
 
     public void close() {
-        Logger.log(Logger.YELLOW, "BEGIN KICK OUT SESSION " + players.size() + "\n");
-        while (!players.isEmpty()) {
-            Player pl = players.remove(0);
-            if (pl != null && pl.getSession() != null) {
-                this.kickSession(pl.getSession());
+        synchronized (PLAYER_STATE_LOCK) {
+            Logger.log(Logger.YELLOW, "BEGIN KICK OUT SESSION " + players.size() + "\n");
+            while (!players.isEmpty()) {
+                Player pl = players.remove(0);
+                if (pl != null && pl.getSession() != null) {
+                    this.kickSession(pl.getSession());
+                }
             }
+            Logger.success("SUCCESSFUL\n");
         }
-        Logger.success("SUCCESSFUL\n");
     }
 
     private void update() {
