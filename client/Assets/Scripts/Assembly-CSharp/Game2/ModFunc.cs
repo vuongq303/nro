@@ -565,7 +565,7 @@ namespace Game2
 
 		public void LoadGame()
 		{
-			Time.timeScale = 2f;
+			Time.timeScale = 1f;
 			isfpscao = 60;
 			listSkillsAuto.Clear();
 			listItemAuto.Clear();
