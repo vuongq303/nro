@@ -59,10 +59,6 @@ namespace Game2
 
 		public const sbyte IP_JB = 3;
 
-		private int updateCount;
-
-		private int paintCount;
-
 		private int count;
 
 		private int fps;
@@ -166,13 +162,12 @@ namespace Game2
 			checkInput();
 			Session_ME.update();
 			Session_ME2.update();
-			if (Event.current.type.Equals(EventType.Repaint) && paintCount <= updateCount)
+			if (Event.current.type == EventType.Repaint)
 			{
 				if (GameMidlet.gameCanvas != null)
 				{
 					GameMidlet.gameCanvas.paint(g);
 				}
-				paintCount++;
 				if (g != null)
 				{
 					g.reset();
@@ -301,7 +296,6 @@ namespace Game2
 				}
 				up++;
 				setsizeChange();
-				updateCount++;
 				ipKeyboard.update();
 				if (GameMidlet.gameCanvas != null)
 				{
