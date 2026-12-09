@@ -21,6 +21,7 @@ import nro.models.player.Player;
 import nro.models.player_system.Template;
 import org.json.simple.JSONArray;
 import org.json.simple.JSONValue;
+import nro.models.server.Client;
 import nro.models.server.Manager;
 import nro.models.map.service.ChangeMapService;
 import nro.models.player.KOLProgressData;
@@ -350,6 +351,12 @@ public class PlayerDAO {
     }
 
     public static void updatePlayer(Player player) {
+        synchronized (Client.PLAYER_STATE_LOCK) {
+            savePlayer(player);
+        }
+    }
+
+    private static void savePlayer(Player player) {
         if (player != null && player.idMark.isLoadedAllDataPlayer()) {
             long st = System.currentTimeMillis();
             try {

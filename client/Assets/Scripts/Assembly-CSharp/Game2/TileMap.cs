@@ -216,7 +216,6 @@ namespace Game2
 			{
 				imgWaterlowN2 = GameCanvas.loadImageRMS("/tWater/wtsN2.png");
 			}
-			mSystem.gcc();
 		}
 
 		public static void setTile(int index, int[] mapsArr, int type)
@@ -301,7 +300,6 @@ namespace Game2
 							imgTile[j] = null;
 						}
 					}
-					mSystem.gcc();
 				}
 				imgTile = new Image[100];
 				string empty = string.Empty;

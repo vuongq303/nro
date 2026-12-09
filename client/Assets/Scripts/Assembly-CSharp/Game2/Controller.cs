@@ -2657,7 +2657,6 @@ namespace Game2
 					GameCanvas.endDlg();
 					TileMap.vGo.removeAllElements();
 					PopUp.vPopups.removeAllElements();
-					mSystem.gcc();
 					TileMap.mapID = msg.reader().readUnsignedByte();
 					TileMap.planetID = msg.reader().readByte();
 					TileMap.tileID = msg.reader().readByte();
@@ -4709,8 +4708,6 @@ namespace Game2
 						_ = waypoint.minX;
 					}
 				}
-				Resources.UnloadUnusedAssets();
-				GC.Collect();
 				num = msg.reader().readByte();
 				Mob.newMob.removeAllElements();
 				for (sbyte b = 0; b < num; b = (sbyte)(b + 1))
@@ -4985,7 +4982,6 @@ namespace Game2
 				loadCurrMap(teleport);
 				Char.isLoadingMap = false;
 				Resources.UnloadUnusedAssets();
-				GC.Collect();
 				ModFunc.GI().canUpdate = true;
 			}
 			catch (Exception)
@@ -5246,7 +5242,6 @@ namespace Game2
 						GameCanvas.isLoading = true;
 						TileMap.maps = null;
 						TileMap.types = null;
-						mSystem.gcc();
 						GameCanvas.debug("SA99", 2);
 						TileMap.tmw = msg.reader().readByte();
 						TileMap.tmh = msg.reader().readByte();

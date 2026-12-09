@@ -11,7 +11,6 @@ namespace Game2
         {
             if (main != null)
             {
-                Management.tab = TabType.Tab2;
                 Destroy(gameObject);
                 return;
             }
@@ -59,10 +58,6 @@ namespace Game2
 		private int level;
 
 		public const sbyte IP_JB = 3;
-
-		private int updateCount;
-
-		private int paintCount;
 
 		private int count;
 
@@ -167,13 +162,12 @@ namespace Game2
 			checkInput();
 			Session_ME.update();
 			Session_ME2.update();
-			if (Management.tab == TabType.Tab2 && Event.current.type.Equals(EventType.Repaint) && paintCount <= updateCount)
+			if (Event.current.type == EventType.Repaint)
 			{
 				if (GameMidlet.gameCanvas != null)
 				{
 					GameMidlet.gameCanvas.paint(g);
 				}
-				paintCount++;
 				if (g != null)
 				{
 					g.reset();
@@ -302,7 +296,6 @@ namespace Game2
 				}
 				up++;
 				setsizeChange();
-				updateCount++;
 				ipKeyboard.update();
 				if (GameMidlet.gameCanvas != null)
 				{
@@ -324,7 +317,6 @@ namespace Game2
 
         internal void checkInput()
         {
-            if (Management.tab != TabType.Tab2) return;
             if (Input.GetMouseButtonDown(0))
 			{
 				Vector3 mousePosition = Input.mousePosition;
