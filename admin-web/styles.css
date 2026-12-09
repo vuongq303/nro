@@ -92,6 +92,7 @@ textarea { resize: vertical; }
 .workspace { max-width: 1260px; margin-inline: auto; padding: 1.8rem clamp(1rem, 3.4vw, 2.5rem) 3rem; }
 .page-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.2rem; }
 .page-header p { margin-top: .35rem; color: var(--muted); }
+.connection-help { margin-bottom: 1rem; padding: .75rem .9rem; border: 1px solid #efddce; border-radius: 9px; background: #fff5e9; color: #754926; font-size: .89rem; }
 .status-pill {
   display: inline-flex;
   align-items: center;
@@ -208,15 +209,7 @@ textarea { resize: vertical; }
 .form-message { color: var(--danger); font-size: .88rem; }
 .form-message[data-kind="success"] { color: var(--primary); }
 .action-message { margin: 0 1.1rem 1.1rem; overflow-wrap: anywhere; }
-.login-view {
-  min-height: 100vh;
-  display: grid;
-  place-items: center;
-  padding: 1rem;
-  background: radial-gradient(ellipse at 50% 0, #e5efe3, transparent 70%), #f5f7f3;
-}
-
-.login-card, dialog {
+dialog {
   width: min(100%, 416px);
   padding: 1.65rem;
   border: 1px solid var(--border);
@@ -225,11 +218,6 @@ textarea { resize: vertical; }
   color: inherit;
   box-shadow: 0 18px 55px #19371f13;
 }
-.login-card h1 { margin-top: .85rem; font-size: 1.65rem; }
-.login-card p { margin-top: .4rem; color: var(--muted); }
-.login-card form { margin-top: 1.2rem; }
-.login-card .button { width: 100%; margin-top: .75rem; }
-#login-error { color: var(--danger); }
 dialog { max-width: calc(100% - 2rem); }
 dialog::backdrop { background: #12231b80; }
 dialog h2 { margin-bottom: .9rem; }

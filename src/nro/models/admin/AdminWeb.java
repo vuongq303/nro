@@ -3,6 +3,7 @@ package nro.models.admin;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
+import com.sun.net.httpserver.Headers;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import nro.models.server.Client;
@@ -16,8 +17,9 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.security.MessageDigest;
 import java.sql.SQLException;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -25,7 +27,7 @@ import java.util.regex.Pattern;
 public final class AdminWeb {
 
     private static final int MAX_BODY_SIZE = 8192;
-    private static final Pattern ADMIN_TOKEN = Pattern.compile("[A-Za-z0-9]{16,}");
+    private static final String LOOPBACK = "127.0.0.1";
     private static final Pattern PLAYER_ACTION = Pattern.compile("/api/players/([1-9][0-9]*)/(give|stats|account)");
     private static final Map<String, Asset> ASSETS = Map.of(
             "/", new Asset("index.html", "text/html; charset=utf-8"),
@@ -39,25 +41,16 @@ public final class AdminWeb {
     }
 
     public static synchronized void start() {
-        String token = System.getenv("NRO_ADMIN_TOKEN");
-        if (token == null || token.isBlank() || server != null) {
-            return;
-        }
-        if (!ADMIN_TOKEN.matcher(token).matches()) {
-            Logger.error("Admin web: NRO_ADMIN_TOKEN cần ít nhất 16 ký tự gồm chữ cái Latin và chữ số.\n");
-            return;
-        }
-
+        if (server != null) return;
         try {
             String value = System.getenv("NRO_ADMIN_PORT");
             int port = value == null || value.isBlank() ? 8090 : Integer.parseInt(value);
             if (port < 1 || port > 65535) throw new IllegalArgumentException();
-            byte[] expected = ("Bearer " + token).getBytes(StandardCharsets.UTF_8);
-            HttpServer listener = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 16);
-            listener.createContext("/", exchange -> handle(exchange, expected));
+            HttpServer listener = HttpServer.create(new InetSocketAddress(LOOPBACK, port), 16);
+            listener.createContext("/", exchange -> handle(exchange, port));
             listener.start();
             server = listener;
-            Logger.success("Admin web: http://127.0.0.1:" + port + "\n");
+            Logger.success("Admin web: http://" + LOOPBACK + ":" + port + "\n");
         } catch (IOException | IllegalArgumentException e) {
             Logger.error("Admin web không khởi động được. Kiểm tra NRO_ADMIN_PORT và cổng đang sử dụng.\n");
         }
@@ -70,13 +63,18 @@ public final class AdminWeb {
         }
     }
 
-    private static void handle(HttpExchange exchange, byte[] expected) throws IOException {
+    private static void handle(HttpExchange exchange, int port) throws IOException {
         try (exchange) {
             exchange.getResponseHeaders().set("Cache-Control", "no-store");
             exchange.getResponseHeaders().set("X-Content-Type-Options", "nosniff");
             exchange.getResponseHeaders().set("Referrer-Policy", "no-referrer");
             exchange.getResponseHeaders().set("Content-Security-Policy",
                     "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
+            Headers headers = exchange.getRequestHeaders();
+            if (!isLocalBrowserRequest(headers, port)) {
+                reply(exchange, 403, jsonText("error", "Hãy mở trang quản trị trên máy chạy server."));
+                return;
+            }
             String path = exchange.getRequestURI().getPath();
             String method = exchange.getRequestMethod();
             if (!path.startsWith("/api/")) {
@@ -84,9 +82,9 @@ public final class AdminWeb {
                 return;
             }
 
-            String auth = exchange.getRequestHeaders().getFirst("Authorization");
-            if (auth == null || !MessageDigest.isEqual(expected, auth.getBytes(StandardCharsets.UTF_8))) {
-                reply(exchange, 401, jsonText("error", "Khóa quản trị không đúng."));
+            // A cross-origin website cannot send this non-safelisted header without CORS permission.
+            if (!"local".equals(headers.getFirst("X-NRO-Admin"))) {
+                reply(exchange, 403, jsonText("error", "Hãy thao tác từ trang quản trị."));
                 return;
             }
 
@@ -109,6 +107,23 @@ public final class AdminWeb {
                 reply(exchange, 500, jsonText("error", "Server không xử lý được thao tác."));
             }
         }
+    }
+
+    private static boolean isLocalBrowserRequest(Headers headers, int port) {
+        List<String> hosts = headers.get("Host");
+        if (hosts == null || hosts.size() != 1) return false;
+        String hostname = hosts.get(0).toLowerCase(Locale.ROOT);
+        String portSuffix = ":" + port;
+        if (hostname.endsWith(portSuffix)) {
+            hostname = hostname.substring(0, hostname.length() - portSuffix.length());
+        } else if (port != 80) {
+            return false;
+        }
+        // Enforce the browser's loopback origin even if a domain resolves to this loopback address.
+        if (!LOOPBACK.equals(hostname) && !"localhost".equals(hostname)) return false;
+        String expectedOrigin = "http://" + hostname + (port == 80 ? "" : portSuffix);
+        List<String> origins = headers.get("Origin");
+        return origins == null || (origins.size() == 1 && expectedOrigin.equals(origins.get(0)));
     }
 
     private static void readApi(HttpExchange exchange, String path) throws IOException, SQLException {

@@ -1,5 +1,10 @@
 @echo off
 setlocal
+if not exist "%~dp0nro-admin.jar" goto mysql84
+call "%~dp0run.bat"
+exit /b %ERRORLEVEL%
+
+:mysql84
 pushd "%~dp0" || exit /b 1
 if not exist "nro-mysql84.jar" (
     echo Thieu nro-mysql84.jar tai "%CD%".

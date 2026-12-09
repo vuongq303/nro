@@ -9,28 +9,13 @@
   <script src="/app.js" defer></script>
 </head>
 <body>
-  <main id="login-view" class="login-view">
-    <section class="login-card" aria-labelledby="login-title">
-      <div class="brand-mark" aria-hidden="true">NR</div>
-      <h1 id="login-title">Quản trị Ngọc Rồng</h1>
-      <p>Nhập mật khẩu quản trị để kết nối với máy chủ.</p>
-      <form id="login-form">
-        <label for="password">Mật khẩu quản trị</label>
-        <input id="password" name="password" type="password" autocomplete="current-password" required autofocus>
-        <button type="submit" class="button primary">Kết nối</button>
-        <p id="login-error" class="form-message" role="status" hidden></p>
-      </form>
-    </section>
-  </main>
-
-  <div id="dashboard" hidden>
+  <div>
     <header class="topbar">
       <div class="topbar-inner">
         <div class="brand"><span class="brand-mark" aria-hidden="true">NR</span> <span>Quản trị Ngọc Rồng</span></div>
         <div class="header-actions">
-          <button type="button" class="button secondary" id="open-rate">Hệ số EXP</button>
-          <button type="button" class="button secondary" id="open-announce">Thông báo</button>
-          <button type="button" class="button quiet" id="logout">Đăng xuất</button>
+          <button type="button" class="button secondary" id="open-rate" disabled>Hệ số EXP</button>
+          <button type="button" class="button secondary" id="open-announce" disabled>Thông báo</button>
         </div>
       </div>
     </header>
@@ -39,10 +24,11 @@
       <div class="page-header">
         <div>
           <h1>Quản lý nhân vật</h1>
-          <p>Theo dõi người chơi và thao tác trên máy chủ.</p>
+          <p>Truy cập từ máy đang chạy máy chủ game.</p>
         </div>
         <div id="connection" class="status-pill" data-state="waiting" role="status"><span class="status-dot" aria-hidden="true"></span><span id="connection-text">Đang kết nối</span></div>
       </div>
+      <p id="connection-help" class="connection-help" role="status" hidden>Máy chủ quản trị chưa phản hồi. Kiểm tra cửa sổ chạy máy chủ game. Trang sẽ thử lại sau vài giây.</p>
 
       <section class="metrics" aria-label="Tổng quan máy chủ">
         <article class="metric">

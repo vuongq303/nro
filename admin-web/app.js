@@ -1,7 +1,6 @@
 "use strict";
 
 const byId = id => document.getElementById(id);
-const login = byId("login-form");
 const giveForm = byId("give-form");
 const statsForm = byId("stats-form");
 const accountForm = byId("account-form");
@@ -15,8 +14,7 @@ const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
 const numberFormat = new Intl.NumberFormat("vi-VN");
 
 const state = {
-  token: "",
-  session: null,
+  lifetime: null,
   refreshTimer: 0,
   playerTimer: 0,
   itemTimer: 0,
@@ -53,11 +51,14 @@ function count(value) {
 function setConnection(status, label) {
   byId("connection").dataset.state = status;
   byId("connection-text").textContent = label;
+  byId("connection-help").hidden = status !== "error";
+  byId("open-rate").disabled = status !== "connected";
+  byId("open-announce").disabled = status !== "connected";
 }
 
-async function api(path, { token = state.token, signal = state.session?.signal, body } = {}) {
-  const headers = { Accept: "application/json", Authorization: "Bearer " + token };
-  const request = { headers, signal, cache: "no-store" };
+async function api(path, { body } = {}) {
+  const headers = { Accept: "application/json", "X-NRO-Admin": "local" };
+  const request = { headers, signal: state.lifetime?.signal, cache: "no-store", mode: "same-origin", credentials: "omit" };
   if (body !== undefined) {
     request.method = "POST";
     headers["Content-Type"] = "application/json";
@@ -66,10 +67,7 @@ async function api(path, { token = state.token, signal = state.session?.signal, 
   const response = await fetch(path, request);
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const message = data.error || (response.status === 401 || response.status === 403
-      ? "Mật khẩu quản trị không hợp lệ."
-      : "Yêu cầu không thành công. Mã lỗi " + response.status + ".");
-    throw Object.assign(new Error(message), { status: response.status });
+    throw new Error(data.error || "Yêu cầu không thành công. Mã lỗi " + response.status + ".");
   }
   return data;
 }
@@ -80,53 +78,6 @@ function failure(error) {
     : error.message;
 }
 
-function resetSession(message = "") {
-  state.session?.abort();
-  clearInterval(state.refreshTimer);
-  clearTimeout(state.playerTimer);
-  clearTimeout(state.itemTimer);
-  clearTimeout(state.toastTimer);
-  state.token = "";
-  state.session = null;
-  state.overviewBusy = false;
-  state.selected = null;
-  state.statsBaseline = {};
-  state.account = null;
-  state.playerRows.clear();
-  byId("player-results").replaceChildren();
-  byId("item-results").replaceChildren();
-  byId("item-results").hidden = true;
-  byId("player-query").value = "";
-  byId("item-query").value = "";
-  byId("result-count").textContent = "";
-  byId("player-list-message").hidden = false;
-  byId("player-list-message").textContent = "Đang tải danh sách…";
-  byId("detail-empty").hidden = false;
-  byId("details").hidden = true;
-  byId("details").parentElement.setAttribute("aria-labelledby", "detail-title");
-  byId("dashboard").hidden = true;
-  byId("login-view").hidden = false;
-  giveForm.reset();
-  statsForm.reset();
-  announceForm.reset();
-  rateForm.reset();
-  if (accountDialog.open) accountDialog.close();
-  if (announceDialog.open) announceDialog.close();
-  if (rateDialog.open) rateDialog.close();
-  setMessage("global-message");
-  setMessage("login-error", message);
-  login.reset();
-  byId("password").focus();
-}
-
-function sessionError(error) {
-  if (error.status === 401 || error.status === 403) {
-    resetSession("Phiên quản trị đã hết hiệu lực. Vui lòng kết nối lại.");
-    return true;
-  }
-  return error.name === "AbortError";
-}
-
 function showOverview(overview) {
   byId("online-count").textContent = count(overview.online);
   byId("character-count").textContent = count(overview.characters);
@@ -135,18 +86,18 @@ function showOverview(overview) {
 }
 
 async function refreshOverview() {
-  const session = state.session;
-  if (!session || state.overviewBusy) return;
+  const lifetime = state.lifetime;
+  if (!lifetime || state.overviewBusy) return;
   state.overviewBusy = true;
   try {
     const overview = await api("/api/overview");
-    if (state.session === session) showOverview(overview);
+    if (state.lifetime === lifetime) showOverview(overview);
   } catch (error) {
-    if (state.session === session && !sessionError(error)) {
-      setConnection("error", "Kết nối gián đoạn");
+    if (state.lifetime === lifetime && error.name !== "AbortError") {
+      setConnection("error", "Máy chủ chưa phản hồi");
     }
   } finally {
-    if (state.session === session) state.overviewBusy = false;
+    if (state.lifetime === lifetime) state.overviewBusy = false;
   }
 }
 
@@ -209,13 +160,13 @@ function renderPlayerRows(players) {
 }
 
 async function refreshPlayers() {
-  const session = state.session;
-  if (!session) return;
+  const lifetime = state.lifetime;
+  if (!lifetime) return;
   const version = ++state.playerRequest;
   const query = byId("player-query").value.trim();
   try {
     const data = await api("/api/players?q=" + encodeURIComponent(query));
-    if (state.session !== session || version !== state.playerRequest || byId("player-query").value.trim() !== query) return;
+    if (state.lifetime !== lifetime || version !== state.playerRequest || byId("player-query").value.trim() !== query) return;
     const players = Array.isArray(data.players) ? data.players : [];
     const updated = players.find(player => player.id === state.selected?.id);
     if (updated) {
@@ -224,7 +175,7 @@ async function refreshPlayers() {
     }
     renderPlayerRows(players);
   } catch (error) {
-    if (state.session === session && version === state.playerRequest && !sessionError(error)) {
+    if (state.lifetime === lifetime && version === state.playerRequest && error.name !== "AbortError") {
       byId("player-list-message").textContent = failure(error);
       byId("player-list-message").hidden = false;
     }
@@ -331,16 +282,16 @@ function showItems(items) {
 }
 
 async function refreshItems(query) {
-  const session = state.session;
+  const lifetime = state.lifetime;
   const version = ++state.itemRequest;
-  if (!session || !query) return;
+  if (!lifetime || !query) return;
   try {
     const data = await api("/api/items?q=" + encodeURIComponent(query));
-    if (state.session === session && version === state.itemRequest && byId("item-query").value.trim() === query) {
+    if (state.lifetime === lifetime && version === state.itemRequest && byId("item-query").value.trim() === query) {
       showItems(Array.isArray(data.items) ? data.items : []);
     }
   } catch (error) {
-    if (state.session === session && version === state.itemRequest && !sessionError(error)) {
+    if (state.lifetime === lifetime && version === state.itemRequest && error.name !== "AbortError") {
       setMessage("item-message", failure(error));
     }
   }
@@ -351,8 +302,8 @@ function playerPath(player, action) {
 }
 
 async function submit(form, path, body, messageId, done) {
-  const session = state.session;
-  if (!session) return;
+  const lifetime = state.lifetime;
+  if (!lifetime) return;
   const button = form.querySelector('[type="submit"]');
   if (button.disabled) return;
   button.disabled = true;
@@ -361,7 +312,7 @@ async function submit(form, path, body, messageId, done) {
   const messageStillRelevant = () => messageId !== "action-message" || state.selected?.id === playerId;
   try {
     const data = await api(path, { body });
-    if (state.session !== session) return;
+    if (state.lifetime !== lifetime) return;
     const message = data.message || "Thao tác thành công.";
     if (messageStillRelevant()) {
       setMessage(messageId, message, "success");
@@ -371,39 +322,13 @@ async function submit(form, path, body, messageId, done) {
     }
     refresh();
   } catch (error) {
-    if (state.session === session && !sessionError(error) && messageStillRelevant()) {
+    if (state.lifetime === lifetime && error.name !== "AbortError" && messageStillRelevant()) {
       setMessage(messageId, failure(error));
     }
   } finally {
     button.disabled = false;
   }
 }
-
-login.addEventListener("submit", async event => {
-  event.preventDefault();
-  const token = byId("password").value;
-  const button = login.querySelector('[type="submit"]');
-  byId("password").value = "";
-  button.disabled = true;
-  setMessage("login-error");
-  try {
-    const overview = await api("/api/overview", { token });
-    state.token = token;
-    state.session = new AbortController();
-    byId("login-view").hidden = true;
-    byId("dashboard").hidden = false;
-    showOverview(overview);
-    await refreshPlayers();
-    if (state.session) state.refreshTimer = setInterval(refresh, 5000);
-  } catch (error) {
-    setMessage("login-error", failure(error));
-    byId("password").focus();
-  } finally {
-    button.disabled = false;
-  }
-});
-
-byId("logout").addEventListener("click", () => resetSession());
 
 byId("player-query").addEventListener("input", () => {
   clearTimeout(state.playerTimer);
@@ -514,9 +439,9 @@ announceForm.addEventListener("submit", event => {
 });
 
 byId("open-rate").addEventListener("click", async () => {
-  const session = state.session;
+  const lifetime = state.lifetime;
   const request = ++state.rateRequest;
-  if (!session) return;
+  if (!lifetime) return;
   rateForm.reset();
   setMessage("rate-message", "Đang tải hệ số…", "success");
   const field = byId("rate");
@@ -524,15 +449,15 @@ byId("open-rate").addEventListener("click", async () => {
   rateDialog.showModal();
   try {
     const { rate } = await api("/api/rate");
-    if (session !== state.session || request !== state.rateRequest || !rateDialog.open) return;
+    if (lifetime !== state.lifetime || request !== state.rateRequest || !rateDialog.open) return;
     field.value = String(rate);
     setMessage("rate-message");
   } catch (error) {
-    if (session === state.session && request === state.rateRequest && rateDialog.open && !sessionError(error)) {
+    if (lifetime === state.lifetime && request === state.rateRequest && rateDialog.open && error.name !== "AbortError") {
       setMessage("rate-message", failure(error));
     }
   } finally {
-    if (session === state.session && request === state.rateRequest && rateDialog.open) {
+    if (lifetime === state.lifetime && request === state.rateRequest && rateDialog.open) {
       field.disabled = false;
       field.focus();
     }
@@ -552,3 +477,22 @@ rateForm.addEventListener("submit", event => {
     toast(result);
   });
 });
+
+function startPolling() {
+  if (state.lifetime) return;
+  state.lifetime = new AbortController();
+  refresh();
+  state.refreshTimer = setInterval(refresh, 5000);
+}
+
+window.addEventListener("pagehide", () => {
+  state.lifetime?.abort();
+  state.lifetime = null;
+  state.overviewBusy = false;
+  clearInterval(state.refreshTimer);
+  clearTimeout(state.playerTimer);
+  clearTimeout(state.itemTimer);
+  clearTimeout(state.toastTimer);
+});
+
+window.addEventListener("pageshow", startPolling);
