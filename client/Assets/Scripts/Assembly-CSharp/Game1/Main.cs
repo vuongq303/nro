@@ -11,7 +11,6 @@ namespace Game1
         {
             if (main != null)
             {
-                Management.tab = TabType.Tab1;
                 Destroy(gameObject);
                 return;
             }
@@ -174,7 +173,7 @@ namespace Game1
 			checkInput();
 			Session_ME.update();
 			Session_ME2.update();
-			if (Management.tab == TabType.Tab1 && Event.current.type.Equals(EventType.Repaint) && paintCount <= updateCount)
+			if (Event.current.type.Equals(EventType.Repaint) && paintCount <= updateCount)
 			{
 				if (GameMidlet.gameCanvas != null)
 				{
@@ -331,7 +330,6 @@ namespace Game1
 
         internal void checkInput()
         {
-            if (Management.tab != TabType.Tab1) return;
             if (Input.GetMouseButtonDown(0))
 			{
 				Vector3 mousePosition = Input.mousePosition;
