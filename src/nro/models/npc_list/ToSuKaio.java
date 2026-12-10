@@ -50,16 +50,16 @@ public class ToSuKaio extends Npc {
         } else if (menuId == ConstNpc.MENU_NANG_GIOI_HAN) {
             switch (select) {
                 case 0 ->
-                    showLimitPowerMyself(player);
+                    showUpgrade(player, player);
                 case 1 ->
-                    handleLimitPowerPet(player, 0);
+                    showUpgrade(player, player.pet);
                 default ->
                     this.npcChat(player, "Khi nào con cần thì quay lại gặp ta!");
             }
         } else if (menuId == ConstNpc.OPEN_POWER_MYSEFT) {
-            handleLimitPowerMyselfOptions(player, select);
+            confirmUpgrade(player, player, select);
         } else if (menuId == ConstNpc.OPEN_POWER_PET) {
-            handleLimitPowerPet(player, select);
+            confirmUpgrade(player, player.pet, select);
         } else if (menuId == 2001) {
             handleAutoTrainingRegistration(player, select);
         }
@@ -71,73 +71,42 @@ public class ToSuKaio extends Npc {
                 "Bản thân", "Đệ tử", "Từ chối");
     }
 
-    private void showLimitPowerMyself(Player player) {
-        if (player.nPoint.limitPower < NPoint.MAX_LIMIT) {
-            if (player.nPoint.limitPower >= 5 && player.nPoint.limitPower < 9) {
-                this.createOtherMenu(player, ConstNpc.OPEN_POWER_MYSEFT,
-                        "Ta sẽ truyền năng lượng giúp con mở giới hạn sức mạnh của bản thân lên "
-                        + Util.numberToMoney(player.nPoint.getPowerNextLimit()),
-                        "Nâng\ngiới hạn\nsức mạnh",
-                        "Nâng ngay\n" + Util.numberToMoney(OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER) + " vàng",
-                        "Đóng");
-            } else {
-                this.createOtherMenu(player, ConstNpc.IGNORE_MENU,
-                        "Yêu cầu đạt 50 tỷ sức mạnh", "Đóng");
-            }
-        } else {
+    private void showUpgrade(Player player, Player target) {
+        if (target == null) {
+            Service.gI().sendThongBao(player, "Bạn chưa có đệ tử.");
+            return;
+        }
+        int tier = target.nPoint.limitPower;
+        if (tier >= NPoint.MAX_LIMIT) {
+            this.createOtherMenu(player, ConstNpc.IGNORE_MENU, "Đã đạt giới hạn sức mạnh tối đa.", "Đóng");
+            return;
+        }
+        if (tier < OpenPowerService.FIRST_KAIO_TIER) {
             this.createOtherMenu(player, ConstNpc.IGNORE_MENU,
-                    "Sức mạnh của con đã đạt tới giới hạn",
-                    "Đóng");
+                    "Hãy gặp Quốc Vương để nâng giới hạn ở bậc này.", "Đóng");
+            return;
+        }
+        String description = OpenPowerService.gI().describeUpgrade(target);
+        String speed = "Nâng ngay\n" + Util.numberToMoney(OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER) + " vàng";
+        if (target == player) {
+            this.createOtherMenu(player, ConstNpc.OPEN_POWER_MYSEFT, description,
+                    "Nâng\ngiới hạn\nsức mạnh", speed, "Đóng");
+        } else {
+            this.createOtherMenu(player, ConstNpc.OPEN_POWER_PET, description, speed, "Đóng");
         }
     }
 
-    private void handleLimitPowerMyselfOptions(Player player, int select) {
-        if (player.nPoint.limitPower < 5 || player.nPoint.limitPower >= 9) {
-            Service.gI().sendThongBao(player, "Sức mạnh của ngươi không đủ 50 tỷ!");
+    private void confirmUpgrade(Player player, Player target, int select) {
+        player.idMark.setIndexMenu(ConstNpc.IGNORE_MENU);
+        if (target == null) {
+            Service.gI().sendThongBao(player, "Bạn chưa có đệ tử.");
             return;
         }
-
-        switch (select) {
-            case 0 ->
-                OpenPowerService.gI().openPowerBasic(player);
-            case 1 -> {
-                if (player.inventory.gold >= OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER) {
-                    if (OpenPowerService.gI().openPowerSpeed(player)) {
-                        player.inventory.gold -= OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER;
-                        Service.gI().sendMoney(player);
-                    }
-                } else {
-                    Service.gI().sendThongBao(player, "Bạn không đủ vàng để mở, còn thiếu "
-                            + Util.numberToMoney(OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER - player.inventory.gold) + " vàng");
-                }
-            }
-        }
-    }
-
-    private void handleLimitPowerPet(Player player, int select) {
-        if (select != 0) {
-            return;
-        }
-
-        if (player.pet == null) {
-            Service.gI().sendThongBao(player, "Không thể thực hiện");
-            return;
-        }
-
-        if (player.pet.nPoint.limitPower < 5 || player.pet.nPoint.limitPower >= 9) {
-            this.createOtherMenu(player, ConstNpc.IGNORE_MENU,
-                    "Đệ tử của bạn cần đạt 50 tỷ sức mạnh!", "Đóng");
-            return;
-        }
-
-        if (player.inventory.gold >= OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER) {
-            if (OpenPowerService.gI().openPowerSpeed(player.pet)) {
-                player.inventory.gold -= OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER;
-                Service.gI().sendMoney(player);
-            }
-        } else {
-            Service.gI().sendThongBao(player, "Bạn không đủ vàng để mở, còn thiếu "
-                    + Util.numberToMoney(OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER - player.inventory.gold) + " vàng");
+        int firstTier = OpenPowerService.FIRST_KAIO_TIER;
+        if (target == player && select == 0) {
+            OpenPowerService.gI().openPowerBasic(player, firstTier, NPoint.MAX_LIMIT);
+        } else if ((target == player && select == 1) || (target != player && select == 0)) {
+            OpenPowerService.gI().openPowerSpeed(player, target, firstTier, NPoint.MAX_LIMIT);
         }
     }
 

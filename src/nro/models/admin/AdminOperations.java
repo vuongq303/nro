@@ -62,7 +62,7 @@ final class AdminOperations {
             }
             if (live != null) {
                 grant.apply(live);
-                InventoryService.gI().sendItemBags(live);
+                InventoryService.gI().sendItemBagSlots(live);
                 Service.gI().sendThongBao(live, "Bạn nhận được vật phẩm từ quản trị viên.");
             }
             audit("give item " + itemId + " x" + quantity + " to " + id);

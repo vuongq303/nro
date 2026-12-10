@@ -42,6 +42,9 @@ const state = {
   recipient: null,
   sendingGift: false,
   bosses: [],
+  selectedBossId: "",
+  bossMatches: [],
+  activeBossOption: -1,
   maps: [],
   bossCatalogReady: false,
   bossMapsReady: false,
@@ -275,6 +278,7 @@ for (const [index, tab] of tabs.entries()) {
 }
 
 function showView(view) {
+  closeBossPopup();
   state.view = view;
   for (const name of Object.keys(views)) {
     const active = name === view;
@@ -518,7 +522,7 @@ function searchText(value) {
 const bossModeLabels = { original: "Boss gốc", standalone: "Trận riêng", unavailable: "Chưa thể triệu hồi" };
 
 function bossChoice() {
-  return state.bosses.find(boss => String(boss.id) === byId("boss-select").value);
+  return state.bosses.find(boss => String(boss.id) === state.selectedBossId);
 }
 
 function renderBossMode() {
@@ -531,28 +535,91 @@ function renderBossMode() {
     standalone: "Giữ ngoại hình, chỉ số và kỹ năng. Không chạy kịch bản nhiệm vụ, sự kiện hoặc phần thưởng gốc.",
     unavailable: boss?.reason || "Boss này cần bản đồ hoặc kịch bản gốc để hoạt động."
   };
-  detail.textContent = label ? label + " · " + explanations[boss.mode] : "";
-  detail.hidden = !label;
+  detail.textContent = boss ? ["ID " + boss.id, boss.group, label, explanations[boss.mode]].filter(Boolean).join(" · ") : "";
+  detail.hidden = !boss;
   updateSpawnAvailable();
 }
 
+function closeBossPopup() {
+  byId("boss-popup").hidden = true;
+  byId("boss-query").setAttribute("aria-expanded", "false");
+  byId("boss-query").removeAttribute("aria-activedescendant");
+  state.activeBossOption = -1;
+}
+
+function openBossPopup() {
+  if (!byId("boss-popup").hidden) return;
+  byId("boss-popup").hidden = false;
+  byId("boss-query").setAttribute("aria-expanded", "true");
+  renderBosses();
+}
+
 function renderBosses() {
+  if (byId("boss-popup").hidden) return;
   const query = searchText(byId("boss-query").value.trim());
   const group = byId("boss-group").value;
-  const choices = state.bosses
-    .filter(boss => (!group || boss.group === group) && searchText(boss.name + " " + boss.id + " " + (boss.group || "")).includes(query))
-    .map(boss => ({
-      value: String(boss.id),
-      label: boss.name + " · ID " + boss.id + (bossModeLabels[boss.mode] ? " · " + bossModeLabels[boss.mode] : "")
-    }));
-  replaceChoices(byId("boss-select"), choices.length ? "Chọn boss" : "Không tìm thấy boss", choices);
+  state.bossMatches = state.bosses.filter(boss => {
+    const searchable = [boss.name, boss.id, boss.group].join(" ");
+    return (!group || boss.group === group) && searchText(searchable).includes(query);
+  });
+  const list = byId("boss-suggestions");
+  list.replaceChildren();
+  state.activeBossOption = -1;
+  byId("boss-query").removeAttribute("aria-activedescendant");
+  for (const [index, boss] of state.bossMatches.entries()) {
+    const option = document.createElement("div");
+    option.id = "boss-option-" + index;
+    option.className = "boss-option";
+    option.dataset.index = String(index);
+    option.dataset.mode = boss.mode || "";
+    option.setAttribute("role", "option");
+    option.setAttribute("aria-selected", "false");
+    const name = document.createElement("strong");
+    name.className = "boss-option-name";
+    name.textContent = boss.name;
+    const meta = document.createElement("span");
+    meta.className = "small-text boss-option-meta";
+    meta.textContent = ["ID " + boss.id, boss.group, bossModeLabels[boss.mode]].filter(Boolean).join(" · ");
+    option.append(name, meta);
+    if (boss.mode === "unavailable" && boss.reason) {
+      const reason = document.createElement("span");
+      reason.className = "small-text";
+      reason.textContent = boss.reason;
+      option.append(reason);
+    }
+    list.append(option);
+  }
+  list.scrollTop = 0;
+  const notice = state.bossMatches.length ? "" : state.bossCatalogReady ? "Không tìm thấy boss phù hợp."
+    : state.loadingBossData ? "Đang tải danh sách boss…" : "Chưa tải được danh sách boss.";
+  setMessage("boss-suggestion-status", notice);
+}
+
+function highlightBoss(index) {
+  const previous = byId("boss-option-" + state.activeBossOption);
+  if (previous) previous.setAttribute("aria-selected", "false");
+  const active = byId("boss-option-" + index);
+  if (!active) return;
+  state.activeBossOption = index;
+  active.setAttribute("aria-selected", "true");
+  byId("boss-query").setAttribute("aria-activedescendant", active.id);
+  active.scrollIntoView({ block: "nearest" });
+}
+
+function pickBoss(boss) {
+  if (!boss) return;
+  state.selectedBossId = String(boss.id);
+  byId("boss-query").value = boss.name;
+  byId("boss-query").focus();
+  closeBossPopup();
+  setMessage("boss-action-message");
   renderBossMode();
 }
 
 function updateSpawnAvailable() {
-  byId("spawn-submit").disabled = state.sendingBoss || !state.bossMapsReady ||
-    bossChoice()?.mode === "unavailable" ||
-    ["boss-select", "boss-map", "boss-zone"].some(id => byId(id).value === "");
+  const boss = bossChoice();
+  byId("spawn-submit").disabled = state.sendingBoss || !state.bossMapsReady || !boss ||
+    boss.mode === "unavailable" || ["boss-map", "boss-zone"].some(id => byId(id).value === "");
 }
 
 function renderBossMaps() {
@@ -588,6 +655,7 @@ async function loadBossData(reload = false) {
   state.loadingBossData = true;
   byId("boss-retry").hidden = true;
   if (!state.bossMapsReady) setMessage("boss-catalog-message", "Đang tải danh sách boss và bản đồ…", "success");
+  if (!state.bossCatalogReady) renderBosses();
   try {
     const [catalog, world] = await Promise.all([
       reload || !state.bossCatalogReady ? api("/api/bosses") : null,
@@ -600,6 +668,7 @@ async function loadBossData(reload = false) {
       const groups = [...new Set(state.bosses.map(boss => boss.group).filter(Boolean))].sort((a, b) => a.localeCompare(b, "vi"));
       replaceChoices(byId("boss-group"), "Tất cả nhóm", groups.map(group => ({ value: group, label: group })));
       renderBosses();
+      renderBossMode();
     }
     state.maps = world.maps;
     state.bossMapsReady = true;
@@ -613,7 +682,10 @@ async function loadBossData(reload = false) {
       byId("boss-retry").hidden = false;
     }
   } finally {
-    if (state.lifetime === lifetime) state.loadingBossData = false;
+    if (state.lifetime === lifetime) {
+      state.loadingBossData = false;
+      if (!state.bossCatalogReady) renderBosses();
+    }
   }
 }
 
@@ -672,10 +744,64 @@ byId("gift-selected").addEventListener("click", () => {
   showView("gifts");
 });
 
-byId("boss-query").addEventListener("input", renderBosses);
-byId("boss-group").addEventListener("change", renderBosses);
+const bossQuery = byId("boss-query");
+const bossLookup = byId("boss-lookup");
+const bossSuggestions = byId("boss-suggestions");
+
+bossQuery.addEventListener("focus", openBossPopup);
+bossQuery.addEventListener("click", openBossPopup);
+bossQuery.addEventListener("input", () => {
+  state.selectedBossId = "";
+  setMessage("boss-action-message");
+  renderBossMode();
+  if (byId("boss-popup").hidden) openBossPopup();
+  else renderBosses();
+});
+
+bossQuery.addEventListener("keydown", event => {
+  if (event.isComposing) return;
+  const open = !byId("boss-popup").hidden;
+  if (event.key === "Escape" && open) {
+    event.preventDefault();
+    closeBossPopup();
+  } else if (event.key === "Enter") {
+    event.preventDefault();
+    if (open) pickBoss(state.bossMatches[Math.max(0, state.activeBossOption)]);
+  } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    event.preventDefault();
+    if (!open) openBossPopup();
+    const length = state.bossMatches.length;
+    if (!length) return;
+    const current = state.activeBossOption;
+    const index = event.key === "ArrowDown" ? (current + 1) % length : current <= 0 ? length - 1 : current - 1;
+    highlightBoss(index);
+  }
+});
+
+bossSuggestions.addEventListener("mousedown", event => {
+  if (event.target.closest(".boss-option")) event.preventDefault();
+});
+bossSuggestions.addEventListener("click", event => {
+  const option = event.target.closest(".boss-option");
+  if (option) pickBoss(state.bossMatches[Number(option.dataset.index)]);
+});
+document.addEventListener("pointerdown", event => {
+  if (!byId("boss-popup").hidden && !bossLookup.contains(event.target)) closeBossPopup();
+});
+document.addEventListener("focusin", event => {
+  if (!byId("boss-popup").hidden && !bossLookup.contains(event.target)) closeBossPopup();
+});
+
+byId("boss-group").addEventListener("change", event => {
+  const group = event.currentTarget.value;
+  if (state.selectedBossId && group && bossChoice()?.group !== group) {
+    state.selectedBossId = "";
+    bossQuery.value = "";
+  }
+  renderBosses();
+  renderBossMode();
+});
 byId("boss-retry").addEventListener("click", () => loadBossData(true));
-byId("boss-select").addEventListener("change", renderBossMode);
 byId("boss-map-query").addEventListener("input", renderBossMaps);
 byId("boss-map").addEventListener("change", () => {
   byId("boss-zone").value = "";
@@ -686,9 +812,10 @@ spawnForm.addEventListener("change", () => setMessage("boss-action-message"));
 
 spawnForm.addEventListener("submit", event => {
   event.preventDefault();
-  if (byId("spawn-submit").disabled) return;
+  const boss = bossChoice();
+  if (!boss || byId("spawn-submit").disabled) return;
   const body = {
-    bossId: Number(byId("boss-select").value),
+    bossId: Number(boss.id),
     mapId: Number(byId("boss-map").value),
     zoneId: Number(byId("boss-zone").value)
   };
@@ -861,6 +988,7 @@ function startPolling() {
 }
 
 window.addEventListener("pagehide", () => {
+  closeBossPopup();
   state.lifetime?.abort();
   state.lifetime = null;
   state.overviewBusy = false;

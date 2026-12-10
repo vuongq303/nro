@@ -4,7 +4,6 @@ import nro.models.consts.ConstPlayer;
 import nro.models.boss.Broly.Broly;
 import nro.models.boss.Broly.SuperBroly;
 import nro.models.boss.sieu_hang.Rival;
-import nro.models.boss.yardrat.Yardart;
 import nro.models.consts.ConstAchievement;
 import nro.models.intrinsic.Intrinsic;
 import nro.models.mob.Mob;
@@ -746,9 +745,9 @@ public class SkillService {
                     }
                     long dame = player.nPoint.hp;
                     if (player.setClothes.cadicM == 4) {
-                        dame += player.nPoint.hpMax * 20 / 100;
+                        dame += player.nPoint.hpMax * 20L / 100;
                     } else if (player.setClothes.cadicM == 5) {
-                        dame += player.nPoint.hpMax * 50 / 100;
+                        dame += player.nPoint.hpMax * 50L / 100;
                     }
                     if (!player.isBoss) {
                         for (Mob mob : player.zone.mobs) {
@@ -766,10 +765,11 @@ public class SkillService {
                     if (!MapService.gI().isMapOffline(player.zone.map.mapId)) {
                         for (Player pl : playersMap) {
                             if (!player.equals(pl) && canAttackPlayer(player, pl) && Util.getDistance(player, pl) <= rangeBom) {
-                                dame = pl.isBoss ? player.effectSkill.isMonkey ? dame / 3 : dame / 2 : dame;
-                                pl.injured(player, dame, MapService.gI().isMapYardart(player.zone.map.mapId), false);
+                                long targetDamage = pl.isBoss ? dame / (player.effectSkill.isMonkey ? 3 : 2) : dame;
+                                pl.injured(player, targetDamage, MapService.gI().isMapYardart(player.zone.map.mapId), false);
                                 PlayerService.gI().sendInfoHpMpMoney(pl);
                                 Service.gI().Send_Info_NV(pl);
+                                Service.gI().reload_HP_NV(pl);
                             }
                         }
                     }
@@ -845,15 +845,12 @@ public class SkillService {
     private void phanSatThuong(Player plAtt, Player plTarget, long dame) {
         if (plAtt != null) {
             int percentPST = plTarget.nPoint.tlPST;
-            if (percentPST != 0) {
-                int damePST = (int) (long) (dame * percentPST / 100L);
+            if (percentPST > 0 && dame > 0 && plAtt.nPoint.hp > 1) {
+                int damePST = (int) Math.min(dame * percentPST / 100L, plAtt.nPoint.hp - 1L);
                 Message msg = null;
                 try {
                     msg = new Message(56);
                     msg.writer().writeInt((int) plAtt.id);
-                    if (damePST >= plAtt.nPoint.hp) {
-                        damePST = plAtt.nPoint.hp - 1;
-                    }
                     if (plAtt.isBoss && !(plAtt instanceof Broly || plAtt instanceof SuperBroly)) {
                         if (damePST > plAtt.nPoint.hpMax / 100) {
                             int giamdame = 0;
@@ -863,8 +860,17 @@ public class SkillService {
                             damePST = plAtt.nPoint.hpMax / 100 - giamdame;
                         }
                     }
-                    damePST = plAtt.injured(plAtt, damePST, true, false);
-                    msg.writer().writeInt(plAtt.nPoint.hp);
+                    int hpAfter;
+                    synchronized (plAtt) {
+                        if (damePST <= 0 || plAtt.nPoint.hp <= 1) {
+                            return;
+                        }
+                        int hpBefore = plAtt.nPoint.hp;
+                        plAtt.injured(plAtt, Math.min(damePST, hpBefore - 1), true, false);
+                        hpAfter = plAtt.nPoint.hp;
+                        damePST = Math.max(0, hpBefore - hpAfter);
+                    }
+                    msg.writer().writeInt(hpAfter);
                     msg.writer().writeInt(damePST);
                     msg.writer().writeBoolean(false);
                     msg.writer().writeByte(36);
@@ -883,8 +889,8 @@ public class SkillService {
     private void hutHPMP(Player player, long dame, Player pl, Mob mob) {
         int tiLeHutHp = player.nPoint.getTileHutHp(mob != null);
         int tiLeHutMp = player.nPoint.getTiLeHutMp();
-        int hpHoi = (int) ((long) dame * tiLeHutHp / 100);
-        int mpHoi = (int) ((long) dame * tiLeHutMp / 100);
+        long hpHoi = dame * tiLeHutHp / 100;
+        long mpHoi = dame * tiLeHutMp / 100;
         if (hpHoi > 0 || mpHoi > 0) {
             int x = -1;
             int y = -1;
@@ -911,23 +917,24 @@ public class SkillService {
                 dameAttack /= 3;
             }
         }
-        int dameHit = plInjure.injured(plAtt, miss ? 0 : dameAttack, false, false);
+        int dameHit = 0;
+        if (!miss && dameAttack > 0) {
+            synchronized (plInjure) {
+                int hpBefore = plInjure.nPoint.hp;
+                int reportedDamage = plInjure.injured(plAtt, dameAttack, false, false);
+                if (plInjure.nPoint.hp < hpBefore) {
+                    dameHit = Math.max(hpBefore - plInjure.nPoint.hp, reportedDamage);
+                }
+            }
+        }
         if (plAtt.playerSkill == null) {
             return;
         }
-        Skill skillSelect = plAtt.playerSkill.skillSelect;
-        int damePST = plInjure.effectSkill != null && plInjure.effectSkill.isShielding && plInjure.idMark != null ? plInjure.idMark.getDamePST() : dameHit;
-        phanSatThuong(plAtt, plInjure, miss ? 0 : damePST);
-        hutHPMP(plAtt, dameHit, plInjure, null);
-        if (plInjure instanceof Yardart) {
-            if (plInjure.nPoint.hp < dameHit) {
-                dameHit = plInjure.nPoint.hp - 1;
-                if (dameHit == 0) {
-                    return;
-                }
-            } else if (plInjure.nPoint.hp <= plInjure.nPoint.hpMax / 10) {
-                return;
-            }
+        if (dameHit > 0) {
+            int damePST = plInjure.effectSkill != null && plInjure.effectSkill.isShielding && plInjure.idMark != null
+                    ? plInjure.idMark.getDamePST() : dameHit;
+            phanSatThuong(plAtt, plInjure, damePST);
+            hutHPMP(plAtt, dameHit, plInjure, null);
         }
         Message msg = null;
         try {
@@ -995,11 +1002,14 @@ public class SkillService {
             dameHit = 0;
         }
 
-        dameHit = Math.min(dameHit, 2_147_483_647);
-
-        hutHPMP(plAtt, dameHit, null, mob);
+        dameHit = Math.min(dameHit, Integer.MAX_VALUE);
         sendPlayerAttackMob(plAtt, mob);
-        mob.injured(plAtt, dameHit, dieWhenHpFull);
+        if (dameHit > 0) {
+            hutHPMP(plAtt, dameHit, null, mob);
+            mob.injured(plAtt, dameHit, dieWhenHpFull);
+        } else {
+            mob.showMiss();
+        }
     }
 
     public void sendPlayerPrepareSkill(Player player, int affterMiliseconds) {
@@ -1054,7 +1064,7 @@ public class SkillService {
                     return player.nPoint.mp >= player.playerSkill.skillSelect.manaUse;
                 }
                 case 1 -> {
-                    int mpUse = (player.nPoint.mpMax * player.playerSkill.skillSelect.manaUse / 100);
+                    long mpUse = player.nPoint.mpMax * (long) player.playerSkill.skillSelect.manaUse / 100;
                     return player.nPoint.mp >= mpUse;
                 }
                 case 2 -> {
@@ -1111,7 +1121,7 @@ public class SkillService {
                     }
                 }
                 case 1 -> {
-                    int mpUse = (int) (player.nPoint.mpMax * player.playerSkill.skillSelect.manaUse / 100);
+                    long mpUse = player.nPoint.mpMax * (long) player.playerSkill.skillSelect.manaUse / 100;
                     if (player.nPoint.mp >= mpUse) {
                         player.nPoint.setMp(player.nPoint.mp - mpUse);
                     }

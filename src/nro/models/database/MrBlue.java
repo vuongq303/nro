@@ -365,6 +365,7 @@ public class MrBlue {
                 } else {
                     item = ItemService.gI().createItemNull();
                 }
+                ItemService.gI().restoreMissingItemOptions(item);
                 player.inventory.itemsBody.add(item);
             }
             if (player.inventory.itemsBody.size() == 10) {
@@ -393,6 +394,7 @@ public class MrBlue {
                 } else {
                     item = ItemService.gI().createItemNull();
                 }
+                ItemService.gI().restoreMissingItemOptions(item);
                 player.inventory.itemsBag.add(item);
             }
             dataArray.clear();
@@ -432,6 +434,7 @@ public class MrBlue {
                 } else {
                     item = ItemService.gI().createItemNull();
                 }
+                ItemService.gI().restoreMissingItemOptions(item);
                 player.inventory.itemsBox.add(item);
             }
             dataArray.clear();
@@ -866,6 +869,7 @@ public class MrBlue {
                     } else {
                         item = ItemService.gI().createItemNull();
                     }
+                    ItemService.gI().restoreMissingItemOptions(item);
                     pet.inventory.itemsBody.add(item);
                 }
                 int requiredSize;

@@ -12,12 +12,15 @@ import nro.models.consts.ConstPlayer;
 import nro.models.item.Item;
 import nro.models.item.Item.ItemOption;
 import nro.models.map.ItemMap;
+import nro.models.map.Zone;
 import nro.models.mob.Mob;
 import nro.models.player.Player;
 import nro.models.services.PlayerService;
 import nro.models.utils.Util;
 
+import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import nro.models.consts.ConstTaskBadges;
@@ -27,7 +30,8 @@ public class SieuBoHung extends Boss {
 
     private static final ExecutorService executor = Executors.newFixedThreadPool(10);
     private long st;
-    public boolean callCellCon;
+    private boolean calledCellJuniors;
+    private volatile boolean waitingForCellJuniors;
     private long lastTimeChat;
     private long lastTimeMove;
     private int indexChat = 0;
@@ -44,29 +48,42 @@ public class SieuBoHung extends Boss {
     @Override
     protected void resetBase() {
         super.resetBase();
-        this.callCellCon = false;
+        this.calledCellJuniors = false;
+        this.waitingForCellJuniors = false;
     }
 
-    public void callCellCon() {
+    @Override
+    public void changeStatus(BossStatus status) {
+        super.changeStatus(status);
+        if (status != BossStatus.AFK) {
+            this.waitingForCellJuniors = false;
+        }
+    }
+
+    private void summonCellJuniors(List<Boss> children) {
+        this.calledCellJuniors = true;
+        this.waitingForCellJuniors = true;
+        this.changeStatus(BossStatus.AFK);
+        this.changeToTypeNonPK();
+        this.recoverHP();
+
+        Zone encounterZone = this.zone;
+        int encounterPhase = this.currentLevel;
         executor.submit(() -> {
             try {
-                this.changeStatus(BossStatus.AFK);
-                this.changeToTypeNonPK();
-                this.recoverHP();
-                this.callCellCon = true;
                 this.chat("Hãy đấu với 7 đứa con của ta, chúng đều là siêu cao thủ");
                 Thread.sleep(2000);
                 this.chat("Cứ chưởng tiếp đi haha");
                 Thread.sleep(2000);
                 this.chat("Liệu mà giữ mạng đấy");
                 Thread.sleep(2000);
-                for (Boss boss : this.bossAppearTogether[this.currentLevel]) {
-                    switch ((int) boss.id) {
-                        case BossID.XEN_CON_1, BossID.XEN_CON_2, BossID.XEN_CON_3, BossID.XEN_CON_4, BossID.XEN_CON_5, BossID.XEN_CON_6, BossID.XEN_CON_7 ->
-                            boss.changeStatus(BossStatus.RESPAWN);
-                    }
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            }
+            if (this.waitingForCellJuniors && this.zone == encounterZone && this.currentLevel == encounterPhase) {
+                for (Boss child : children) {
+                    child.changeStatus(BossStatus.RESPAWN);
                 }
-            } catch (Exception ignored) {
             }
         });
     }
@@ -141,6 +158,9 @@ public class SieuBoHung extends Boss {
 
     @Override
     public void active() {
+        if (this.waitingForCellJuniors) {
+            return;
+        }
         if (this.typePk == ConstPlayer.NON_PK) {
             this.changeToTypePK();
         }
@@ -149,40 +169,42 @@ public class SieuBoHung extends Boss {
 
     @Override
     public synchronized int injured(Player plAtt, long damage, boolean piercing, boolean isMobAttack) {
-        if (prepareBom) {
+        if (this.prepareBom || this.waitingForCellJuniors || this.isDie() || damage <= 0) {
             return 0;
         }
 
-        if (!callCellCon && damage >= this.nPoint.hp) {
-            callCellCon();
+        if (!piercing && Util.isTrue(this.nPoint.tlNeDon, 1000)) {
+            this.chat("Xí hụt");
             return 0;
         }
 
-        if (!this.isDie()) {
-            if (!piercing && Util.isTrue(this.nPoint.tlNeDon, 1000)) {
-                this.chat("Xí hụt");
-                return 0;
+        damage = this.nPoint.subDameInjureWithDeff(damage / 3);
+
+        if (!piercing && this.effectSkill.isShielding) {
+            if (damage > this.nPoint.hpMax) {
+                EffectSkillService.gI().breakShield(this);
             }
-
-            damage = this.nPoint.subDameInjureWithDeff(damage / 3);
-
-            if (!piercing && effectSkill.isShielding) {
-                if (damage > nPoint.hpMax) {
-                    EffectSkillService.gI().breakShield(this);
-                }
-                damage /= 4;
-            }
-
-            this.nPoint.subHP(damage);
-
-            if (isDie()) {
-                setBom(plAtt);
-                return 0;
-            }
-
-            return (int) damage;
+            damage /= 4;
         }
-        return 0;
+
+        if (!this.calledCellJuniors && damage >= this.nPoint.hp
+                && this.currentLevel >= 0 && this.currentLevel < this.bossAppearTogether.length
+                && this.bossAppearTogether[this.currentLevel] != null) {
+            List<Boss> children = Arrays.stream(this.bossAppearTogether[this.currentLevel])
+                    .filter(Objects::nonNull)
+                    .toList();
+            if (!children.isEmpty()) {
+                this.summonCellJuniors(children);
+                return 0;
+            }
+        }
+
+        this.nPoint.subHP(damage);
+        if (this.isDie()) {
+            this.setBom(plAtt);
+            return 0;
+        }
+        return (int) damage;
     }
 
     @Override

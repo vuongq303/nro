@@ -167,11 +167,7 @@ public class Shenron_Event {
                             byte gender = this.player.gender;
                             Item avtVip = ItemService.gI().createNewItem((short) (gender == ConstPlayer.TRAI_DAT ? 905
                                     : gender == ConstPlayer.NAMEC ? 907 : 911));
-                            avtVip.itemOptions.add(new Item.ItemOption(50, 22));
-                            avtVip.itemOptions.add(new Item.ItemOption(47, 400));
-                            avtVip.itemOptions.add(new Item.ItemOption(108, 30));
-                            avtVip.itemOptions.add(new Item.ItemOption(33, 1));
-                            avtVip.itemOptions.add(new Item.ItemOption(93, 90));
+                            avtVip.itemOptions.addAll(ItemService.gI().getEventRewardOptions(avtVip.template.id));
                             InventoryService.gI().addItemBag(player, avtVip);
                             InventoryService.gI().sendItemBags(player);
                         } else {
@@ -185,11 +181,7 @@ public class Shenron_Event {
                             byte gender = this.player.gender;
                             Item avtVip = ItemService.gI().createNewItem((short) (gender == ConstPlayer.TRAI_DAT ? 883
                                     : gender == ConstPlayer.NAMEC ? 883 : 883));
-                            avtVip.itemOptions.add(new Item.ItemOption(50, 24));
-                            avtVip.itemOptions.add(new Item.ItemOption(14, 3));
-                            avtVip.itemOptions.add(new Item.ItemOption(103, 19));
-                            avtVip.itemOptions.add(new Item.ItemOption(80, 10));
-                            avtVip.itemOptions.add(new Item.ItemOption(93, 90));
+                            avtVip.itemOptions.addAll(ItemService.gI().getEventRewardOptions(avtVip.template.id));
                             InventoryService.gI().addItemBag(player, avtVip);
                             InventoryService.gI().sendItemBags(player);
                         } else {

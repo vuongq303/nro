@@ -26,16 +26,19 @@ public class MobPoint {
     }
 
     public void sethp(int hp) {
-        if (this.hp < 0) {
-            this.hp = 0;
-        } else {
-            this.hp = hp;
-        }
+        this.hp = Math.max(0, hp);
     }
 
     public int getDameAttack() {
-        return this.dame != 0 ? this.dame + Util.nextInt(-(this.dame / 100), (this.dame / 100))
-                : this.getHpFull() * Util.nextInt(mob.pDame - 1, mob.pDame + 1) / 100
-                + Util.nextInt(-(mob.level * 10), mob.level * 10);
+        long damage;
+        if (this.dame != 0) {
+            int variation = Math.max(0, this.dame / 100);
+            damage = (long) this.dame + Util.nextInt(-variation, variation);
+        } else {
+            int variation = Math.max(0, mob.level * 10);
+            int percent = Util.nextInt(mob.pDame - 1, mob.pDame + 1);
+            damage = (long) this.getHpFull() * percent / 100 + Util.nextInt(-variation, variation);
+        }
+        return (int) Math.max(0L, Math.min(damage, Integer.MAX_VALUE));
     }
 }

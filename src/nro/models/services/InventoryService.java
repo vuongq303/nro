@@ -287,11 +287,11 @@ public class InventoryService {
     }
 
     public Item putItemBody(Player player, Item item) {
-        byte type = item.getType();
         Item sItem = item;
-        if (!item.isNotNullItem()) {
+        if (item == null || !item.isNotNullItem()) {
             return sItem;
         }
+        byte type = item.getType();
 
         // Kiểm tra các loại item hợp lệ
         switch (item.template.type) {
@@ -319,6 +319,7 @@ public class InventoryService {
         }
 
         // Kiểm tra yêu cầu sức mạnh
+        ItemService.gI().restoreMissingItemOptions(item);
         long powerRequire = item.template.strRequire;
         for (Item.ItemOption io : item.itemOptions) {
             if (io.optionTemplate.id == 21) {
@@ -395,12 +396,12 @@ public class InventoryService {
     }
 
     public void itemBagToBody(Player player, int index) {
-        if (index < 0) {
+        if (index < 0 || index >= player.inventory.itemsBag.size()) {
             Service.gI().sendThongBao(player, "Không thể thực hiện");
             return;
         }
         Item item = player.inventory.itemsBag.get(index);
-        if (item.isNotNullItem()) {
+        if (item != null && item.isNotNullItem()) {
             player.inventory.itemsBag.set(index, putItemBody(player, item));
             sendItemBags(player);
             sendItemBody(player);
@@ -410,6 +411,9 @@ public class InventoryService {
     }
 
     public void itemBodyToBag(Player player, int index) {
+        if (index < 0 || index >= player.inventory.itemsBody.size()) {
+            return;
+        }
         Item item = player.inventory.itemsBody.get(index);
         if (item.isNotNullItem()) {
             if (index == 12) {
@@ -543,15 +547,15 @@ public class InventoryService {
 
     public void itemBodyToBox(Player player, int index) {
         if (index < 0 || index >= player.inventory.itemsBody.size()) {
-            Item item = player.inventory.itemsBody.get(index);
-            if (item.isNotNullItem()) {
-                player.inventory.itemsBody.set(index, putItemBox(player, item));
-                sortItems(player.inventory.itemsBag);
-                sendItemBody(player);
-                sendItemBox(player);
-                Service.gI().point(player);
-                Service.gI().Send_Caitrang(player);
-            }
+            return;
+        }
+        Item item = player.inventory.itemsBody.get(index);
+        if (item != null && item.isNotNullItem()) {
+            player.inventory.itemsBody.set(index, putItemBox(player, item));
+            sendItemBody(player);
+            sendItemBox(player);
+            Service.gI().point(player);
+            Service.gI().Send_Caitrang(player);
         }
     }
 
@@ -561,6 +565,10 @@ public class InventoryService {
 
     public void sendItemBags(Player player) {
         sortItems(player.inventory.itemsBag);
+        sendItemBagSlots(player);
+    }
+
+    public void sendItemBagSlots(Player player) {
         Message msg;
         try {
             msg = new Message(-36);

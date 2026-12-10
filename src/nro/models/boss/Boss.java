@@ -751,14 +751,14 @@ public class Boss extends Player implements IBoss {
 
     @Override
     public synchronized int injured(Player plAtt, long damage, boolean piercing, boolean isMobAttack) {
-        if (!this.isDie()) {
+        if (damage > 0 && !this.isDie()) {
             if (!piercing && Util.isTrue(this.nPoint.tlNeDon, 1000)) {
                 this.chat("Xí hụt");
                 return 0;
             }
 
             if (plAtt != null && plAtt.idNRNM != -1) {
-                return 1;
+                return 0;
             }
             this.nPoint.subHP(damage);
 
@@ -767,7 +767,7 @@ public class Boss extends Player implements IBoss {
                 die(plAtt);
             }
 
-            return (int) damage;
+            return (int) Math.min(damage, Integer.MAX_VALUE);
         } else {
             return 0;
         }

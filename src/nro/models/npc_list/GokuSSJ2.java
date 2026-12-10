@@ -36,9 +36,7 @@ public class GokuSSJ2 extends Npc {
                 if (soluong >= 9999) {
                     InventoryService.gI().subParamItemsBag(player, 590, 31, 9999);
                     Item yardart = ItemService.gI().createNewItem((short) (player.gender + 592));
-                    yardart.itemOptions.add(new Item.ItemOption(47, 400));
-                    yardart.itemOptions.add(new Item.ItemOption(97, 10));
-                    yardart.itemOptions.add(new Item.ItemOption(14, 10));
+                    yardart.itemOptions.addAll(ItemService.gI().getEventRewardOptions(yardart.template.id));
                     InventoryService.gI().addItemBag(player, yardart);
                     InventoryService.gI().sendItemBags(player);
                     Service.gI().sendThongBao(player, "Bạn nhận được võ phục của người Yardrat");

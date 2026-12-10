@@ -1045,7 +1045,7 @@ public class Player implements Runnable {
     }
 
     public synchronized int injured(Player plAtt, long damage, boolean piercing, boolean isMobAttack) {
-        if (!this.isDie()) {
+        if (damage > 0 && !this.isDie()) {
             if (plAtt != null && !plAtt.equals(this)) {
                 setTemporaryEnemies(plAtt);
             }
@@ -1165,7 +1165,7 @@ public class Player implements Runnable {
                     damage /= 2;
                 }
                 if (this.itemTime.isUseGiapXen2) {
-                    damage = damage / 100 * 40;
+                    damage = damage / 100 * 40 + damage % 100 * 40 / 100;
                 }
             }
 
@@ -1181,7 +1181,7 @@ public class Player implements Runnable {
                     damage = 10;
                 }
             }
-            damage = Math.min(damage, 2_147_483_647);
+            damage = Math.max(0, Math.min(damage, Integer.MAX_VALUE));
             if (isMobAttack && this.charms.tdBatTu > System.currentTimeMillis() && damage >= this.nPoint.hp) {
                 damage = this.nPoint.hp - 1;
             }

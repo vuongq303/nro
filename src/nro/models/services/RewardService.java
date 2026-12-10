@@ -213,11 +213,17 @@ public class RewardService {
 //    }
 
     public void initChiSoItem(Item item) {
-        SetClothes(item.template.id, item.template.type, item.itemOptions);
+        setClothes(item.template.id, item.template.type, item.itemOptions, true);
+    }
+
+    public List<ItemOption> getBaseClothesOptions(int itemId, int type) {
+        List<ItemOption> options = new ArrayList<>();
+        setClothes(itemId, type, options, false);
+        return options;
     }
 
     // chỉ số cơ bản: hp, ki, hồi phục, sđ, crit
-    private static void SetClothes(int tempId, int type, List<ItemOption> list) {
+    private static void setClothes(int tempId, int type, List<ItemOption> list, boolean randomize) {
         int[][] option_param = {{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}};
         switch (type) {
             case 0: // áo
@@ -990,19 +996,17 @@ public class RewardService {
                 break;
         }
 
-        for (int i = 0; i < option_param.length; i++) {
-            if (option_param[i][0] != -1 && option_param[i][1] != -1) {
-                if (option_param[i][0] == 21) {
-                    list.add(new ItemOption(option_param[i][0],
-                            (option_param[i][1])));
-                } else {
-
-                    list.add(new ItemOption(option_param[i][0],
-                            (option_param[i][1] + Util.nextInt(-(option_param[i][1] * 10 / 100),
-                                    option_param[i][1] * 10 / 100))));
-                }
-
+        for (int[] option : option_param) {
+            int id = option[0];
+            int value = option[1];
+            if (id < 0 || value < 0) {
+                continue;
             }
+            if (randomize && id != 21) {
+                int variation = value * 10 / 100;
+                value += Util.nextInt(-variation, variation);
+            }
+            list.add(new ItemOption(id, value));
         }
 
     }

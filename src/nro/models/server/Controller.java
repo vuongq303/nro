@@ -832,6 +832,14 @@ public class Controller implements IMessageHandler {
                             player.nPoint.increasePoint(type, point);
                         }
                         break;
+                    case 18:
+                        byte petPointType = _msg.reader().readByte();
+                        short petPoints = _msg.reader().readShort();
+                        if (player != null && player.pet != null && player.pet.nPoint != null) {
+                            player.pet.nPoint.increasePoint(petPointType, petPoints, player);
+                            Service.gI().showInfoPet(player);
+                        }
+                        break;
                     case 64:
                         int playerId = _msg.reader().readInt();
                         int menuId = _msg.reader().readShort();

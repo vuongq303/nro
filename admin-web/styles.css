@@ -257,6 +257,13 @@ textarea { resize: vertical; }
 .boss-fields { display: grid; align-content: start; gap: .48rem; min-width: 0; margin: 0; padding: .72rem; border: 1px solid var(--border); border-radius: 10px; background: #fbfcfa; }
 .boss-fields legend { padding-inline: .4rem; color: var(--primary-dark); font-weight: 700; }
 .boss-fields label { margin: .15rem 0 0; }
+.boss-popup { position: absolute; z-index: 5; inset: calc(100% + .24rem) 0 auto; padding: .25rem; border: 1px solid #c8dacd; border-radius: 9px; background: var(--surface); box-shadow: 0 8px 22px #162f2427; }
+.boss-suggestions { display: grid; gap: .18rem; max-height: min(38vh, 288px); overflow: auto; overscroll-behavior: contain; }
+.boss-option { display: grid; gap: .15rem; min-height: 44px; padding: .43rem .55rem; border: 1px solid transparent; border-radius: 6px; cursor: pointer; overflow-wrap: anywhere; }
+.boss-option:hover, .boss-option[aria-selected="true"] { border-color: #c7dfce; background: var(--accent); }
+.boss-option-name { font-size: .9rem; }
+.boss-option[data-mode="unavailable"] .boss-option-meta { color: #7c4929; }
+.boss-suggestion-status { padding: .54rem .6rem; color: var(--muted); font-size: .84rem; }
 .boss-mode-detail { padding: .54rem .6rem; border: 1px solid var(--border); border-radius: 7px; background: var(--accent); }
 .boss-mode-detail[data-mode="unavailable"] { background: #fff4e9; color: #7c4929; border-color: #eedccf; }
 .gift-selection { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .25rem .5rem; padding: .65rem .75rem; background: #f5f8f4; border: 1px solid var(--border); border-radius: 9px; }

@@ -8377,9 +8377,9 @@ else
                     GameCanvas.startYesNoDlg(mResources.use_potential_point_for1 + Res.formatNumber(num3) + mResources.use_potential_point_for2 + Char.myCharz().criticalFrom1000Tiemnang + mResources.for_crit, new Command(mResources.increase_upper, this, 9000, true), new Command(mResources.CANCEL, this, 4007, null));
                 }
             }
-            else if (cTiemNang < 50000 + cDefGoc * 1000)
+            else if (cTiemNang < 500000L + cDefGoc * 100000L)
             {
-                GameCanvas.startOKDlg(mResources.not_enough_potential_point1 + NinjaUtil.getMoneys(cTiemNang) + mResources.not_enough_potential_point2 + NinjaUtil.getMoneys(50000 + cDefGoc * 1000), isError: false);
+                GameCanvas.startOKDlg(mResources.not_enough_potential_point1 + NinjaUtil.getMoneys(cTiemNang) + mResources.not_enough_potential_point2 + NinjaUtil.getMoneys(500000L + cDefGoc * 100000L), isError: false);
             }
             else
             {
@@ -9838,9 +9838,9 @@ else
             }
             if (selected == 3)
             {
-                if (Char.myCharz().cTiemNang < 50000 + Char.myCharz().cDefGoc * 1000)
+                if (Char.myCharz().cTiemNang < 500000L + Char.myCharz().cDefGoc * 100000L)
                 {
-                    GameCanvas.startOKDlg(mResources.not_enough_potential_point1 + NinjaUtil.getMoneys(Char.myCharz().cTiemNang) + mResources.not_enough_potential_point2 + NinjaUtil.getMoneys(50000 + Char.myCharz().cDefGoc * 1000));
+                    GameCanvas.startOKDlg(mResources.not_enough_potential_point1 + NinjaUtil.getMoneys(Char.myCharz().cTiemNang) + mResources.not_enough_potential_point2 + NinjaUtil.getMoneys(500000L + Char.myCharz().cDefGoc * 100000L));
                     return;
                 }
                 long number = 2 * (num2 + 5) / 2 * 100000;

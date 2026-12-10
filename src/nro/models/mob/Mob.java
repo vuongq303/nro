@@ -115,6 +115,10 @@ public class Mob {
     }
 
     public void injured(Player plAtt, long damage, boolean dieWhenHpFull) {
+        if (damage <= 0) {
+            showMiss();
+            return;
+        }
         if (!this.isDie()) {
             if (damage >= this.point.hp) {
                 damage = this.point.hp;
@@ -145,7 +149,7 @@ public class Mob {
                 }
             }
             if (!dieWhenHpFull && !isBigBoss() && !MapService.gI().isMapPhoBan(this.zone.map.mapId) && this.lvMob > 0 && plAtt != null && plAtt.charms.tdOaiHung < System.currentTimeMillis()) {
-                damage = (int) ((this.point.maxHp <= 20_000_000 ? this.point.maxHp * 1 : 2) * (10.0 / 100));
+                damage = Math.max(1, Math.min(this.point.maxHp, 20_000_000) / 10);
                 this.mobAttackPlayer(plAtt);
             }
             if (plAtt != null && plAtt.isBoss && this.tempId > 0 && Util.isTrue(1, 2) && Util.canDoWithTime(lastTimeAttackPlayer, 2500)) {
@@ -153,9 +157,11 @@ public class Mob {
                 lastTimeAttackPlayer = System.currentTimeMillis();
             }
 
-            if (damage > 2_147_483_647) {
-                damage = 2_147_483_647;
+            int remainingHp = this.point.hp;
+            if (!dieWhenHpFull && this.zone.map.mapId != 164 && remainingHp == this.point.maxHp) {
+                remainingHp--;
             }
+            damage = Math.min(damage, Math.max(0, remainingHp));
 
             this.point.hp -= damage;
             addTemporaryEnemies(plAtt);
@@ -243,7 +249,7 @@ public class Mob {
             tiemNang = 1;
         }
         if (pl.nPoint != null) {
-            tiemNang = (int) pl.nPoint.calSucManhTiemNang(tiemNang);
+            tiemNang = pl.nPoint.calSucManhTiemNang(tiemNang);
         } else {
             return 0;
         }
@@ -1095,6 +1101,12 @@ public class Mob {
             return itemMap;
         }
         return null;
+    }
+
+    public void showMiss() {
+        if (!this.isDie()) {
+            sendMobStillAliveAffterAttacked(0, false);
+        }
     }
 
     private void sendMobStillAliveAffterAttacked(int dameHit, boolean crit) {

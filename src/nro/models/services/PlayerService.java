@@ -45,16 +45,22 @@ public class PlayerService {
     }
 
     public void sendTNSM(Player player, byte type, long param) {
-        if (param > 0) {
-            Message msg;
+        while (param > 0) {
+            int amount = (int) Math.min(param, Integer.MAX_VALUE);
+            Message msg = null;
             try {
                 msg = new Message(-3);
                 msg.writer().writeByte(type);
-                msg.writer().writeInt((int) param);
+                msg.writer().writeInt(amount);
                 player.sendMessage(msg);
-                msg.cleanup();
             } catch (Exception e) {
+                return;
+            } finally {
+                if (msg != null) {
+                    msg.cleanup();
+                }
             }
+            param -= amount;
         }
     }
 

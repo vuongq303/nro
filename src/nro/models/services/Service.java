@@ -786,10 +786,10 @@ public class Service {
                 msg.writer().writeByte(1);
                 msg.writer().writeInt(player.nPoint.dame);
                 msg.writer().writeInt(player.nPoint.def);
-                msg.writer().writeByte(player.nPoint.crit);
+                msg.writer().writeByte(Math.max(0, Math.min(player.nPoint.crit, Byte.MAX_VALUE)));
                 msg.writer().writeLong(player.nPoint.tiemNang);
                 msg.writer().writeShort(100);
-                msg.writer().writeShort(player.nPoint.defg);
+                msg.writer().writeInt(player.nPoint.defg);
                 msg.writer().writeByte(player.nPoint.critg);
                 player.sendMessage(msg);
                 msg.cleanup();
@@ -944,67 +944,55 @@ public class Service {
     }
 
     public void addSMTN(Player player, byte type, long param, boolean isOri) {
-        if (player.nPoint == null) {
+        if (player.nPoint == null || param <= 0) {
             return;
         }
 
         if (player.isPet) {
-            player.nPoint.powerUp(param);
+            long gain = Math.min(param, Long.MAX_VALUE - Math.max(0L, player.nPoint.power));
+            if (gain > 0) {
+                player.nPoint.powerUp(gain);
+            }
             player.nPoint.tiemNangUp(param);
 
             Player master = ((Pet) player).master;
-
-            long masterParam = (long) (param * 0.5);
-            masterParam = master.nPoint.calSubTNSM(masterParam);
-
-            long maxPower = master.nPoint.getPowerLimit();
-            if (master.nPoint.power >= maxPower) {
-                return;
+            if (master.nPoint != null) {
+                long masterParam = master.nPoint.calSubTNSM(param / 2);
+                addSMTN(master, type, masterParam, true);
             }
-            if (master.nPoint.power + masterParam > maxPower) {
-                masterParam = maxPower - master.nPoint.power;
-            }
+            return;
+        }
+        if (player.isBot) {
+            player.nPoint.power += Math.min(param, Long.MAX_VALUE - Math.max(0L, player.nPoint.power));
+            player.nPoint.tiemNangUp(param);
+            return;
+        }
 
-            master.nPoint.powerUp(masterParam);
-            master.nPoint.tiemNangUp(masterParam);
+        long remainingPower = Math.max(0L, player.nPoint.getPowerLimit() - Math.max(0L, player.nPoint.power));
+        long powerGain = type == 1 ? 0 : Math.min(param, remainingPower);
+        if (powerGain > 0) {
+            player.nPoint.powerUp(powerGain);
+        }
+        long potentialGain = type == 1 || type == 2 ? player.nPoint.tiemNangUp(param) : 0;
+        sendPowerAndPotentialGain(player, powerGain, potentialGain);
 
-            addSMTN(master, type, masterParam, true);
+        long actualGain = Math.max(powerGain, potentialGain);
+        if (actualGain > 0 && isOri && player.clan != null) {
+            player.clan.addSMTNClan(player, actualGain);
+        }
+    }
 
-        } else if (player.isBot) {
-            player.nPoint.power += param;
-            player.nPoint.tiemNang += param;
-
+    private void sendPowerAndPotentialGain(Player player, long powerGain, long potentialGain) {
+        PlayerService updates = PlayerService.gI();
+        if (potentialGain > Integer.MAX_VALUE) {
+            // Keep the existing signed-int delta packet and send oversized potential as an absolute value.
+            updates.sendTNSM(player, (byte) 0, powerGain);
+            point(player);
+        } else if (powerGain == potentialGain) {
+            updates.sendTNSM(player, (byte) 2, powerGain);
         } else {
-            long maxPower = player.nPoint.getPowerLimit();
-
-            if (player.nPoint.power >= maxPower) {
-                return;
-            }
-            if (player.nPoint.power + param > maxPower) {
-                param = maxPower - player.nPoint.power;
-                if (param <= 0) {
-                    return;
-                }
-            }
-
-            switch (type) {
-                case 1:
-                    player.nPoint.tiemNangUp(param);
-                    break;
-                case 2:
-                    player.nPoint.powerUp(param);
-                    player.nPoint.tiemNangUp(param);
-                    break;
-                default:
-                    player.nPoint.powerUp(param);
-                    break;
-            }
-
-            PlayerService.gI().sendTNSM(player, type, param);
-
-            if (isOri && player.clan != null) {
-                player.clan.addSMTNClan(player, param);
-            }
+            updates.sendTNSM(player, (byte) 0, powerGain);
+            updates.sendTNSM(player, (byte) 1, potentialGain);
         }
     }
 
@@ -1569,16 +1557,26 @@ public class Service {
     }
 
     public void showInfoPet(Player pl) {
-        if (pl != null && pl.pet != null) {
+        if (pl != null && pl.pet != null && pl.pet.nPoint != null) {
             Message msg;
             try {
+                pl.pet.nPoint.calPoint();
+                msg = new Message(-109);
+                msg.writer().writeInt(pl.pet.nPoint.hpg);
+                msg.writer().writeInt(pl.pet.nPoint.mpg);
+                msg.writer().writeInt(pl.pet.nPoint.dameg);
+                msg.writer().writeInt(pl.pet.nPoint.defg);
+                msg.writer().writeInt(pl.pet.nPoint.critg);
+                pl.sendMessage(msg);
+                msg.cleanup();
+
                 msg = new Message(-107);
                 msg.writer().writeByte(2);
                 msg.writer().writeShort(pl.pet.getAvatar());
                 msg.writer().writeByte(pl.pet.inventory.itemsBody.size());
 
                 for (Item item : pl.pet.inventory.itemsBody) {
-                    if (!item.isNotNullItem()) {
+                    if (item == null || !item.isNotNullItem()) {
                         msg.writer().writeShort(-1);
                     } else {
                         msg.writer().writeShort(item.template.id);
@@ -1607,8 +1605,8 @@ public class Service {
                 msg.writer().writeByte(pl.pet.getStatus()); //status
                 msg.writer().writeShort(pl.pet.nPoint.stamina); //stamina
                 msg.writer().writeShort(pl.pet.nPoint.maxStamina); //stamina full
-                msg.writer().writeByte(pl.pet.nPoint.crit); //crit
-                msg.writer().writeShort(pl.pet.nPoint.def); //def
+                msg.writer().writeByte(Math.max(0, Math.min(pl.pet.nPoint.crit, Byte.MAX_VALUE)));
+                msg.writer().writeShort(Math.max(0, Math.min(pl.pet.nPoint.def, Short.MAX_VALUE)));
                 int sizeSkill = pl.pet.playerSkill.skills.size();
                 msg.writer().writeByte(5); //count pet skill
                 for (int i = 0; i < sizeSkill; i++) {

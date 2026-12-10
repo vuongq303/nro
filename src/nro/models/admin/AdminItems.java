@@ -7,13 +7,10 @@ import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
 import nro.models.item.Item;
-import nro.models.npc.MagicTree;
 import nro.models.player.Player;
 import nro.models.player_system.Template;
 import nro.models.server.Manager;
 import nro.models.services.ItemService;
-import nro.models.shop.ItemShop;
-import nro.models.shop.Shop;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -21,6 +18,8 @@ import java.util.List;
 import java.util.Map;
 
 public final class AdminItems {
+
+    private static final int MAX_CLIENT_ITEM_OPTIONS = Byte.MAX_VALUE;
 
     private AdminItems() {
     }
@@ -36,6 +35,9 @@ public final class AdminItems {
         Template.ItemTemplate template = ItemService.gI().getTemplate(itemId);
         List<Item.ItemOption> itemOptions = getOptions(itemId, options);
         JsonArray bag = live == null ? parseArray(storedBag) : serializeBag(live);
+        if (itemOptions.size() == 1 && itemOptions.get(0).optionTemplate.id == 31 && template.isUpToUp) {
+            return planCounterItem(bag, template.id, itemOptions.get(0).param * quantity);
+        }
         int slotsNeeded = template.isUpToUp ? 1 : quantity;
         Map<Integer, Item> slots = new LinkedHashMap<>();
         for (int index = 0; index < bag.size() && slots.size() < slotsNeeded; index++) {
@@ -54,6 +56,48 @@ public final class AdminItems {
             throw new IllegalArgumentException("Hành trang không đủ ô trống để cấp vật phẩm.");
         }
         return new Grant(bag.toString(), Map.copyOf(slots));
+    }
+
+    private static Grant planCounterItem(JsonArray bag, short itemId, long amount) {
+        int slot = -1;
+        Item item = ItemService.gI().createNewItem(itemId);
+        for (int index = 0; index < bag.size(); index++) {
+            JsonArray entry = asItemArray(bag.get(index));
+            int storedId = entry.get(0).getAsInt();
+            if (storedId == itemId) {
+                slot = index;
+                item.createTime = entry.get(3).getAsLong();
+                boolean foundCounter = false;
+                for (JsonElement option : asItemArray(entry.get(2))) {
+                    JsonArray pair = asItemArray(option);
+                    int id = pair.get(0).getAsInt();
+                    int param = pair.get(1).getAsInt();
+                    if (id == 31) {
+                        amount += param;
+                        foundCounter = true;
+                    } else if (id != 73) {
+                        item.itemOptions.add(new Item.ItemOption(id, param));
+                    }
+                }
+                if (!foundCounter) {
+                    amount += entry.get(1).getAsInt();
+                }
+                break;
+            }
+            if (storedId == -1 && slot < 0) {
+                slot = index;
+            }
+        }
+        if (slot < 0) {
+            throw new IllegalArgumentException("Hành trang không đủ ô trống để cấp vật phẩm.");
+        }
+        if (amount > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException("Số lượng tích lũy của vật phẩm vượt giới hạn.");
+        }
+        item.itemOptions.add(new Item.ItemOption(31, (int) amount));
+        item.info = item.getInfo();
+        bag.set(slot, new JsonPrimitive(serializeItem(item)));
+        return new Grant(bag.toString(), Map.of(slot, item));
     }
 
     public record Grant(String serializedBag, Map<Integer, Item> slots) {
@@ -91,28 +135,13 @@ public final class AdminItems {
 
     private static List<Item.ItemOption> getOptions(int itemId, String options) {
         if (options == null || options.isBlank()) {
-            for (Shop shop : Manager.SHOPS) {
-                ItemShop item = shop.getItemShop(itemId);
-                if (item != null && !item.options.isEmpty()) {
-                    return item.options;
-                }
-            }
-            for (int tier = 0; tier < MagicTree.PEA_TEMP.length; tier++) {
-                if (MagicTree.PEA_TEMP[tier] == itemId) {
-                    return List.of(createOption(tier > 1 ? 2 : 48, MagicTree.PEA_PARAM[tier]));
-                }
-            }
-            List<Item.ItemOption> divineEquipment = ItemService.gI().getBaseDivineEquipmentOptions(itemId);
-            if (!divineEquipment.isEmpty()) {
-                return divineEquipment;
-            }
-            return List.of(createOption(73, 0));
+            List<Item.ItemOption> defaults = ItemService.gI().getDefaultItemOptions(ItemService.gI().getTemplate(itemId));
+            validateOptionCount(defaults.size());
+            return defaults.isEmpty() ? List.of(createOption(73, 0)) : defaults;
         }
 
         String[] pairs = options.strip().split("\\s+");
-        if (pairs.length > 255) {
-            throw new IllegalArgumentException("Vật phẩm có quá nhiều chỉ số.");
-        }
+        validateOptionCount(pairs.length);
         List<Item.ItemOption> result = new ArrayList<>();
         for (String pair : pairs) {
             String[] fields = pair.split(":", -1);
@@ -126,6 +155,12 @@ public final class AdminItems {
             }
         }
         return result;
+    }
+
+    private static void validateOptionCount(int count) {
+        if (count > MAX_CLIENT_ITEM_OPTIONS) {
+            throw new IllegalArgumentException("Vật phẩm có quá nhiều chỉ số.");
+        }
     }
 
     private static Item.ItemOption createOption(int id, int value) {
@@ -170,8 +205,7 @@ public final class AdminItems {
     }
 
     private static boolean isEmptySlot(JsonElement slot) {
-        JsonArray entry = slot.isJsonPrimitive() && slot.getAsJsonPrimitive().isString()
-                ? parseArray(slot.getAsString()) : asArray(slot);
+        JsonArray entry = asItemArray(slot);
         if (entry.size() == 0 || !entry.get(0).isJsonPrimitive()) {
             throw new IllegalArgumentException("Hành trang chứa mã vật phẩm không hợp lệ.");
         }
@@ -180,6 +214,11 @@ public final class AdminItems {
         } catch (NumberFormatException e) {
             throw new IllegalArgumentException("Hành trang chứa mã vật phẩm không hợp lệ.", e);
         }
+    }
+
+    private static JsonArray asItemArray(JsonElement value) {
+        return value.isJsonPrimitive() && value.getAsJsonPrimitive().isString()
+                ? parseArray(value.getAsString()) : asArray(value);
     }
 
     private static JsonArray parseArray(String json) {

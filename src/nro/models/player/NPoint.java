@@ -35,6 +35,10 @@ import nro.models.utils.TimeUtil;
 public class NPoint {
 
     public static final byte MAX_LIMIT = 9;
+    private static final long[] CRITICAL_UPGRADE_COSTS = {
+        50_000_000L, 250_000_000L, 1_250_000_000L, 5_000_000_000L, 15_000_000_000L,
+        30_000_000_000L, 45_000_000_000L, 60_000_000_000L, 75_000_000_000L, 90_000_000_000L
+    };
 
     @Setter
     private Player player;
@@ -1574,87 +1578,87 @@ public class NPoint {
     }
 
     public long calSucManhTiemNang(long tiemNang) {
-        if (power < getPowerLimit()) {
-            if (this.tlTNSM != null) {
-                for (Integer tl : this.tlTNSM) {
-                    if (tl != null) {
-                        tiemNang += ((long) tiemNang * tl / 100);
-                    }
+        if (this.tlTNSM != null) {
+            for (Integer bonus : this.tlTNSM) {
+                if (bonus != null) {
+                    tiemNang = addExp(tiemNang, expPercent(tiemNang, bonus));
                 }
             }
-            long tn = tiemNang;
-            if (this.player.charms.tdTriTue > System.currentTimeMillis()) {
-                tiemNang += tn;
-            }
-            if (this.player.charms.tdTriTue3 > System.currentTimeMillis()) {
-                tiemNang += tn * 3;
-            }
-            if (this.player.charms.tdTriTue4 > System.currentTimeMillis()) {
-                tiemNang += tn * 4;
-            }
-            if (this.player.charms.tdTriTue4 > System.currentTimeMillis()) {
-                tiemNang += tn * 4;
-            }
-            if (this.player.timevip > System.currentTimeMillis()) {
-                tiemNang += tn * 3;
-            }
-            if (this.player.effectSkill.isChibi && this.player.typeChibi == 2) {
-                tiemNang += tn * 2;
-            }
-            if (this.player.getSession() != null && this.player.getSession().vip > 0 || this.player.isPet
-                    && ((Pet) this.player).master.getSession() != null && ((Pet) this.player).master.getSession().vip > 0) {
-                tiemNang += tn * 3;
-            }
-            if (this.player.itemTime != null && this.player.itemTime.isUseDK) {
-                tiemNang += tn * 2;
-            }
-            if (player.zone.map.mapId >= 135 && player.zone.map.mapId <= 138) {
-                if (this.player.itemTime != null && this.player.itemTime.isUseKhoBauX2) {
-                    tiemNang += tn * 2;
-                }
-            }
-            if (this.player.satellite != null && this.player.satellite.isIntelligent) {
-                tiemNang += tn / 5;
-            }
-            if (this.intrinsic != null && this.intrinsic.id == 24) {
-                tiemNang += ((long) tiemNang * this.intrinsic.param1 / 100);
-            }
-            if (this.power >= 60_000_000_000L) {
-                tiemNang -= ((long) tiemNang * 80 / 100);
-            }
-            if (this.player.isPet) {
-                if (((Pet) this.player).master.itemTime.isUseBuaSanta) {
-                    tiemNang += tn * 2;
-                }
-                if (((Pet) this.player).master.nPoint != null && ((Pet) this.player).master.nPoint.tlTNSMPet > 0) {
-                    tiemNang += tn / 100 * (((Pet) this.player).master.nPoint.tlTNSMPet + 100);
-                }
-            }
-            if (MapService.gI().isMapNguHanhSon(this.player.zone.map.mapId)) {
-                tiemNang *= 1;
-            }
-            if (MapService.gI().AllMap(this.player.zone.map.mapId)) {
-                //  tiemNang *= 10; //x x3 tiềm năng toàn server
-            }
-            if (MapService.gI().isMapBanDoKhoBau(this.player.zone.map.mapId)) {
-                tiemNang *= 1.5;
-            }
-            if (this.player.cFlag != 0) {
-                if (this.player.cFlag == 8) {
-                    tiemNang += ((long) tiemNang * 10 / 100);
-                } else {
-                    tiemNang += ((long) tiemNang * 5 / 100);
-                }
-            }
-            tiemNang *= Manager.RATE_EXP_SERVER;
-            tiemNang = calSubTNSM(tiemNang);
-            if (tiemNang <= 0) {
-                tiemNang = 1;
-            }
-        } else {
-            tiemNang = 10;
         }
-        return tiemNang;
+        long tn = tiemNang;
+        long now = System.currentTimeMillis();
+        if (this.player.charms.tdTriTue > now) {
+            tiemNang = addExp(tiemNang, tn);
+        }
+        if (this.player.charms.tdTriTue3 > now) {
+            tiemNang = addExp(tiemNang, multiplyExp(tn, 3));
+        }
+        if (this.player.charms.tdTriTue4 > now) {
+            tiemNang = addExp(tiemNang, multiplyExp(tn, 8));
+        }
+        if (this.player.timevip > now) {
+            tiemNang = addExp(tiemNang, multiplyExp(tn, 3));
+        }
+        if (this.player.effectSkill.isChibi && this.player.typeChibi == 2) {
+            tiemNang = addExp(tiemNang, multiplyExp(tn, 2));
+        }
+        if (this.player.getSession() != null && this.player.getSession().vip > 0 || this.player.isPet
+                && ((Pet) this.player).master.getSession() != null && ((Pet) this.player).master.getSession().vip > 0) {
+            tiemNang = addExp(tiemNang, multiplyExp(tn, 3));
+        }
+        if (this.player.itemTime != null && this.player.itemTime.isUseDK) {
+            tiemNang = addExp(tiemNang, multiplyExp(tn, 2));
+        }
+        int mapId = player.zone == null ? -1 : player.zone.map.mapId;
+        if (MapService.gI().isMapBanDoKhoBau(mapId) && this.player.itemTime != null
+                && this.player.itemTime.isUseKhoBauX2) {
+            tiemNang = addExp(tiemNang, multiplyExp(tn, 2));
+        }
+        if (this.player.satellite != null && this.player.satellite.isIntelligent) {
+            tiemNang = addExp(tiemNang, tn / 5);
+        }
+        if (this.intrinsic != null && this.intrinsic.id == 24) {
+            tiemNang = addExp(tiemNang, expPercent(tiemNang, this.intrinsic.param1));
+        }
+        if (this.power >= 60_000_000_000L) {
+            tiemNang -= expPercent(tiemNang, 80);
+        }
+        if (this.player.isPet) {
+            Player master = ((Pet) this.player).master;
+            if (master.itemTime.isUseBuaSanta) {
+                tiemNang = addExp(tiemNang, multiplyExp(tn, 2));
+            }
+            if (master.nPoint != null && master.nPoint.tlTNSMPet > 0) {
+                tiemNang = addExp(tiemNang, multiplyExp(tn / 100, master.nPoint.tlTNSMPet + 100L));
+            }
+        }
+        if (MapService.gI().isMapBanDoKhoBau(mapId)) {
+            tiemNang = addExp(tiemNang, tiemNang / 2);
+        }
+        if (this.player.cFlag != 0) {
+            tiemNang = addExp(tiemNang, expPercent(tiemNang, this.player.cFlag == 8 ? 10 : 5));
+        }
+        return Math.max(1L, calSubTNSM(multiplyExp(tiemNang, Manager.RATE_EXP_SERVER)));
+    }
+
+    private static long addExp(long value, long bonus) {
+        try {
+            return Math.addExact(value, bonus);
+        } catch (ArithmeticException overflow) {
+            return bonus > 0 ? Long.MAX_VALUE : Long.MIN_VALUE;
+        }
+    }
+
+    private static long multiplyExp(long value, long factor) {
+        try {
+            return Math.multiplyExact(value, factor);
+        } catch (ArithmeticException overflow) {
+            return (value < 0) == (factor < 0) ? Long.MAX_VALUE : Long.MIN_VALUE;
+        }
+    }
+
+    private static long expPercent(long value, int percent) {
+        return addExp(multiplyExp(value / 100, percent), value % 100 * percent / 100);
     }
 
     public long calSubTNSM(long tiemNang) {
@@ -1695,61 +1699,31 @@ public class NPoint {
 
     /*------------------------------------------------------------------------*/
     public boolean canOpenPower() {
-        return this.power >= getPowerLimit();
+        return limitPower >= 0 && limitPower < MAX_LIMIT && power >= getPowerLimit();
     }
 
     public long getPowerLimit() {
-        switch (limitPower) {
-            case 0:
-                return 17999999999L;
-            case 1:
-                return 19999999999L;
-            case 2:
-                return 24999999999L;
-            case 3:
-                return 29999999999L;
-            case 4:
-                return 39999999999L;
-            case 5:
-                return 50010000000L;
-            case 6:
-                return 60010000000L;
-            case 7:
-                return 70010000000L;
-            case 8:
-                return 80010000000L;
-            case 9:
-                return 90010000000L;
-            default:
-                return 0;
-        }
+        return powerLimitAt(limitPower);
     }
 
     public long getPowerNextLimit() {
-        switch (limitPower + 1) {
-            case 0:
-                return 17999999999L;
-            case 1:
-                return 19999999999L;
-            case 2:
-                return 24999999999L;
-            case 3:
-                return 29999999999L;
-            case 4:
-                return 39999999999L;
-            case 5:
-                return 50010000000L;
-            case 6:
-                return 60010000000L;
-            case 7:
-                return 70010000000L;
-            case 8:
-                return 80010000000L;
-            case 9:
-                return 90010000000L;
-            default:
-                return 0;
-        }
+        return powerLimitAt(limitPower + 1);
+    }
+
+    private static long powerLimitAt(int tier) {
+        return switch (tier) {
+            case 0 -> 17_999_999_999L;
+            case 1 -> 19_999_999_999L;
+            case 2 -> 24_999_999_999L;
+            case 3 -> 29_999_999_999L;
+            case 4 -> 39_999_999_999L;
+            case 5 -> 50_010_000_000L;
+            case 6 -> 60_010_000_000L;
+            case 7 -> 70_010_000_000L;
+            case 8 -> 80_010_000_000L;
+            case 9 -> 90_010_000_000L;
+            default -> 0L;
+        };
     }
 
     public int getHpMpLimit() {
@@ -1865,91 +1839,97 @@ public class NPoint {
         TaskService.gI().checkDoneTaskPower(player, this.power);
     }
 
-    public void tiemNangUp(long tiemNang) {
-        this.tiemNang += tiemNang;
+    public long tiemNangUp(long amount) {
+        long applied = Math.max(0L, Math.min(amount, Long.MAX_VALUE - Math.max(0L, tiemNang)));
+        this.tiemNang += applied;
+        return applied;
     }
 
     public void increasePoint(byte type, short point) {
+        increasePoint(type, point, player.isPet ? null : player);
+    }
+
+    public void increasePoint(byte type, short point, Player recipient) {
         if (point <= 0 || point > 1000) {
             return;
         }
-        long tiemNangUse;
-        if (type == 0) {
-            int pointHp = point * 20;
-            tiemNangUse = point * (2 * (this.hpg + 1000) + pointHp - 20) / 2;
-            if ((this.hpg + pointHp) <= getHpMpLimit()) {
-                if (doUseTiemNang(tiemNangUse)) {
-                    hpg += pointHp;
-                }
-            } else {
-                Service.gI().sendThongBaoOK(player, "Vui lòng mở giới hạn sức mạnh");
+        long requested;
+        long limit;
+        switch (type) {
+            case 0 -> {
+                requested = (long) hpg + point * 20;
+                limit = getHpMpLimit();
+            }
+            case 1 -> {
+                requested = (long) mpg + point * 20;
+                limit = getHpMpLimit();
+            }
+            case 2 -> {
+                requested = (long) dameg + point;
+                limit = getDameLimit();
+            }
+            case 3 -> {
+                requested = (long) defg + point;
+                limit = getDefLimit();
+            }
+            case 4 -> {
+                requested = (long) critg + point;
+                limit = getCritLimit();
+            }
+            default -> {
                 return;
             }
         }
-        if (type == 1) {
-            int pointMp = point * 20;
-            tiemNangUse = point * (2 * (this.mpg + 1000) + pointMp - 20) / 2;
-            if ((this.mpg + pointMp) <= getHpMpLimit()) {
-                if (doUseTiemNang(tiemNangUse)) {
-                    mpg += pointMp;
-                }
-            } else {
-                Service.gI().sendThongBaoOK(player, "Vui lòng mở giới hạn sức mạnh");
-                return;
-            }
+        if (requested > limit) {
+            sendUpgradeNotice(recipient, "Vui lòng mở giới hạn sức mạnh");
+            return;
+        }
+        long cost = switch (type) {
+            case 0 -> point * (2L * (hpg + 1000L) + point * 20L - 20) / 2;
+            case 1 -> point * (2L * (mpg + 1000L) + point * 20L - 20) / 2;
+            case 2 -> point * (2L * dameg + point - 1) / 2 * 100;
+            case 3 -> point * (2L * (defg + 5L) + point - 1) / 2 * 100_000;
+            default -> criticalUpgradeCost(critg, (int) requested);
+        };
+        if (!doUseTiemNang(cost, recipient)) {
+            return;
+        }
+        switch (type) {
+            case 0 -> hpg = (int) requested;
+            case 1 -> mpg = (int) requested;
+            case 2 -> dameg = (int) requested;
+            case 3 -> defg = (int) requested;
+            case 4 -> critg = (int) requested;
         }
         if (type == 2) {
             TaskService.gI().checkDoneTaskNangCS(player);
-            tiemNangUse = point * (2 * this.dameg + point - 1) / 2 * 100;
-            if ((this.dameg + point) <= getDameLimit()) {
-                if (doUseTiemNang(tiemNangUse)) {
-                    dameg += point;
-                }
-                TaskService.gI().checkDoneTaskNangCS(player);
-            } else {
-                Service.gI().sendThongBaoOK(player, "Vui lòng mở giới hạn sức mạnh");
-                return;
-            }
-        }
-        if (type == 3) {
-            tiemNangUse = 2 * (this.defg + 5) / 2 * 100000;
-            if ((this.defg + point) <= getDefLimit()) {
-                if (doUseTiemNang(tiemNangUse)) {
-                    defg += point;
-                }
-            } else {
-                Service.gI().sendThongBaoOK(player, "Vui lòng mở giới hạn sức mạnh");
-                return;
-            }
-        }
-        if (type == 4) {
-            tiemNangUse = 50000000L;
-            for (int i = 0; i < this.critg; i++) {
-                tiemNangUse *= 5L;
-            }
-            if ((this.critg + point) <= getCritLimit()) {
-                if (doUseTiemNang(tiemNangUse)) {
-                    critg += point;
-                }
-            } else {
-                Service.gI().sendThongBaoOK(player, "Vui lòng mở giới hạn sức mạnh");
-                return;
-            }
         }
         Service.gI().point(player);
     }
 
-    private boolean doUseTiemNang(long tiemNang) {
-        if (this.tiemNang < tiemNang) {
-            Service.gI().sendThongBaoOK(player, "Bạn không đủ tiềm năng");
+    private static long criticalUpgradeCost(int firstLevel, int targetLevel) {
+        long cost = 0;
+        int end = Math.min(targetLevel, CRITICAL_UPGRADE_COSTS.length);
+        for (int level = Math.max(0, firstLevel); level < end; level++) {
+            cost += CRITICAL_UPGRADE_COSTS[level];
+        }
+        return cost;
+    }
+
+    private boolean doUseTiemNang(long cost, Player recipient) {
+        if (cost < 0 || tiemNang < cost) {
+            sendUpgradeNotice(recipient, "Bạn không đủ tiềm năng");
             return false;
         }
-        if (this.tiemNang >= tiemNang && this.tiemNang - tiemNang >= 0) {
-            this.tiemNang -= tiemNang;
-            TaskService.gI().checkDoneTaskUseTiemNang(player);
-            return true;
+        tiemNang -= cost;
+        TaskService.gI().checkDoneTaskUseTiemNang(player);
+        return true;
+    }
+
+    private static void sendUpgradeNotice(Player recipient, String message) {
+        if (recipient != null) {
+            Service.gI().sendThongBaoOK(recipient, message);
         }
-        return false;
     }
 
     public long getFullTN() {
@@ -1968,7 +1948,7 @@ public class NPoint {
             tng = ((defg * (500000L + (500000L + (defg - 1L) * 100000L))) / 2L);
         }
         if (critg > 0) {
-            tncm = ((50L * (((long) Math.pow(5L, critg) - 1L)) / (5L - 1L) * 1000000L));
+            tncm = criticalUpgradeCost(0, critg);
         }
         return tnhp + tnki + tnsd + tng + tncm;
     }

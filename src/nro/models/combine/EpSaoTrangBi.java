@@ -5,7 +5,6 @@ import nro.models.item.Item;
 import nro.models.item.Item.ItemOption;
 import nro.models.player.Player;
 import nro.models.services.InventoryService;
-import nro.models.services.ItemService;
 import nro.models.services.Service;
 import nro.models.utils.Util;
 
@@ -29,6 +28,12 @@ public class EpSaoTrangBi {
             int star = 0;
             int starEmpty = 0;
             if (trangBi != null && daPhaLe != null) {
+                ItemOption effect = CombineSystem.getCrystalOption(daPhaLe);
+                if (effect == null) {
+                    CombineService.gI().baHatMit.createOtherMenu(player, ConstNpc.IGNORE_MENU,
+                            "Đá pha lê này chưa có hiệu ứng.", "Đóng");
+                    return;
+                }
                 for (ItemOption io : trangBi.itemOptions) {
                     if (io.optionTemplate.id == 102) {
                         star = io.param;
@@ -52,14 +57,7 @@ public class EpSaoTrangBi {
                         }
                     }
 
-                    if (daPhaLe.template.type == 30) {
-                        for (ItemOption io : daPhaLe.itemOptions) {
-                            npcSay += "|7|" + io.getOptionString() + "\n";
-                        }
-                    } else {
-                        npcSay += "|7|" + ItemService.gI().getItemOptionTemplate(CombineSystem.getOptionDaPhaLe(daPhaLe)).name
-                                .replaceAll("#", CombineSystem.getParamDaPhaLe(daPhaLe) + "") + "\n";
-                    }
+                    npcSay += "|7|" + effect.getOptionString() + "\n";
                     npcSay += "|1|Cần " + Util.numberToMoney(player.combineNew.gemCombine) + " ngọc";
                     CombineService.gI().baHatMit.createOtherMenu(player, ConstNpc.MENU_START_COMBINE, npcSay,
                             "Nâng cấp\ncần " + player.combineNew.gemCombine + " ngọc");
@@ -123,10 +121,15 @@ public class EpSaoTrangBi {
                 return;
             }
 
+            ItemOption effect = CombineSystem.getCrystalOption(daPhaLe);
+            if (effect == null) {
+                Service.gI().sendThongBao(player, "Đá pha lê này chưa có hiệu ứng.");
+                return;
+            }
             player.inventory.subGem(gem);
 
-            int optionId = CombineSystem.getOptionDaPhaLe(daPhaLe);
-            int param = CombineSystem.getParamDaPhaLe(daPhaLe);
+            int optionId = effect.optionTemplate.id;
+            int param = effect.param;
             int currentSlot = star + 1;
             boolean shouldSplitOption;
 

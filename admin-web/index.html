@@ -205,15 +205,17 @@
           <div class="boss-form-grid">
             <fieldset class="boss-fields">
               <legend>Boss</legend>
-              <label for="boss-query">Tìm boss</label>
-              <div class="search-wrap">
+              <label for="boss-query">Tìm và chọn boss</label>
+              <div id="boss-lookup" class="search-wrap boss-lookup">
                 <span class="search-icon" aria-hidden="true"></span>
-                <input id="boss-query" type="search" autocomplete="off" placeholder="Tên hoặc ID boss" aria-controls="boss-select">
+                <input id="boss-query" type="search" role="combobox" autocomplete="off" spellcheck="false" placeholder="Tên hoặc ID boss" aria-required="true" aria-autocomplete="list" aria-expanded="false" aria-controls="boss-suggestions" aria-describedby="boss-mode-detail">
+                <div id="boss-popup" class="boss-popup" hidden>
+                  <p id="boss-suggestion-status" class="boss-suggestion-status" role="status" hidden></p>
+                  <div id="boss-suggestions" class="boss-suggestions" role="listbox" aria-label="Boss phù hợp"></div>
+                </div>
               </div>
               <label for="boss-group">Nhóm</label>
               <select id="boss-group" disabled><option value="">Tất cả nhóm</option></select>
-              <label for="boss-select">Boss cần triệu hồi</label>
-              <select id="boss-select" name="bossId" required disabled aria-describedby="boss-mode-detail"><option value="">Chọn boss</option></select>
               <p id="boss-mode-detail" class="small-text boss-mode-detail" aria-live="polite" hidden></p>
             </fieldset>
             <fieldset class="boss-fields">

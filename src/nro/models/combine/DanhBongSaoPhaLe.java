@@ -82,6 +82,7 @@ public class DanhBongSaoPhaLe {
             }
 
             if (saoPhaLe != null && daMai != null && saoPhaLe.quantity >= 2) {
+                ItemService.gI().restoreMissingItemOptions(saoPhaLe);
                 player.inventory.gold -= gold;
                 player.inventory.gem -= gem;
 

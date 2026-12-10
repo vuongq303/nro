@@ -92,6 +92,7 @@ public class NangCapSaoPhaLe {
             }
 
             if (saoPhaLe != null && hematite != null) {
+                ItemService.gI().restoreMissingItemOptions(saoPhaLe);
                 player.inventory.gold -= gold;
                 player.inventory.gem -= gem;
                 

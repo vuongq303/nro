@@ -1,7 +1,7 @@
 package nro.models.item;
 
-import nro.models.player.NPoint;
 import nro.models.player.Player;
+import nro.models.services.OpenPowerService;
 import nro.models.services.Service;
 import nro.models.utils.Util;
 import nro.models.services.ItemTimeService;
@@ -76,7 +76,7 @@ public class ItemTime {
     public boolean isUseNuocMia3;
     public long lastTimeUseNuocMia3;
 
-    public boolean isOpenPower;
+    public volatile boolean isOpenPower;
     public long lastTimeOpenPower;
 
     public boolean isUseTDLT;
@@ -205,14 +205,7 @@ public class ItemTime {
             }
         }
         if (isOpenPower) {
-            if (Util.canDoWithTime(lastTimeOpenPower, TIME_OPEN_POWER)) {
-                player.nPoint.limitPower++;
-                if (player.nPoint.limitPower > NPoint.MAX_LIMIT) {
-                    player.nPoint.limitPower = NPoint.MAX_LIMIT;
-                }
-                Service.gI().sendThongBao(player, "Giới hạn sức mạnh của bạn đã được tăng lên 1 bậc");
-                isOpenPower = false;
-            }
+            OpenPowerService.gI().finishTimedOpenPower(player, this);
         }
         if (isUseMayDo) {
             if (Util.canDoWithTime(lastTimeUseMayDo, TIME_MAY_DO)) {

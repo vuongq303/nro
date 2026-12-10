@@ -1,12 +1,17 @@
 package nro.models.services;
 
 import nro.models.combine.CombineService;
+import nro.models.combine.CombineSystem;
+import nro.models.consts.ConstPlayer;
 import nro.models.player_system.Template;
 import nro.models.player_system.Template.ItemOptionTemplate;
 import nro.models.item.Item;
 import nro.models.map.ItemMap;
+import nro.models.npc.MagicTree;
 import nro.models.player.Player;
 import nro.models.shop.ItemShop;
+import nro.models.shop.Shop;
+import nro.models.shop.TabShop;
 import nro.models.server.Manager;
 import nro.models.utils.TimeUtil;
 import nro.models.utils.Util;
@@ -21,6 +26,12 @@ import nro.models.map.Zone;
  *
  */
 public class ItemService {
+
+    private static final int ANGEL_ARMOR_MIN = 2_800;
+    private static final int ANGEL_HP_MIN = 120;
+    private static final int ANGEL_DAMAGE_MIN = 10_350;
+    private static final int ANGEL_MP_MIN = 90;
+    private static final int ANGEL_CRIT_MIN = 18;
 
     private static ItemService i;
 
@@ -824,7 +835,7 @@ public class ItemService {
         return new int[]{op1, op2, op3, op4};
     }
 
-    public List<ItemOption> getBaseDivineEquipmentOptions(int itemId) {
+    private List<ItemOption> getBaseDivineEquipmentOptions(int itemId) {
         List<ItemOption> stats = divineEquipmentStats(itemId, 100);
         if (stats.isEmpty()) {
             return stats;
@@ -832,6 +843,93 @@ public class ItemService {
         List<ItemOption> options = new ArrayList<>(stats);
         options.add(new ItemOption(21, 15));
         return options;
+    }
+
+    private List<ItemOption> getBaseAngelEquipmentOptions(Template.ItemTemplate template) {
+        int itemId = template.id;
+        int gender = template.gender;
+        ItemOption stat = switch ((itemId - 1048) / 3) {
+            case 0 -> new ItemOption(47, Util.highlightsItem(gender == ConstPlayer.XAYDA, ANGEL_ARMOR_MIN));
+            case 1 -> new ItemOption(22, Util.highlightsItem(gender == ConstPlayer.TRAI_DAT, ANGEL_HP_MIN));
+            case 2 -> new ItemOption(0, Util.highlightsItem(gender == ConstPlayer.XAYDA, ANGEL_DAMAGE_MIN));
+            case 3 -> new ItemOption(23, Util.highlightsItem(gender == ConstPlayer.NAMEC, ANGEL_MP_MIN));
+            default -> new ItemOption(14, Util.highlightsItem(gender == ConstPlayer.NAMEC, ANGEL_CRIT_MIN));
+        };
+        return List.of(stat, new ItemOption(21, 30), new ItemOption(30, 1));
+    }
+
+    public List<ItemOption> getDefaultItemOptions(Template.ItemTemplate template) {
+        int itemId = template.id;
+        ItemOption crystal = CombineSystem.getBaseCrystalOption(itemId);
+        if (crystal != null) {
+            return List.of(crystal);
+        }
+        if (itemId >= 555 && itemId <= 567) {
+            return getBaseDivineEquipmentOptions(itemId);
+        }
+        if (itemId >= 650 && itemId <= 662) {
+            return RewardService.gI().getBaseClothesOptions(itemId, template.type);
+        }
+        if (itemId >= 1048 && itemId <= 1062) {
+            return getBaseAngelEquipmentOptions(template);
+        }
+        for (Shop shop : Manager.SHOPS) {
+            for (TabShop tab : shop.tabShops) {
+                for (ItemShop entry : tab.itemShops) {
+                    if (entry.temp.id == itemId && entry.options.stream().anyMatch(ItemService::isConfiguredOption)) {
+                        return entry.options.stream().map(ItemOption::new).toList();
+                    }
+                }
+            }
+        }
+        for (int tier = 0; tier < MagicTree.PEA_TEMP.length; tier++) {
+            if (MagicTree.PEA_TEMP[tier] == itemId) {
+                return List.of(new ItemOption(tier > 1 ? 2 : 48, MagicTree.PEA_PARAM[tier]));
+            }
+        }
+        if (itemId >= 220 && itemId <= 224) {
+            return List.of(new ItemOption(optionRac(template.id), 0));
+        }
+        List<ItemOption> rewardOptions = getEventRewardOptions(itemId);
+        return rewardOptions.isEmpty() ? RewardService.gI().getBaseClothesOptions(itemId, template.type) : rewardOptions;
+    }
+
+    public List<ItemOption> getEventRewardOptions(int itemId) {
+        return switch (itemId) {
+            case 680 -> caitrang2011(false).itemOptions;
+            case 746 -> vanBayChrimas(false).itemOptions;
+            case 590, 933, 934, 935 -> List.of(new ItemOption(31, 1));
+            case 592, 593, 594 -> List.of(new ItemOption(47, 400), new ItemOption(97, 10), new ItemOption(14, 10));
+            case 883 -> List.of(new ItemOption(50, 24), new ItemOption(14, 3), new ItemOption(103, 19),
+                    new ItemOption(80, 10), new ItemOption(93, 90));
+            case 905, 907, 911 -> List.of(new ItemOption(50, 22), new ItemOption(47, 400), new ItemOption(108, 30),
+                    new ItemOption(33, 1), new ItemOption(93, 90));
+            case 1542, 1556 -> List.of(new ItemOption(93, 30));
+            case 584, 1248, 1252, 1254, 1554, 1655, 1771, 1772 -> List.of(new ItemOption(30, 0));
+            case 1044, 1211, 1212 -> List.of(new ItemOption(217, 0), new ItemOption(21, 40), new ItemOption(30, 0),
+                    new ItemOption(87, 0), new ItemOption(219, 5), new ItemOption(212, 1000));
+            default -> List.of();
+        };
+    }
+
+    private static boolean isConfiguredOption(ItemOption option) {
+        return option != null && option.optionTemplate != null && option.optionTemplate.id != 73;
+    }
+
+    public void restoreMissingItemOptions(Item item) {
+        if (item == null || !item.isNotNullItem() || item.itemOptions.stream().anyMatch(ItemService::isConfiguredOption)) {
+            return;
+        }
+        List<ItemOption> options = getDefaultItemOptions(item.template);
+        if (!options.isEmpty()) {
+            item.itemOptions.clear();
+            item.itemOptions.addAll(options);
+            if (options.size() == 1 && options.get(0).optionTemplate.id == 31) {
+                item.itemOptions.get(0).param *= Math.max(1, item.quantity);
+                item.quantity = 1;
+            }
+            item.info = item.getInfo();
+        }
     }
 
     private static List<ItemOption> divineEquipmentStats(int itemId, int percent) {
@@ -954,12 +1052,12 @@ public class ItemService {
         List<Integer> nhan = Arrays.asList(1060, 1061, 1062);
         //áo
         if (ao.contains(itemId)) {
-            dots.itemOptions.add(new ItemOption(47, Util.highlightsItem(gender == 2, new Random().nextInt(1201) + 2800))); // áo từ 2800-4000 giáp
+            dots.itemOptions.add(new ItemOption(47, Util.highlightsItem(gender == 2, new Random().nextInt(1201) + ANGEL_ARMOR_MIN))); // áo từ 2800-4000 giáp
         }
         //quần
         if (Util.isTrue(80, 100)) {
             if (quan.contains(itemId)) {
-                dots.itemOptions.add(new ItemOption(22, Util.highlightsItem(gender == 0, new Random().nextInt(11) + 120))); // hp 120k-130k
+                dots.itemOptions.add(new ItemOption(22, Util.highlightsItem(gender == 0, new Random().nextInt(11) + ANGEL_HP_MIN))); // hp 120k-130k
             }
         } else {
             if (quan.contains(itemId)) {
@@ -969,7 +1067,7 @@ public class ItemService {
         //găng
         if (Util.isTrue(80, 100)) {
             if (gang.contains(itemId)) {
-                dots.itemOptions.add(new ItemOption(0, Util.highlightsItem(gender == 2, new Random().nextInt(651) + 10350))); // 9350-10000
+                dots.itemOptions.add(new ItemOption(0, Util.highlightsItem(gender == 2, new Random().nextInt(651) + ANGEL_DAMAGE_MIN))); // 9350-10000
             }
         } else {
             if (gang.contains(itemId)) {
@@ -979,7 +1077,7 @@ public class ItemService {
         //giày
         if (Util.isTrue(80, 100)) {
             if (giay.contains(itemId)) {
-                dots.itemOptions.add(new ItemOption(23, Util.highlightsItem(gender == 1, new Random().nextInt(21) + 90))); // ki 90-110k
+                dots.itemOptions.add(new ItemOption(23, Util.highlightsItem(gender == 1, new Random().nextInt(21) + ANGEL_MP_MIN))); // ki 90-110k
             }
         } else {
             if (giay.contains(itemId)) {
@@ -987,7 +1085,7 @@ public class ItemService {
             }
         }
         if (nhan.contains(itemId)) {
-            dots.itemOptions.add(new ItemOption(14, Util.highlightsItem(gender == 1, new Random().nextInt(3) + 18))); // nhẫn 18-20%
+            dots.itemOptions.add(new ItemOption(14, Util.highlightsItem(gender == 1, new Random().nextInt(3) + ANGEL_CRIT_MIN))); // nhẫn 18-20%
         }
         dots.itemOptions.add(new ItemOption(21, 30));
         dots.itemOptions.add(new ItemOption(30, 1));
