@@ -2,6 +2,7 @@ package nro.models.services;
 
 import nro.models.combine.CombineService;
 import nro.models.combine.CombineSystem;
+import nro.models.consts.ConstItem;
 import nro.models.consts.ConstPlayer;
 import nro.models.player_system.Template;
 import nro.models.player_system.Template.ItemOptionTemplate;
@@ -860,6 +861,13 @@ public class ItemService {
 
     public List<ItemOption> getDefaultItemOptions(Template.ItemTemplate template) {
         int itemId = template.id;
+        if (itemId == ConstItem.RUONG_GO) {
+            return List.of(new ItemOption(ConstItem.WOOD_CHEST_LEVEL_OPTION, ConstItem.DEFAULT_GIFT_WOOD_CHEST_LEVEL),
+                    new ItemOption(30, 0));
+        }
+        if (itemId == 1795) {
+            return List.of(new ItemOption(250, 0));
+        }
         ItemOption crystal = CombineSystem.getBaseCrystalOption(itemId);
         if (crystal != null) {
             return List.of(crystal);
@@ -892,6 +900,36 @@ public class ItemService {
         }
         List<ItemOption> rewardOptions = getEventRewardOptions(itemId);
         return rewardOptions.isEmpty() ? RewardService.gI().getBaseClothesOptions(itemId, template.type) : rewardOptions;
+    }
+
+    public void openMaterialChest(Player player, Item chest) {
+        List<Item> bag = player.inventory.itemsBag;
+        synchronized (bag) {
+            if (!bag.contains(chest) || !chest.isNotNullItem() || chest.quantity < 1) {
+                return;
+            }
+            InventoryService inventory = InventoryService.gI();
+            if (inventory.getCountEmptyBag(player) < 1) {
+                Service.gI().sendThongBao(player, "Cần ít nhất 1 ô trống trong hành trang.");
+                return;
+            }
+
+            int rewardId = switch (chest.template.id) {
+                case ConstItem.RUONG_TRANH_NGOC_NAMEC -> ConstItem.NGOC_RONG_3_SAO;
+                case 1173 -> Util.nextInt(1066, 1070);
+                case 1440 -> Util.nextInt(441, 447);
+                case 1453 -> Util.nextInt(1416, 1422);
+                case 1671 -> Util.nextInt(1614, 1616);
+                default -> throw new IllegalArgumentException("Mã rương vật phẩm không hợp lệ.");
+            };
+            Item reward = createNewItem((short) rewardId);
+            reward.itemOptions.addAll(getDefaultItemOptions(reward.template));
+            if (!inventory.addItemBag(player, reward)) {
+                return;
+            }
+            inventory.subQuantityItemsBag(player, chest, 1);
+            Service.gI().sendThongBao(player, "Bạn nhận được " + reward.template.name + ".");
+        }
     }
 
     public List<ItemOption> getEventRewardOptions(int itemId) {

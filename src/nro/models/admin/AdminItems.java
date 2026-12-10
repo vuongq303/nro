@@ -6,6 +6,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
+import nro.models.consts.ConstItem;
 import nro.models.item.Item;
 import nro.models.player.Player;
 import nro.models.player_system.Template;
@@ -142,7 +143,45 @@ public final class AdminItems {
                 throw new IllegalArgumentException("Mã và giá trị chỉ số phải là số nguyên.", e);
             }
         }
+        if (itemId == ConstItem.RUONG_GO) {
+            completeWoodChestOptions(result);
+        }
         return result;
+    }
+
+    private static void completeWoodChestOptions(List<Item.ItemOption> options) {
+        List<Item.ItemOption> levels = options.stream()
+                .filter(option -> option.optionTemplate.id == ConstItem.WOOD_CHEST_LEVEL_OPTION).toList();
+        if (levels.size() > 1 || (!levels.isEmpty() && levels.get(0).param > ConstItem.MAX_WOOD_CHEST_LEVEL)) {
+            throw new IllegalArgumentException("Rương Gỗ chỉ nhận một chỉ số cấp (72) với giá trị từ 0 đến 12.");
+        }
+        if (levels.isEmpty()) {
+            options.add(createOption(ConstItem.WOOD_CHEST_LEVEL_OPTION, ConstItem.DEFAULT_GIFT_WOOD_CHEST_LEVEL));
+        }
+        if (options.stream().noneMatch(option -> option.optionTemplate.id == 30)) {
+            options.add(createOption(30, 0));
+        }
+        validateOptionCount(options.size());
+    }
+
+    static String useNote(int itemId) {
+        return switch (itemId) {
+            case ConstItem.RUONG_GO -> "Rương tặng mặc định cấp 1. Có thể chọn cấp bằng chỉ số 72 từ 0 đến 12. "
+                    + "Nếu vừa nhận thưởng ở Võ Đài hôm nay, cần chờ sang ngày mới để mở.";
+            case ConstItem.RUONG_BAC -> "Dùng bảng phần thưởng Võ Đài cấp 6.";
+            case ConstItem.RUONG_VANG -> "Dùng bảng phần thưởng Võ Đài cấp 12.";
+            case ConstItem.RUONG_TRANH_NGOC_NAMEC -> "Mở ra một viên Ngọc Rồng 3 sao.";
+            case 1173 -> "Mở ra một mảnh trang bị Thiên Sứ ngẫu nhiên.";
+            case 1397, 1398, 1399, 1400, 1401, 1402 -> "Chọn cấp khi mở để nhận trang bị đúng loại.";
+            case 1403 -> "Mở ra một sách kỹ năng ngẫu nhiên cho nhân vật.";
+            case 1440 -> "Mở ra một Sao Pha Lê màu ngẫu nhiên.";
+            case 1453 -> "Mở ra một Sao Pha Lê màu cấp 2 ngẫu nhiên.";
+            case 1671 -> "Mở ra một loại nước mía sự kiện mùa hè ngẫu nhiên.";
+            case 1560 -> "Cần Chìa khóa vàng (1561) và một ô trống trong hành trang.";
+            case 1537, 1569, 1775 -> "Cần một ô trống trong hành trang để nhận thưởng.";
+            case 1795 -> "Cần tích đủ 3.000 sức mạnh Kilis và có đệ Mabư đạt 40 tỷ sức mạnh để mở.";
+            default -> null;
+        };
     }
 
     private static void validateOptionCount(int count) {

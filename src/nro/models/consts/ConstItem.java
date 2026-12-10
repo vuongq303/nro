@@ -583,6 +583,9 @@ public class ConstItem {
     public static final int RUONG_GO = 570;
     public static final int RUONG_BAC = 571;
     public static final int RUONG_VANG = 572;
+    public static final int WOOD_CHEST_LEVEL_OPTION = 72;
+    public static final int MAX_WOOD_CHEST_LEVEL = 12;
+    public static final int DEFAULT_GIFT_WOOD_CHEST_LEVEL = 1;
     public static final int CAPSULE_BAC = 573;
     public static final int CAPSULE_VANG = 574;
     public static final int CAI_TRANG_BUI_BUI = 575;

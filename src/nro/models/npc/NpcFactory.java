@@ -78,6 +78,7 @@ import nro.models.matches.PVPService;
 import nro.models.server.Client;
 import nro.models.server.Maintenance;
 import nro.models.server.Manager;
+import nro.models.services_func.EquipmentChest;
 import nro.models.services_func.Input;
 import nro.models.utils.Logger;
 import nro.models.utils.Util;
@@ -710,6 +711,7 @@ public class NpcFactory {
                             }
                         }
                     }
+                    case EquipmentChest.SELECT_TIER_MENU -> EquipmentChest.selectTier(player, select);
                     case ConstNpc.RUONG_GO -> {
                         int i = player.indexWoodChest;
                         if (i < 0) {

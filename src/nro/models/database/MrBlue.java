@@ -1023,16 +1023,15 @@ public class MrBlue {
             //data Rương gỗ
             try {
                 dataArray = (JSONArray) JSONValue.parse(rs.getString("ruonggo"));
+                player.lastTimeRewardWoodChest = Long.parseLong(dataArray.get(3).toString());
                 player.levelWoodChest = Integer.parseInt(dataArray.get(0).toString());
                 player.goldChallenge = Long.parseLong(dataArray.get(1).toString());
                 player.rubyChallenge = Long.parseLong(dataArray.get(2).toString());
-                player.lastTimeRewardWoodChest = Long.parseLong(dataArray.get(3).toString());
                 player.lastTimePKDHVT23 = Long.parseLong(dataArray.get(4).toString());
             } catch (Exception e) {
                 player.levelWoodChest = 0;
                 player.goldChallenge = 50000000;
                 player.rubyChallenge = 100;
-                player.lastTimeRewardWoodChest = System.currentTimeMillis();
                 player.lastTimePKDHVT23 = 0;
             }
 

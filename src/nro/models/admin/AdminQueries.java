@@ -153,6 +153,7 @@ public final class AdminQueries {
         item.addProperty("type", type);
         item.addProperty("giftRestriction", AdminOperations.giftRestriction(id, type));
         item.addProperty("giftEffect", AdminOperations.isEffectGift(id, type));
+        item.addProperty("useNote", AdminItems.useNote(id));
         item.addProperty("iconId", icon < 0 || (icon == 0 && originalName.isEmpty() && description.isEmpty())
                 ? null : Integer.valueOf(icon));
         item.addProperty("powerRequire", rows.getInt("power_require"));

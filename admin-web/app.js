@@ -768,10 +768,12 @@ function renderGiftItem(item) {
   setMessage("chosen-gift-restriction", item?.giftRestriction || "");
   const meta = item ? "ID " + item.id + (item.nameSource === "unresolved" ? " · Chưa xác định tên cụ thể" : "") : "";
   byId("chosen-item-meta").textContent = meta;
-  const description = item?.description?.trim() || "";
+  const templateDescription = item?.description?.trim();
+  const description = [templateDescription && templateDescription !== itemName(item) ? templateDescription : null,
+    item?.useNote].filter(Boolean).join(" ");
   const descriptionNode = byId("chosen-item-description");
   descriptionNode.textContent = description;
-  descriptionNode.hidden = !description || description === itemName(item);
+  descriptionNode.hidden = !description;
   const facts = item ? itemFacts(item) : [];
   byId("chosen-stats").replaceChildren(...(facts.length ? [itemStats(facts)] : []));
   byId("chosen-stat-block").hidden = !item;
