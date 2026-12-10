@@ -35,14 +35,27 @@ if %NRO_JAVA_MAJOR% LSS 17 (
     goto finish
 )
 
-if exist "nro-admin.jar" goto bundled
+set "NRO_JAR=nro-admin.jar"
+set "NRO_LIB=lib"
+set "NRO_JDBC=mysql-connector-java-5.1.49.jar"
+if exist "nro-admin-lib\." (
+    set "NRO_LIB=nro-admin-lib"
+    set "NRO_JDBC=nro-admin-lib/mysql-connector-java-5.1.49.jar"
+)
+if exist "%NRO_JAR%" goto bundled
 if exist "nro-admin-lib\." (
     echo Thieu nro-admin.jar. Giai nen lai day du goi may chu moi.
     goto finish
 )
+if exist "nro-mysql84.jar" (
+    set "NRO_JAR=nro-mysql84.jar"
+    set "NRO_LIB=nro-mysql84-lib"
+    set "NRO_JDBC=nro-mysql84-lib/mysql-connector-java-5.1.49.jar"
+    goto bundled
+)
 
 if not exist "20.jar" (
-    echo Thieu nro-admin.jar hoac 20.jar trong thu muc chua run.bat.
+    echo Thieu nro-admin.jar, nro-mysql84.jar hoac 20.jar trong thu muc chua run.bat.
     goto finish
 )
 if not exist "mysql-connector-java-5.1.49.jar" (
@@ -55,12 +68,6 @@ set "NRO_EXIT=%ERRORLEVEL%"
 goto stopped
 
 :bundled
-set "NRO_LIB=lib"
-set "NRO_JDBC=mysql-connector-java-5.1.49.jar"
-if exist "nro-admin-lib\." (
-    set "NRO_LIB=nro-admin-lib"
-    set "NRO_JDBC=nro-admin-lib/mysql-connector-java-5.1.49.jar"
-)
 if not exist "%NRO_JDBC%" (
     echo Thieu %NRO_JDBC%. Kiem tra cac tep may chu.
     goto finish
@@ -84,10 +91,12 @@ for %%F in (
         goto finish
     )
 )
-echo Dang chay may chu nro-admin.jar.
-echo Dia chi quan tri mac dinh la http://127.0.0.1:8090/
-echo Cho dong Admin web hien o cua so nay truoc khi mo trinh duyet.
-java.exe -server -Dfile.encoding=UTF-8 -cp "nro-admin.jar;%NRO_JDBC%;%NRO_LIB%/*" nro.models.server.ServerManager
+echo Dang chay may chu %NRO_JAR%.
+if "%NRO_JAR%"=="nro-admin.jar" (
+    echo Dia chi quan tri mac dinh la http://127.0.0.1:8090/
+    echo Cho dong Admin web hien o cua so nay truoc khi mo trinh duyet.
+)
+java.exe -server -Dfile.encoding=UTF-8 -cp "%NRO_JAR%;%NRO_JDBC%;%NRO_LIB%/*" nro.models.server.ServerManager
 set "NRO_EXIT=%ERRORLEVEL%"
 
 :stopped
