@@ -546,7 +546,7 @@ namespace Game2
 			types = mapTypes;
 		}
 
-		private static int tileIndex(int x, int y)
+		private static int getTileIndex(int x, int y)
 		{
 			if (types == null || x < 0 || x >= tmw || y < 0 || y >= tmh)
 			{
@@ -562,12 +562,12 @@ namespace Game2
 			{
 				return -1;
 			}
-			return tileIndex(px / size, py / size);
+			return getTileIndex(px / size, py / size);
 		}
 
 		public static int tileTypeAt(int x, int y)
 		{
-			int index = tileIndex(x, y);
+			int index = getTileIndex(x, y);
 			return index >= 0 ? types[index] : 1000;
 		}
 
