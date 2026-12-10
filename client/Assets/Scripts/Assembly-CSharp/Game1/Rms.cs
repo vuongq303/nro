@@ -236,20 +236,54 @@ namespace Game1
             PlayerPrefs.DeleteKey(path);
         }
 
-        public static string ByteArrayToString(byte[] ba)
+        public static string ByteArrayToString(byte[] bytes)
         {
-            return BitConverter.ToString(ba).Replace("-", string.Empty);
+            if (bytes == null)
+            {
+                throw new ArgumentNullException(nameof(bytes));
+            }
+
+            const string digits = "0123456789ABCDEF";
+            return string.Create(bytes.Length * 2, bytes, (chars, data) =>
+            {
+                for (int i = 0; i < data.Length; i++)
+                {
+                    chars[i * 2] = digits[data[i] >> 4];
+                    chars[i * 2 + 1] = digits[data[i] & 15];
+                }
+            });
         }
 
         public static byte[] StringToByteArray(string hex)
         {
-            int length = hex.Length;
-            byte[] array = new byte[length / 2];
-            for (int i = 0; i < length; i += 2)
+            if ((hex.Length & 1) != 0)
             {
-                array[i / 2] = Convert.ToByte(hex.Substring(i, 2), 16);
+                throw new FormatException("Incomplete hexadecimal byte.");
             }
-            return array;
+
+            byte[] bytes = new byte[hex.Length / 2];
+            for (int i = 0; i < bytes.Length; i++)
+            {
+                bytes[i] = (byte)((HexValue(hex[i * 2]) << 4) | HexValue(hex[i * 2 + 1]));
+            }
+            return bytes;
+        }
+
+        private static int HexValue(char digit)
+        {
+            if (digit >= '0' && digit <= '9')
+            {
+                return digit - '0';
+            }
+            if (digit >= 'A' && digit <= 'F')
+            {
+                return digit - 'A' + 10;
+            }
+            if (digit >= 'a' && digit <= 'f')
+            {
+                return digit - 'a' + 10;
+            }
+            throw new FormatException("Invalid hexadecimal digit.");
         }
 
         public static void deleteRecord(string name)

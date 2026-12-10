@@ -142,9 +142,9 @@ namespace Game2
 			}
 		}
 
-		private void OnGUI()
+		private void Update()
 		{
-			if (count < 10)
+			if (GameMidlet.gameCanvas == null)
 			{
 				return;
 			}
@@ -159,9 +159,17 @@ namespace Game2
 				timefps = mSystem.currentTimeMillis();
 			}
 			fps++;
-			checkInput();
 			Session_ME.update();
 			Session_ME2.update();
+		}
+
+		private void OnGUI()
+		{
+			if (count < 10)
+			{
+				return;
+			}
+			checkInput();
 			if (Event.current.type == EventType.Repaint)
 			{
 				if (GameMidlet.gameCanvas != null)

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Stopwatch = System.Diagnostics.Stopwatch;
 using System.IO;
 using System.Net.Sockets;
 using System.Text;
@@ -19,6 +20,7 @@ namespace Game1
 				lock (pending)
 				{
 					pending.Enqueue(message);
+					Monitor.Pulse(pending);
 				}
 			}
 
@@ -30,38 +32,45 @@ namespace Game1
 				}
 			}
 
+			public void Wake()
+			{
+				lock (pending)
+				{
+					Monitor.PulseAll(pending);
+				}
+			}
+
 			public void Run(BinaryWriter writer)
 			{
 				try
 				{
-					while (Thread.CurrentThread == sendThread)
+					while (true)
 					{
-						Message message = null;
+						Message message;
 						lock (pending)
 						{
-							if (getKeyComplete && pending.Count > 0 && Thread.CurrentThread == sendThread)
+							while (Thread.CurrentThread == sendThread && (!getKeyComplete || pending.Count == 0))
 							{
-								message = pending.Dequeue();
+								Monitor.Wait(pending);
 							}
-						}
-						if (message != null)
-						{
-							byte[] frame;
-							lock (networkLock)
+							if (Thread.CurrentThread != sendThread)
 							{
-								if (Thread.CurrentThread != sendThread)
-								{
-									return;
-								}
-								frame = encodeMessage(message);
+								return;
 							}
-							writer.Write(frame);
-							writer.Flush();
+							message = pending.Dequeue();
 						}
-						else
+
+						byte[] frame;
+						lock (networkLock)
 						{
-							Thread.Sleep(5);
+							if (Thread.CurrentThread != sendThread)
+							{
+								return;
+							}
+							frame = encodeMessage(message);
 						}
+						writer.Write(frame);
+						writer.Flush();
 					}
 				}
 				catch (Exception exception)
@@ -113,7 +122,6 @@ namespace Game1
 					{
 						Cout.println("LOI NHAN  MESS THU 1");
 					}
-					Thread.Sleep(5);
 				}
 				lock (networkLock)
 				{
@@ -163,6 +171,7 @@ namespace Game1
 					key = decoded;
 					curW = 0;
 					getKeyComplete = true;
+					sender.Wake();
 					try
 					{
 						GameMidlet.IP2 = packet.readUTF();
@@ -183,7 +192,10 @@ namespace Game1
 			private sbyte readKey(sbyte value)
 			{
 				sbyte result = (sbyte)(receiveKey[receiveKeyIndex] ^ value);
-				receiveKeyIndex = (receiveKeyIndex + 1) % receiveKey.Length;
+				if (++receiveKeyIndex == receiveKey.Length)
+				{
+					receiveKeyIndex = 0;
+				}
 				return result;
 			}
 
@@ -192,15 +204,9 @@ namespace Game1
 				int num = readKey(reader.ReadSByte()) + 128;
 				int num2 = readKey(reader.ReadSByte()) + 128;
 				int num3 = ((readKey(reader.ReadSByte()) + 128) * 256 + num2) * 256 + num;
-				if (cmd == -28)
-				{
-					Debug.Log("data - length" + num3);
-				}
 				sbyte[] array = new sbyte[num3];
 				Buffer.BlockCopy(reader.ReadBytes(num3), 0, array, 0, num3);
 				recvByteCount += 5 + num3;
-				int num4 = recvByteCount + sendByteCount;
-				strRecvByteCount = num4 / 1024 + "." + num4 % 1024 / 102 + "Kb";
 				if (receiveKey != null)
 				{
 					for (int i = 0; i < array.Length; i++)
@@ -240,8 +246,6 @@ namespace Game1
 					sbyte[] array = new sbyte[num];
 					Buffer.BlockCopy(reader.ReadBytes(num), 0, array, 0, num);
 					recvByteCount += 5 + num;
-					int num3 = recvByteCount + sendByteCount;
-					strRecvByteCount = num3 / 1024 + "." + num3 % 1024 / 102 + "Kb";
 					if (receiveKey != null)
 					{
 						for (int i = 0; i < array.Length; i++)
@@ -286,7 +290,14 @@ namespace Game1
 
 		private static int timeConnected;
 
-		public static string strRecvByteCount = string.Empty;
+		public static string strRecvByteCount
+		{
+			get
+			{
+				int bytes = recvByteCount + sendByteCount;
+				return bytes / 1024 + "." + bytes % 1024 / 102 + "Kb";
+			}
+		}
 
 		public static bool isCancel;
 
@@ -294,7 +305,8 @@ namespace Game1
 
 		public static int count;
 
-		public static MyVector recieveMsg = new MyVector();
+		private const int maxPendingMessages = 512;
+		private static readonly Queue<Message> received = new Queue<Message>();
 
 		public void clearSendingMessage()
 		{
@@ -328,6 +340,7 @@ namespace Game1
 				{
 					return;
 				}
+				received.Clear();
 				timeWaitConnect = mSystem.currentTimeMillis() + 50;
 				if (isMainSession)
 				{
@@ -353,7 +366,7 @@ namespace Game1
 					{
 						return;
 					}
-					connection = useTunnel ? (IDisposable)new GameWebSocketStream() : new TcpClient();
+					connection = useTunnel ? (IDisposable)new GameWebSocketStream() : new TcpClient { NoDelay = true };
 					activeConnection = connection;
 				}
 
@@ -408,7 +421,6 @@ namespace Game1
 		public void sendMessage(Message message)
 		{
 			count++;
-			Res.outz("SEND MSG: " + message.command);
 			sender.AddMessage(message);
 		}
 
@@ -435,35 +447,45 @@ namespace Game1
 			return result;
 		}
 
-		public static void onRecieveMsg(Message msg)
+		private static void onRecieveMsg(Message message)
 		{
-			if (Thread.CurrentThread.Name == Main.mainThreadName)
+			lock (networkLock)
 			{
-				messageHandler.onMessage(msg);
-			}
-			else
-			{
-				recieveMsg.addElement(msg);
+				while (Thread.CurrentThread == collectorThread && received.Count >= maxPendingMessages)
+				{
+					Monitor.Wait(networkLock);
+				}
+				if (Thread.CurrentThread == collectorThread)
+				{
+					received.Enqueue(message);
+				}
 			}
 		}
 
 		public static void update()
 		{
-			while (recieveMsg.size() > 0)
+			long deadline = Stopwatch.GetTimestamp() + Stopwatch.Frequency * 3 / 1000;
+			while (!Controller.isStopReadMessage)
 			{
-				Message message = (Message)recieveMsg.elementAt(0);
-				if (!Controller.isStopReadMessage)
+				Message message;
+				lock (networkLock)
 				{
-					if (message == null)
+					if (received.Count == 0)
 					{
-						recieveMsg.removeElementAt(0);
-						break;
+						return;
 					}
-					messageHandler.onMessage(message);
-					recieveMsg.removeElementAt(0);
-					continue;
+					message = received.Dequeue();
+					if (received.Count == maxPendingMessages - 1)
+					{
+						Monitor.PulseAll(networkLock);
+					}
 				}
-				break;
+
+				messageHandler?.onMessage(message);
+				if (Stopwatch.GetTimestamp() >= deadline)
+				{
+					return;
+				}
 			}
 		}
 
@@ -485,6 +507,8 @@ namespace Game1
 			initThread = null;
 			collectorThread = null;
 			sendThread = null;
+			sender.Wake();
+			Monitor.PulseAll(networkLock);
 			IDisposable connection = activeConnection;
 			activeConnection = null;
 			connection?.Dispose();

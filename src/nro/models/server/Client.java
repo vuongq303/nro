@@ -191,10 +191,11 @@ public class Client implements Runnable {
                 SessionManager.gI().getSessions().remove(null);
                 continue;
             }
-            if (session.timeWait > 0) {
-                session.timeWait--;
-                if (session.timeWait == 0) {
-                    kickSession(session);
+            if (session.tickLoginIdleTimeout()) {
+                synchronized (PLAYER_STATE_LOCK) {
+                    if (session.isLoginIdleTimedOut()) {
+                        kickSession(session);
+                    }
                 }
             }
         }

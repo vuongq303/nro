@@ -9,7 +9,7 @@ namespace Game1
 
 		private const int MAXTIME = 500;
 
-		public Texture2D texture = new Texture2D(1, 1);
+		public Texture2D texture;
 
 		public static Image imgTemp;
 
@@ -36,6 +36,15 @@ namespace Game1
 		public static int status;
 
 		public Color colorBlend = Color.black;
+
+		public Image() : this(new Texture2D(1, 1))
+		{
+		}
+
+		private Image(Texture2D texture)
+		{
+			this.texture = texture;
+		}
 
 		public static Image createImage(string filename)
 		{
@@ -132,13 +141,12 @@ namespace Game1
 
 		private static Image __createImage(string filename)
 		{
-			Image image = new Image();
-			Texture2D texture2D = Resources.Load(filename) as Texture2D;
+			Texture2D texture2D = Resources.Load<Texture2D>(filename);
 			if (texture2D == null)
 			{
 				throw new Exception("NULL POINTER EXCEPTION AT Image __createImage " + filename);
 			}
-			image.texture = texture2D;
+			Image image = new Image(texture2D);
 			image.w = image.texture.width;
 			image.h = image.texture.height;
 			setTextureQuality(image);
@@ -169,8 +177,7 @@ namespace Game1
 
 		private static Image __createImage(Image src, int x, int y, int w, int h, int transform)
 		{
-			Image image = new Image();
-			image.texture = new Texture2D(w, h);
+			Image image = new Image(new Texture2D(w, h));
 			y = src.texture.height - y - h;
 			for (int i = 0; i < w; i++)
 			{
@@ -199,10 +206,7 @@ namespace Game1
 
 		public static Image __createImage(int w, int h)
 		{
-			Image obj = new Image
-			{
-				texture = new Texture2D(w, h, TextureFormat.RGBA32, mipChain: false)
-			};
+			Image obj = new Image(new Texture2D(w, h, TextureFormat.RGBA32, mipChain: false));
 			setTextureQuality(obj);
 			obj.w = w;
 			obj.h = h;

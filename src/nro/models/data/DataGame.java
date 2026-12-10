@@ -3,7 +3,6 @@ package nro.models.data;
 import nro.models.player_system.Template.HeadAvatar;
 import nro.models.player_system.Template.MapTemplate;
 
-import java.io.File;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -15,14 +14,12 @@ import nro.models.player_system.Template.MobTemplate;
 import nro.models.player_system.Template.NpcTemplate;
 import nro.models.player_system.Template.SkillTemplate;
 import nro.models.interfaces.ISession;
-import java.io.ByteArrayOutputStream;
 import nro.models.network.Message;
 import java.io.IOException;
-import java.nio.ByteBuffer;
-import java.nio.channels.FileChannel;
-import java.nio.file.StandardOpenOption;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.WeakHashMap;
 import nro.models.server.Manager;
 import nro.models.network.MySession;
 import nro.models.utils.Logger;
@@ -37,6 +34,8 @@ public class DataGame {
     public static byte vsItem = 9;
     public static int vsRes = 1;
     public static short maxSmallVersion = 32767;
+    private static final int MAX_RESOURCE_FRAME_BYTES = 0xFFFFFF;
+    private static final Map<MySession, ResourceOffer> RESOURCE_OFFERS = new WeakHashMap<>();
 
     public static String LINK_IP_PORT = "Ngọc Rồng Online:36.50.134.190:14445:0";
     public static Map<Object, Object> MAP_MOUNT_NUM = new HashMap<>();
@@ -434,61 +433,94 @@ public class DataGame {
     }
 
     public static void sendSizeRes(MySession session) {
-        Message msg;
+        Message message = new Message(-74);
         try {
-            msg = new Message(-74);
-            msg.writer().writeByte(1);
-            final File[] files = new File("data/res/x" + session.zoomLevel).listFiles();
-            if (files != null) {
-                msg.writer().writeShort(files.length);
-            } else {
-                msg.writer().writeShort(0);
+            ResourceOffer offer = listResources(session.zoomLevel, vsRes);
+            synchronized (RESOURCE_OFFERS) {
+                RESOURCE_OFFERS.put(session, offer);
             }
-            session.sendMessage(msg);
-            msg.cleanup();
-        } catch (Exception e) {
-            e.printStackTrace();
+            message.writer().writeByte(1);
+            message.writer().writeShort(offer.files().size());
+            session.sendMessage(message);
+        } catch (IOException e) {
+            Logger.logException(DataGame.class, e);
+        } finally {
+            message.cleanup();
         }
     }
 
     public static void sendRes(MySession session) {
-        Message msg;
-        try {
-            File dir = new File("data/res/x" + session.zoomLevel);
-            File[] files = dir.listFiles();
-            if (files != null) {
-                for (final File fileEntry : files) {
-                    String original = fileEntry.getName();
-                    try (FileChannel fileChannel = FileChannel.open(fileEntry.toPath(), StandardOpenOption.READ)) {
-                        ByteBuffer buffer = ByteBuffer.allocate(1024 * 1024);
-                        ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream();
-                        int bytesRead;
-                        while ((bytesRead = fileChannel.read(buffer)) > 0) {
-                            buffer.flip();
-                            byteArrayOutputStream.write(buffer.array(), 0, bytesRead);
-                            buffer.clear();
-                        }
-                        byte[] res = byteArrayOutputStream.toByteArray();
-                        msg = new Message(-74);
-                        msg.writer().writeByte(2);
-                        msg.writer().writeUTF(original);
-                        msg.writer().writeInt(res.length);
-                        msg.writer().write(res);
-                        session.sendMessage(msg);
-                        msg.cleanup();
-                    } catch (IOException e) {
-                        Logger.logException(DataGame.class, e);
-                    }
-                }
-            }
-            msg = new Message(-74);
-            msg.writer().writeByte(3);
-            msg.writer().writeInt(vsRes);
-            session.sendMessage(msg);
-            msg.cleanup();
-        } catch (Exception e) {
-            Logger.logException(DataGame.class, e);
+        ResourceOffer offered;
+        synchronized (RESOURCE_OFFERS) {
+            offered = RESOURCE_OFFERS.remove(session);
         }
+        byte zoom = session.zoomLevel;
+        int version = vsRes;
+        session.queueResourceStream(() -> {
+            session.recordResourceProgress();
+            try {
+                sendResourceFiles(session, offered != null ? offered : listResources(zoom, version));
+            } catch (IOException e) {
+                if (session.isConnected()) {
+                    Logger.logException(DataGame.class, e);
+                }
+                throw e;
+            }
+        });
+    }
+
+    private static ResourceOffer listResources(byte zoom, int version) throws IOException {
+        Path folder = Path.of("data", "res", "x" + zoom);
+        if (!Files.isDirectory(folder)) {
+            return new ResourceOffer(List.of(), version);
+        }
+        try (var entries = Files.list(folder)) {
+            List<Path> files = entries.filter(Files::isRegularFile).sorted().toList();
+            if (files.size() > Short.MAX_VALUE) {
+                throw new IOException("Quá nhiều tài nguyên trong " + folder);
+            }
+            return new ResourceOffer(files, version);
+        }
+    }
+
+    private static void sendResourceFiles(MySession session, ResourceOffer offer) throws Exception {
+        for (Path file : offer.files()) {
+            if (!session.isConnected()) {
+                return;
+            }
+            if (Files.size(file) > MAX_RESOURCE_FRAME_BYTES) {
+                throw new IOException("Tệp tài nguyên vượt giới hạn gói tin: " + file.getFileName());
+            }
+            byte[] data = Files.readAllBytes(file);
+            Message message = new Message(-74);
+            try {
+                message.writer().writeByte(2);
+                message.writer().writeUTF(file.getFileName().toString());
+                message.writer().writeInt(data.length);
+                if ((long) message.writer().size() + data.length > MAX_RESOURCE_FRAME_BYTES) {
+                    throw new IOException("Gói tài nguyên vượt giới hạn: " + file.getFileName());
+                }
+                message.writer().write(data);
+                session.doSendMessage(message);
+                session.recordResourceProgress();
+            } finally {
+                message.cleanup();
+            }
+        }
+        if (session.isConnected()) {
+            Message finish = new Message(-74);
+            try {
+                finish.writer().writeByte(3);
+                finish.writer().writeInt(offer.version());
+                session.doSendMessage(finish);
+                session.recordResourceProgress();
+            } finally {
+                finish.cleanup();
+            }
+        }
+    }
+
+    private record ResourceOffer(List<Path> files, int version) {
     }
 
     public static void sendLinkIP(MySession session) {

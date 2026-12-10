@@ -19,13 +19,17 @@ import nro.models.utils.TimeUtil;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 public class MySession extends Session {
 
     private static final Map<String, AntiLogin> ANTILOGIN = new HashMap<>();
+    private static final byte LOGIN_IDLE_SECONDS = 100;
+    private static final long LOGIN_IDLE_NANOS = TimeUnit.SECONDS.toNanos(LOGIN_IDLE_SECONDS);
     public Player player;
 
-    public byte timeWait = 100;
+    private volatile byte timeWait = LOGIN_IDLE_SECONDS;
+    private volatile long lastResourceProgressNanos;
     public boolean sentKey;
 
     public static final byte[] KEYS = {0};
@@ -41,7 +45,28 @@ public class MySession extends Session {
     public byte zoomLevel;
 
     public long lastTimeLogout;
-    public boolean joinedGame;
+    public volatile boolean joinedGame;
+
+    public void recordResourceProgress() {
+        if (!this.joinedGame) {
+            this.lastResourceProgressNanos = System.nanoTime();
+        }
+    }
+
+    public boolean tickLoginIdleTimeout() {
+        if (!this.joinedGame && this.lastResourceProgressNanos == 0 && this.timeWait > 0) {
+            this.timeWait--;
+        }
+        return this.isLoginIdleTimedOut();
+    }
+
+    public boolean isLoginIdleTimedOut() {
+        if (this.joinedGame || !this.isConnected()) {
+            return false;
+        }
+        long progress = this.lastResourceProgressNanos;
+        return progress == 0 ? this.timeWait == 0 : System.nanoTime() - progress >= LOGIN_IDLE_NANOS;
+    }
 
     public long lastTimeReadMessage;
 

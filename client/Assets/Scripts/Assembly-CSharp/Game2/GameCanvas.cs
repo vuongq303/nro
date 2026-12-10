@@ -2561,12 +2561,31 @@ namespace Game2
 
 		public static Texture2D Resize(Texture2D texture2D, int targetX, int targetY)
 		{
-			RenderTexture dest = (RenderTexture.active = new RenderTexture(targetX, targetY, 24));
-			Graphics.Blit(texture2D, dest);
-			Texture2D texture2D2 = new Texture2D(targetX, targetY);
-			texture2D2.ReadPixels(new Rect(0f, 0f, targetX, targetY), 0, 0);
-			texture2D2.Apply();
-			return texture2D2;
+			RenderTexture previous = RenderTexture.active;
+			RenderTexture destination = RenderTexture.GetTemporary(targetX, targetY, 0);
+			Texture2D resized = null;
+			try
+			{
+				Graphics.Blit(texture2D, destination);
+				RenderTexture.active = destination;
+				resized = new Texture2D(targetX, targetY);
+				resized.ReadPixels(new Rect(0f, 0f, targetX, targetY), 0, 0, false);
+				resized.Apply();
+				return resized;
+			}
+			catch
+			{
+				if (resized != null)
+				{
+					UnityEngine.Object.Destroy(resized);
+				}
+				throw;
+			}
+			finally
+			{
+				RenderTexture.active = previous;
+				RenderTexture.ReleaseTemporary(destination);
+			}
 		}
 
 		public static void resizeImage(Image img)

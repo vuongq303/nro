@@ -605,6 +605,8 @@ namespace Game1
 
 		public int yR;
 
+		private static int androidAttackButtonSize;
+
 		private static int xF;
 
 		private static int yF;
@@ -1759,7 +1761,7 @@ namespace Game1
 				xHP = GameCanvas.w - 45;
 				yHP = GameCanvas.h - 45;
 			}
-			setTouchBtn();
+			setTouchBtn(array.Length);
 			for (int k = 0; k < xS.Length; k++)
 			{
 				xS[k] = k * wSkill;
@@ -6667,7 +6669,7 @@ namespace Game1
 			}
 		}
 
-		private static void setTouchBtn()
+		private static void setTouchBtn(int skillCount)
 		{
 			if (isAnalog != 0)
 			{
@@ -6684,6 +6686,51 @@ namespace Game1
 				}
 				yF = GameCanvas.h - 45;
 				yTG = yF - 45;
+				if (useLargeAttackButton())
+				{
+					positionAndroidAttackButton(skillCount);
+				}
+			}
+		}
+
+		private static bool useLargeAttackButton()
+		{
+			return Application.platform == RuntimePlatform.Android && GameCanvas.isTouchControl;
+		}
+
+		private static void positionAndroidAttackButton(int skillCount)
+		{
+			const int margin = 5;
+			const int skillIconWidth = 28;
+			int zoom = mGraphics.zoomLevel;
+			Rect safeArea = Screen.safeArea;
+			int right = Math.Min(GameCanvas.w, (int)safeArea.xMax / zoom);
+			int bottom = Math.Min(GameCanvas.h, (Screen.height - (int)safeArea.yMin) / zoom);
+			int left = (int)Math.Ceiling(safeArea.xMin / zoom);
+
+			// The furthest shortcut may be the sixth icon in the upper row.
+			int columns = Math.Max(5, skillCount > 5 ? (skillCount + 1) / 2 : skillCount);
+			int available = right - left - margin - 2 - columns * skillIconWidth;
+			androidAttackButtonSize = Math.Max(44, Math.Min(50, available));
+			xF = right - margin - androidAttackButtonSize;
+			yF = bottom - margin - androidAttackButtonSize;
+			xTG = right - 45;
+			yTG = yF - 39;
+
+			int roomForSkills = xF - left - 2;
+			int widestStride = Math.Max(skillIconWidth, (roomForSkills - skillIconWidth) / (columns - 1));
+			wSkill = Math.Min(wSkill, widestStride);
+			int skillWidth = Math.Max((columns - 1) * wSkill + skillIconWidth, 5 * wSkill - wSkill / 2 + 12);
+			xSkill = Math.Max(left, Math.Min(xSkill, xF - skillWidth - 2));
+
+			if (gamePad.isSmallGamePad)
+			{
+				xHP = skillCount * wSkill;
+			}
+			else
+			{
+				xHP = xTG - 45;
+				yHP = bottom - 45;
 			}
 		}
 
@@ -6693,7 +6740,8 @@ namespace Game1
 			{
 				return;
 			}
-			if (GameCanvas.isPointerHoldIn(xF, yF, 40, 40))
+			int attackSize = useLargeAttackButton() ? androidAttackButtonSize : 40;
+			if (GameCanvas.isPointerHoldIn(xF, yF, attackSize, attackSize))
 			{
 				mScreen.keyTouch = 5;
 				if (GameCanvas.isPointerClick && GameCanvas.isPointerJustRelease)
@@ -6720,7 +6768,18 @@ namespace Game1
 		{
 			if (isAnalog != 0 && Char.myCharz().statusMe != 14)
 			{
-				g.drawImage((mScreen.keyTouch != 5) ? imgFire0 : imgFire1, xF + 20, yF + 14, mGraphics.HCENTER | mGraphics.VCENTER);
+				bool attacking = mScreen.keyTouch == 5;
+				Image attackImage = attacking ? imgFire1 : imgFire0;
+				if (useLargeAttackButton())
+				{
+					int visibleSize = attacking ? androidAttackButtonSize * 31 / 40 : androidAttackButtonSize;
+					int inset = (androidAttackButtonSize - visibleSize) / 2;
+					g.drawImageScale(attackImage, xF + inset, yF + inset, visibleSize, visibleSize, 0);
+				}
+				else
+				{
+					g.drawImage(attackImage, xF + 20, yF + 14, mGraphics.HCENTER | mGraphics.VCENTER);
+				}
 				gamePad.paint(g);
 				g.drawImage((mScreen.keyTouch != 13) ? imgFocus : imgFocus2, xTG + 20, yTG + 14, mGraphics.HCENTER | mGraphics.VCENTER);
 				ModFunc.GI().PaintButton(g, xTG, yTG);

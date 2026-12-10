@@ -105,6 +105,18 @@ public class Session implements ISession {
         this.sender.doSendMessage(msg);
     }
 
+    public void queueResourceStream(Sender.ResourceStream stream) {
+        this.sender.queueResourceStream(stream);
+    }
+
+    void abortTransport() {
+        // Closing the socket wakes the collector, which owns session cleanup.
+        try {
+            this.socket.close();
+        } catch (IOException ignored) {
+        }
+    }
+
     @Override
     public void sendKey() throws Exception {
         if (this.keyHandler == null) {
@@ -155,17 +167,13 @@ public class Session implements ISession {
     public void disconnect() {
         this.connected = false;
         this.sentKey = false;
+        this.abortTransport();
 
         if (this.sender != null) {
             this.sender.close();
         }
         if (this.collector != null) {
             this.collector.close();
-        }
-
-        try {
-            this.socket.close();
-        } catch (IOException ignored) {
         }
 
         this.dispose();

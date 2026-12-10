@@ -1,10 +1,12 @@
 package nro.models.network;
 
 import java.net.Socket;
+import java.io.BufferedOutputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.util.concurrent.BlockingDeque;
 import java.util.concurrent.LinkedBlockingDeque;
+import java.util.concurrent.atomic.AtomicBoolean;
 import lombok.NonNull;
 import nro.models.interfaces.IMessageSendCollect;
 import nro.models.interfaces.ISession;
@@ -14,7 +16,8 @@ public final class Sender implements Runnable {
     @NonNull
     private ISession session;
     @NonNull
-    private final BlockingDeque<Message> messages = new LinkedBlockingDeque<>();
+    private final BlockingDeque<Object> messages = new LinkedBlockingDeque<>();
+    private final AtomicBoolean resourceStreamPending = new AtomicBoolean();
     private DataOutputStream dos;
     private IMessageSendCollect sendCollect;
 
@@ -37,7 +40,7 @@ public final class Sender implements Runnable {
             throw new NullPointerException("socket is marked non-null but is null");
         }
         try {
-            this.dos = new DataOutputStream(socket.getOutputStream());
+            this.dos = new DataOutputStream(new BufferedOutputStream(socket.getOutputStream()));
         } catch (IOException iOException) {
         }
         return this;
@@ -48,19 +51,43 @@ public final class Sender implements Runnable {
         ISession current = this.session;
         try {
             while (current != null && current.isConnected()) {
-                Message message = this.messages.take();
-                try {
-                    if (!current.isConnected()) {
-                        return;
+                Object pending = this.messages.take();
+                if (pending instanceof Message message) {
+                    try {
+                        if (current.isConnected()) {
+                            this.doSendMessage(message);
+                        }
+                    } finally {
+                        message.cleanup();
                     }
-                    this.doSendMessage(message);
-                } finally {
-                    message.cleanup();
+                } else if (pending instanceof ResourceStream stream) {
+                    try {
+                        if (current.isConnected()) {
+                            stream.send();
+                        }
+                    } finally {
+                        this.resourceStreamPending.set(false);
+                    }
                 }
             }
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
         } catch (Exception exception) {
+            if (current instanceof Session origin) {
+                origin.abortTransport();
+            }
+        }
+    }
+
+    @FunctionalInterface
+    public interface ResourceStream {
+        void send() throws Exception;
+    }
+
+    void queueResourceStream(ResourceStream stream) {
+        ISession current = this.session;
+        if (current != null && current.isConnected() && this.resourceStreamPending.compareAndSet(false, true)) {
+            this.messages.add(stream);
         }
     }
 
