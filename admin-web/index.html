@@ -32,6 +32,7 @@
       <nav class="workspace-nav" aria-label="Chức năng quản trị">
         <button type="button" id="nav-players" aria-current="page" aria-controls="players-view">Nhân vật</button>
         <button type="button" id="nav-gifts" aria-controls="gifts-view">Tặng vật phẩm</button>
+        <button type="button" id="nav-bosses" aria-controls="bosses-view">Triệu hồi boss</button>
       </nav>
 
       <div id="players-view">
@@ -184,6 +185,45 @@
           </form>
         </section>
       </div>
+
+      <section id="bosses-view" class="panel boss-panel" aria-labelledby="bosses-title" hidden>
+        <div class="panel-header">
+          <h2 id="bosses-title" tabindex="-1">Chọn boss và vị trí</h2>
+          <button type="button" id="boss-retry" class="button secondary" hidden>Tải lại danh sách</button>
+        </div>
+        <form id="spawn-form" class="boss-form">
+          <p id="boss-catalog-message" class="form-message" role="status" hidden></p>
+          <div class="form-grid">
+            <div>
+              <label for="boss-query">Tìm boss</label>
+              <div class="search-wrap">
+                <span class="search-icon" aria-hidden="true"></span>
+                <input id="boss-query" type="search" autocomplete="off" placeholder="Tên hoặc ID boss" aria-controls="boss-select">
+              </div>
+            </div>
+            <div>
+              <label for="boss-select">Boss</label>
+              <select id="boss-select" name="bossId" required disabled><option value="">Chọn boss</option></select>
+            </div>
+            <div>
+              <label for="boss-map">Bản đồ</label>
+              <select id="boss-map" name="mapId" required disabled><option value="">Chọn bản đồ</option></select>
+            </div>
+            <div>
+              <label for="boss-zone">Khu</label>
+              <select id="boss-zone" name="zoneId" required disabled aria-describedby="boss-zone-detail"><option value="">Chọn khu</option></select>
+            </div>
+          </div>
+          <p id="boss-zone-detail" class="small-text" aria-live="polite"></p>
+          <div class="form-grid" aria-describedby="boss-coordinate-hint">
+            <div><label for="boss-x">Tọa độ X</label><input id="boss-x" name="x" type="number" min="0" step="1" inputmode="numeric" placeholder="Tự chọn"></div>
+            <div><label for="boss-y">Tọa độ Y</label><input id="boss-y" name="y" type="number" min="0" step="1" inputmode="numeric" placeholder="Mặt đất gần nhất"></div>
+          </div>
+          <p id="boss-coordinate-hint" class="small-text">Để trống X để máy chủ chọn điểm phù hợp. Để trống Y để chọn mặt đất gần nhất.</p>
+          <button type="submit" id="spawn-submit" class="button primary" disabled>Triệu hồi boss</button>
+          <p id="boss-action-message" class="form-message" role="status" hidden></p>
+        </form>
+      </section>
     </main>
   </div>
 

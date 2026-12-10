@@ -2,6 +2,7 @@
 
 const byId = id => document.getElementById(id);
 const giveForm = byId("give-form");
+const spawnForm = byId("spawn-form");
 const statsForm = byId("stats-form");
 const accountForm = byId("account-form");
 const announceForm = byId("announce-form");
@@ -12,9 +13,15 @@ const rateDialog = byId("rate-dialog");
 const statFields = Array.from(statsForm.querySelectorAll("input"));
 const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
 const numberFormat = new Intl.NumberFormat("vi-VN");
+const views = {
+  players: { title: "Quản lý nhân vật", heading: "players-title" },
+  gifts: { title: "Tặng vật phẩm", heading: "catalog-title" },
+  bosses: { title: "Triệu hồi boss", heading: "bosses-title" }
+};
 
 const state = {
   lifetime: null,
+  view: "players",
   refreshTimer: 0,
   playerTimer: 0,
   itemTimer: 0,
@@ -32,7 +39,13 @@ const state = {
   catalogPage: 1,
   giftItem: null,
   recipient: null,
-  sendingGift: false
+  sendingGift: false,
+  bosses: [],
+  maps: [],
+  bossCatalogReady: false,
+  bossMapsReady: false,
+  loadingBossData: false,
+  sendingBoss: false
 };
 
 function setMessage(id, message = "", kind = "error") {
@@ -110,6 +123,7 @@ async function refreshOverview() {
 function refresh() {
   refreshOverview();
   refreshPlayers();
+  if (state.view === "bosses") loadBossData();
 }
 
 function initialFor(player) {
@@ -259,14 +273,18 @@ for (const [index, tab] of tabs.entries()) {
   });
 }
 
-function showView(gifts) {
-  byId("players-view").hidden = gifts;
-  byId("gifts-view").hidden = !gifts;
-  byId("workspace-title").textContent = gifts ? "Tặng vật phẩm" : "Quản lý nhân vật";
-  byId(gifts ? "nav-gifts" : "nav-players").setAttribute("aria-current", "page");
-  byId(gifts ? "nav-players" : "nav-gifts").removeAttribute("aria-current");
-  byId(gifts ? "catalog-title" : "players-title").focus();
-  if (gifts) loadCatalog(state.catalogPage);
+function showView(view) {
+  state.view = view;
+  for (const name of Object.keys(views)) {
+    const active = name === view;
+    byId(name + "-view").hidden = !active;
+    if (active) byId("nav-" + name).setAttribute("aria-current", "page");
+    else byId("nav-" + name).removeAttribute("aria-current");
+  }
+  byId("workspace-title").textContent = views[view].title;
+  byId(views[view].heading).focus();
+  if (view === "gifts") loadCatalog(state.catalogPage);
+  if (view === "bosses") loadBossData(true);
 }
 
 function itemName(item) {
@@ -388,6 +406,94 @@ function playerPath(player, action) {
   return "/api/players/" + encodeURIComponent(player.id) + "/" + action;
 }
 
+function replaceChoices(select, prompt, choices) {
+  const selected = select.value;
+  const options = [{ value: "", label: prompt }, ...choices];
+  const sameChoices = select.options.length === options.length
+    && options.every((option, index) => select.options[index].value === option.value);
+  if (sameChoices) {
+    options.forEach((option, index) => {
+      if (select.options[index].textContent !== option.label) select.options[index].textContent = option.label;
+    });
+  } else {
+    select.replaceChildren(...options.map(option => new Option(option.label, option.value)));
+    select.value = choices.some(option => option.value === selected) ? selected : "";
+  }
+  select.disabled = choices.length === 0;
+}
+
+function searchText(value) {
+  return String(value).toLocaleLowerCase("vi-VN").normalize("NFD").replace(/\p{Diacritic}/gu, "").replace(/đ/g, "d");
+}
+
+function renderBosses() {
+  const query = searchText(byId("boss-query").value.trim());
+  const choices = state.bosses
+    .filter(boss => searchText(boss.name).includes(query) || String(boss.id).includes(query))
+    .map(boss => ({ value: String(boss.id), label: boss.name + " · ID " + boss.id }));
+  replaceChoices(byId("boss-select"), choices.length ? "Chọn boss" : "Không tìm thấy boss", choices);
+  updateSpawnAvailable();
+}
+
+function updateSpawnAvailable() {
+  byId("spawn-submit").disabled = state.sendingBoss || !state.bossMapsReady ||
+    ["boss-select", "boss-map", "boss-zone"].some(id => byId(id).value === "");
+}
+
+function renderBossZones() {
+  const current = state.maps.find(map => String(map.id) === byId("boss-map").value);
+  const zones = current?.zones || [];
+  const select = byId("boss-zone");
+  replaceChoices(select, current && !zones.length ? "Chưa có khu đang mở" : "Chọn khu", zones.map(zone => ({
+    value: String(zone.id), label: "Khu " + zone.id + " · " + count(zone.players) + " đang online"
+  })));
+  const selected = zones.find(zone => String(zone.id) === select.value);
+  const detail = selected ? count(selected.players) + " người đang online trong khu này." : "";
+  if (byId("boss-zone-detail").textContent !== detail) byId("boss-zone-detail").textContent = detail;
+  for (const [id, size] of [["boss-x", current?.width], ["boss-y", current?.height]]) {
+    const field = byId(id);
+    if (Number.isInteger(size) && size > 0) field.max = String(size - 1);
+    else field.removeAttribute("max");
+  }
+  updateSpawnAvailable();
+}
+
+async function loadBossData(reload = false) {
+  const lifetime = state.lifetime;
+  if (!lifetime || state.loadingBossData) return;
+  state.loadingBossData = true;
+  byId("boss-retry").hidden = true;
+  if (!state.bossMapsReady) setMessage("boss-catalog-message", "Đang tải danh sách boss và bản đồ…", "success");
+  try {
+    const [catalog, world] = await Promise.all([
+      reload || !state.bossCatalogReady ? api("/api/bosses") : null,
+      api("/api/maps")
+    ]);
+    if (state.lifetime !== lifetime) return;
+    if (catalog) {
+      state.bosses = catalog.bosses;
+      state.bossCatalogReady = true;
+      renderBosses();
+    }
+    state.maps = world.maps;
+    state.bossMapsReady = true;
+    replaceChoices(byId("boss-map"), state.maps.length ? "Chọn bản đồ" : "Chưa có bản đồ đang mở", state.maps.map(map => ({
+      value: String(map.id), label: map.name + " · ID " + map.id
+    })));
+    renderBossZones();
+    setMessage("boss-catalog-message");
+  } catch (error) {
+    if (state.lifetime === lifetime && error.name !== "AbortError") {
+      state.bossMapsReady = false;
+      updateSpawnAvailable();
+      setMessage("boss-catalog-message", failure(error));
+      byId("boss-retry").hidden = false;
+    }
+  } finally {
+    if (state.lifetime === lifetime) state.loadingBossData = false;
+  }
+}
+
 async function submit(form, path, body, messageId, done) {
   const lifetime = state.lifetime;
   if (!lifetime) return;
@@ -395,6 +501,7 @@ async function submit(form, path, body, messageId, done) {
   if (button.disabled) return;
   button.disabled = true;
   if (form === giveForm) state.sendingGift = true;
+  if (form === spawnForm) state.sendingBoss = true;
   setMessage(messageId);
   const playerId = state.selected?.id;
   const messageStillRelevant = () => messageId !== "action-message" || state.selected?.id === playerId;
@@ -417,6 +524,9 @@ async function submit(form, path, body, messageId, done) {
     if (form === giveForm) {
       state.sendingGift = false;
       updateGift();
+    } else if (form === spawnForm) {
+      state.sendingBoss = false;
+      updateSpawnAvailable();
     } else {
       button.disabled = false;
     }
@@ -429,12 +539,39 @@ byId("player-query").addEventListener("input", () => {
   state.playerTimer = setTimeout(refreshPlayers, 230);
 });
 
-byId("nav-players").addEventListener("click", () => showView(false));
-byId("nav-gifts").addEventListener("click", () => showView(true));
+for (const view of Object.keys(views)) {
+  byId("nav-" + view).addEventListener("click", () => showView(view));
+}
+
 byId("gift-selected").addEventListener("click", () => {
   if (!state.selected) return;
   pickRecipient(state.selected);
-  showView(true);
+  showView("gifts");
+});
+
+byId("boss-query").addEventListener("input", renderBosses);
+byId("boss-retry").addEventListener("click", () => loadBossData(true));
+byId("boss-select").addEventListener("change", updateSpawnAvailable);
+byId("boss-map").addEventListener("change", () => {
+  byId("boss-zone").value = "";
+  renderBossZones();
+});
+byId("boss-zone").addEventListener("change", renderBossZones);
+spawnForm.addEventListener("change", () => setMessage("boss-action-message"));
+
+spawnForm.addEventListener("submit", event => {
+  event.preventDefault();
+  if (byId("spawn-submit").disabled) return;
+  const body = {
+    bossId: Number(byId("boss-select").value),
+    mapId: Number(byId("boss-map").value),
+    zoneId: Number(byId("boss-zone").value)
+  };
+  for (const axis of ["x", "y"]) {
+    const value = byId("boss-" + axis).value;
+    if (value !== "") body[axis] = Number(value);
+  }
+  submit(spawnForm, "/api/bosses/spawn", body, "boss-action-message");
 });
 
 byId("catalog-prev").addEventListener("click", () => loadCatalog(state.catalogPage - 1));
@@ -602,6 +739,7 @@ window.addEventListener("pagehide", () => {
   state.lifetime?.abort();
   state.lifetime = null;
   state.overviewBusy = false;
+  state.loadingBossData = false;
   clearInterval(state.refreshTimer);
   clearTimeout(state.playerTimer);
   clearTimeout(state.itemTimer);

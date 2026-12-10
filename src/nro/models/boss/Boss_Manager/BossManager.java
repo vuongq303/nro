@@ -10,7 +10,9 @@ import nro.models.boss.Android.Pic;
 import nro.models.boss.Android.Poc;
 import nro.models.boss.Black_Goku.BlackGoku;
 import nro.models.boss.Boss;
+import nro.models.boss.BossData;
 import nro.models.boss.BossID;
+import nro.models.boss.BossesData;
 import nro.models.boss.Boss_mini.AnTrom;
 import nro.models.boss.Boss_mini.Odo;
 import nro.models.boss.Boss_mini.RongNhi;
@@ -95,9 +97,18 @@ import nro.models.boss.event_tet.LanCon;
 import nro.models.boss.event_noel.OngGiaNoel;
 import nro.models.player.Player;
 import nro.models.network.Message;
+import nro.models.map.service.ChangeMapService;
 import nro.models.map.service.MapService;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import nro.models.boss.Baby.Baby;
 import nro.models.boss.Boss_mini.MatTroi;
 import nro.models.boss.cumber.Cumber;
@@ -110,18 +121,47 @@ import nro.models.utils.Logger;
 
 public class BossManager implements Runnable {
 
+    public static final Map<Integer, BossData> ADMIN_SPAWN_DATA = Map.of(
+            BossID.KUKU, BossesData.KUKU,
+            BossID.RAMBO, BossesData.RAMBO,
+            BossID.MAP_DAU_DINH, BossesData.MAP_DAU_DINH,
+            BossID.FIDE, BossesData.FIDE_DAI_CA_1,
+            BossID.COOLER, BossesData.COOLER,
+            BossID.BABY, BossesData.BABY,
+            BossID.BLACK_GOKU, BossesData.BLACK_GOKU,
+            BossID.CUMBER, BossesData.CUMBER,
+            BossID.XEN_BO_HUNG, BossesData.XEN_BO_HUNG_1,
+            BossID.SUPER_BOJACK, BossesData.SUPER_BOJACK_2
+    );
+
+    private static final int ADMIN_SPAWNS_PER_TICK = 4;
+    private static final int ADMIN_SPAWN_WAIT_SECONDS = 8;
+
     private static BossManager instance;
     public static byte ratioReward = 10;
 
+    private record AdminSpawnRequest(int bossId, Zone zone, int x, int y,
+            AtomicBoolean claimed, CompletableFuture<Boss> result) {
+        private AdminSpawnRequest(int bossId, Zone zone, int x, int y) {
+            this(bossId, zone, x, y, new AtomicBoolean(), new CompletableFuture<>());
+        }
+    }
+
+    private final ArrayBlockingQueue<AdminSpawnRequest> adminSpawns = new ArrayBlockingQueue<>(16);
+
     public static BossManager gI() {
         if (instance == null) {
-            instance = new BossManager();
+            instance = new BossManager(new CopyOnWriteArrayList<>());
         }
         return instance;
     }
 
     public BossManager() {
-        this.bosses = new ArrayList<>();
+        this(new ArrayList<>());
+    }
+
+    private BossManager(List<Boss> bosses) {
+        this.bosses = bosses;
     }
 
     protected final List<Boss> bosses;
@@ -421,7 +461,9 @@ public class BossManager implements Runnable {
     }
 
     public Boss getBossById(int bossId) {
-        return this.bosses.stream().filter(boss -> boss.id == bossId && !boss.isDie()).findFirst().orElse(null);
+        return this.bosses.stream()
+                .filter(boss -> boss.id == bossId && !boss.isAdminSpawn() && !boss.isDie())
+                .findFirst().orElse(null);
     }
 
     public boolean checkBosses(Zone zone, int BossID) {
@@ -436,11 +478,97 @@ public class BossManager implements Runnable {
         return this.bosses.stream().filter(boss -> boss.id == bossId && boss.zone != null && boss.zone.map.mapId == mapId && boss.zone.zoneId == zoneId && !boss.isDie()).findFirst().orElse(null);
     }
 
+    public Boss spawnAdminBoss(int bossId, Zone zone, int x, int y) {
+        if (!ADMIN_SPAWN_DATA.containsKey(bossId)) {
+            throw new IllegalArgumentException("Loại boss này không hỗ trợ thả thủ công.");
+        }
+        if (this != instance || !ServerManager.isRunning) {
+            throw new IllegalStateException("Máy chủ boss chưa sẵn sàng.");
+        }
+
+        AdminSpawnRequest request = new AdminSpawnRequest(bossId, zone, x, y);
+        if (!this.adminSpawns.offer(request)) {
+            throw new IllegalStateException("Máy chủ boss đang bận. Hãy thử lại sau.");
+        }
+        try {
+            return request.result().get(ADMIN_SPAWN_WAIT_SECONDS, TimeUnit.SECONDS);
+        } catch (ExecutionException exception) {
+            if (exception.getCause() instanceof IllegalArgumentException invalid) {
+                throw invalid;
+            }
+            throw new IllegalStateException("Không thể thả boss vào khu đã chọn.", exception.getCause());
+        } catch (TimeoutException exception) {
+            throw stopWaitingForAdminSpawn(request);
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw stopWaitingForAdminSpawn(request);
+        }
+    }
+
+    private IllegalStateException stopWaitingForAdminSpawn(AdminSpawnRequest request) {
+        if (request.claimed().compareAndSet(false, true)) {
+            this.adminSpawns.remove(request);
+            return new IllegalStateException("Máy chủ xử lý quá chậm. Hãy thử lại.");
+        }
+        return new IllegalStateException("Yêu cầu đã được nhận. Hãy kiểm tra khu đã chọn trước khi thử lại.");
+    }
+
+    private void processAdminSpawns() {
+        for (int index = 0; index < ADMIN_SPAWNS_PER_TICK; index++) {
+            AdminSpawnRequest request = this.adminSpawns.poll();
+            if (request == null) {
+                return;
+            }
+            if (request.claimed().compareAndSet(false, true)) {
+                try {
+                    request.result().complete(this.placeAdminBoss(request));
+                } catch (RuntimeException exception) {
+                    request.result().completeExceptionally(exception);
+                }
+            }
+        }
+    }
+
+    private Boss placeAdminBoss(AdminSpawnRequest request) {
+        Zone destination = request.zone();
+        if (destination == null || request.x() < 0 || request.x() >= destination.map.mapWidth
+                || request.y() < 0 || request.y() >= destination.map.mapHeight
+                || request.x() > Short.MAX_VALUE || request.y() > Short.MAX_VALUE) {
+            throw new IllegalArgumentException("Bản đồ, khu hoặc tọa độ không hợp lệ.");
+        }
+        if (destination.getBosses().stream().anyMatch(boss -> boss.id == request.bossId())) {
+            throw new IllegalArgumentException("Khu đã chọn đang có boss cùng loại.");
+        }
+
+        Boss boss = this.createBoss(request.bossId());
+        if (boss == null) {
+            throw new IllegalStateException("Không khởi tạo được boss.");
+        }
+        try {
+            boss.startAdminSpawn(destination, request.x(), request.y());
+            return boss;
+        } catch (RuntimeException exception) {
+            try {
+                if (boss.zone != null && boss.zone.getBosses().contains(boss)) {
+                    ChangeMapService.gI().exitMap(boss);
+                }
+            } finally {
+                this.removeBoss(boss);
+            }
+            Logger.logException(BossManager.class, exception, "Lỗi thả boss thủ công");
+            throw exception;
+        }
+    }
+
     @Override
     public void run() {
         while (ServerManager.isRunning) {
             try {
                 long st = System.currentTimeMillis();
+                if (this == instance) {
+                    this.bosses.removeIf(Boss::adminSpawnFinished);
+                    this.processAdminSpawns();
+                }
                 for (Boss boss : this.bosses) {
                     boss.update();
                 }

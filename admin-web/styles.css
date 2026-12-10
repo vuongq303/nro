@@ -22,15 +22,15 @@ h2 { font-size: 1.1rem; letter-spacing: -.025em; }
 h3 { font-size: .99rem; }
 p { line-height: 1.5; }
 label { display: block; margin-bottom: .38rem; font-size: .89rem; font-weight: 600; }
-button, input, textarea { font: inherit; }
+button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
 button:disabled { opacity: .55; cursor: default; }
-button:focus-visible, input:focus-visible, textarea:focus-visible, .catalog-table-wrap:focus-visible {
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, .catalog-table-wrap:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 3px;
 }
 
-input, textarea {
+input, select, textarea {
   display: block;
   width: 100%;
   min-height: 43px;
@@ -93,7 +93,7 @@ textarea { resize: vertical; }
 .page-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.2rem; }
 .page-header p { margin-top: .35rem; color: var(--muted); }
 .connection-help { margin-bottom: 1rem; padding: .75rem .9rem; border: 1px solid #efddce; border-radius: 9px; background: #fff5e9; color: #754926; font-size: .89rem; }
-.workspace-nav { display: flex; gap: .4rem; margin-bottom: 1rem; border-bottom: 1px solid var(--border); }
+.workspace-nav { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: 1rem; border-bottom: 1px solid var(--border); }
 .workspace-nav button { min-height: 44px; padding: .5rem .85rem; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--muted); font-weight: 650; }
 .workspace-nav button[aria-current="page"] { color: var(--primary); border-color: var(--primary); background: #eaf1e9; border-radius: 8px 8px 0 0; }
 .status-pill {
@@ -223,6 +223,10 @@ textarea { resize: vertical; }
 .gift-form { display: grid; gap: .6rem; padding: 0 1.1rem 1.1rem; }
 .gift-form label { margin-bottom: 0; }
 .gift-form .button.primary { justify-self: start; margin-top: .3rem; }
+.boss-panel { max-width: 760px; }
+.boss-form { display: grid; gap: .75rem; padding: 0 1.1rem 1.1rem; }
+.boss-form .button.primary { justify-self: start; margin-top: .2rem; }
+.boss-form .small-text:empty { display: none; }
 .gift-selection { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .25rem .5rem; padding: .65rem .75rem; background: #f5f8f4; border: 1px solid var(--border); border-radius: 9px; }
 .gift-selection:first-child { display: grid; justify-content: start; margin-bottom: .16rem; }
 .chosen-item { display: block; margin-top: .2rem; font-size: .9rem; overflow-wrap: anywhere; }
@@ -276,5 +280,7 @@ dialog .form-message { margin-top: .6rem; }
 
 @media (max-width: 350px) {
   .header-actions { width: 100%; margin: 0; }
+  .workspace-nav { gap: .25rem; }
+  .workspace-nav button { padding-inline: .6rem; font-size: .85rem; }
   .form-grid { grid-template-columns: 1fr; }
 }

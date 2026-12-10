@@ -140,6 +140,8 @@ public final class AdminWeb {
                 }
             }
             case "/api/items" -> result = AdminQueries.items(search(exchange), itemPage(exchange));
+            case "/api/bosses" -> result = AdminBosses.list();
+            case "/api/maps" -> result = AdminBossMaps.list();
             case "/api/rate" -> {
                 result = new JsonObject();
                 result.addProperty("rate", Manager.RATE_EXP_SERVER);
@@ -153,6 +155,14 @@ public final class AdminWeb {
     }
 
     private static void writeApi(HttpExchange exchange, String path) throws IOException, SQLException {
+        if ("/api/bosses/spawn".equals(path)) {
+            try {
+                reply(exchange, 200, AdminBosses.spawn(readBody(exchange)));
+            } catch (IllegalStateException e) {
+                reply(exchange, 503, jsonText("error", e.getMessage()));
+            }
+            return;
+        }
         Matcher match = PLAYER_ACTION.matcher(path);
         if (!match.matches() && !"/api/announce".equals(path) && !"/api/rate".equals(path)) {
             reply(exchange, 404, jsonText("error", "Không tìm thấy chức năng."));
