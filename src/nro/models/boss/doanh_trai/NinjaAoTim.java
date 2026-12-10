@@ -22,7 +22,14 @@ public class NinjaAoTim extends Boss {
     private boolean calledNinja;
 
     public NinjaAoTim(Zone zone, Clan clan, int dame, int hp) throws Exception {
-        super(PHOBANDT, BossID.NINJA_AO_TIM, new BossData(
+        super(PHOBANDT, BossID.NINJA_AO_TIM, template(dame, hp));
+
+        this.zone = zone;
+        this.clan = clan;
+    }
+
+    public static BossData template(int dame, int hp) {
+        return new BossData(
                 "Ninja Áo Tím", //name
                 ConstPlayer.TRAI_DAT, //gender
                 new short[]{123, 124, 125, -1, -1, -1}, //outfit {head, body, leg, bag, aura, eff}
@@ -40,10 +47,7 @@ public class NinjaAoTim extends Boss {
                     "|-1|Ha ha ha"}, //text chat 2
                 new String[]{}, //text chat 3
                 60
-        ));
-
-        this.zone = zone;
-        this.clan = clan;
+        );
     }
 
     @Override

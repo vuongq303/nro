@@ -32,7 +32,13 @@ public class CADICH extends Boss {
     private boolean bienKhi;
 
     public CADICH(Zone zone, Clan clan, int dame, int hp) throws Exception {
-        super(PHOBANCDRD, BossID.CADICH, new BossData(
+        super(PHOBANCDRD, BossID.CADICH, template(dame, hp));
+        this.zone = zone;
+        this.clan = clan;
+    }
+
+    public static BossData template(int dame, int hp) {
+        return new BossData(
                 "Cađích",
                 ConstPlayer.XAYDA,
                 new short[]{645, 646, 647, -1, -1, -1},
@@ -49,9 +55,7 @@ public class CADICH extends Boss {
                 new String[]{},
                 new String[]{"|-1|Tốt lắm phi thuyền đã đến đón ta"},
                 60
-        ));
-        this.zone = zone;
-        this.clan = clan;
+        );
     }
 
     @Override

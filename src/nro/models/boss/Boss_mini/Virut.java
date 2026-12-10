@@ -28,7 +28,11 @@ public class Virut extends Boss {
     private long st;
 
     public Virut() throws Exception {
-        super(BossID.Virut, new BossData(
+        super(BossID.Virut, adminTemplate());
+    }
+
+    public static BossData adminTemplate() {
+        return new BossData(
                 "Virut " + Util.nextInt(1, 49),
                 ConstPlayer.TRAI_DAT,
                 new short[]{651, 778, 779, -1, -1, -1},
@@ -39,7 +43,7 @@ public class Virut extends Boss {
                 new String[]{}, // Text chat 1
                 new String[]{}, // Text chat 2
                 new String[]{},
-                600));
+                600);
     }
 
     @Override

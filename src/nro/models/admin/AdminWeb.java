@@ -29,6 +29,7 @@ public final class AdminWeb {
     private static final int MAX_BODY_SIZE = 8192;
     private static final String LOOPBACK = "127.0.0.1";
     private static final Pattern PLAYER_ACTION = Pattern.compile("/api/players/([1-9][0-9]*)/(give|stats|account)");
+    private static final Pattern ITEM_ICON = Pattern.compile("/item-icons/(0|[1-9][0-9]{0,4})\\.png");
     private static final Map<String, Asset> ASSETS = Map.of(
             "/", new Asset("index.html", "text/html; charset=utf-8"),
             "/index.html", new Asset("index.html", "text/html; charset=utf-8"),
@@ -235,6 +236,11 @@ public final class AdminWeb {
     }
 
     private static void serveAsset(HttpExchange exchange, String method, String path) throws IOException {
+        Matcher icon = ITEM_ICON.matcher(path);
+        if ("GET".equals(method) && icon.matches()) {
+            serveItemIcon(exchange, Integer.parseInt(icon.group(1)));
+            return;
+        }
         Asset asset = ASSETS.get(path);
         if (asset == null || !"GET".equals(method)) {
             reply(exchange, 404, jsonText("error", "Không tìm thấy trang."));
@@ -248,6 +254,20 @@ public final class AdminWeb {
             return;
         }
         send(exchange, 200, asset.contentType(), bytes);
+    }
+
+    private static void serveItemIcon(HttpExchange exchange, int id) throws IOException {
+        exchange.getResponseHeaders().set("Cross-Origin-Resource-Policy", "same-origin");
+        for (int zoom = 4; zoom >= 1; zoom--) {
+            Path path = Path.of("data", "icon", "x" + zoom, id + ".png");
+            if (Files.isRegularFile(path)) {
+                byte[] image = Files.readAllBytes(path);
+                exchange.getResponseHeaders().set("Cache-Control", "private, max-age=900");
+                send(exchange, 200, "image/png", image);
+                return;
+            }
+        }
+        reply(exchange, 404, jsonText("error", "Không tìm thấy ảnh vật phẩm."));
     }
 
     private static JsonObject jsonText(String key, String message) {

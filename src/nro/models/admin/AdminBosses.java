@@ -2,11 +2,14 @@ package nro.models.admin;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import nro.models.boss.AdminBossCatalog;
 import nro.models.boss.Boss;
 import nro.models.boss.Boss_Manager.BossManager;
 import nro.models.map.Map;
 import nro.models.map.Zone;
 import nro.models.utils.Logger;
+
+import java.util.Locale;
 
 final class AdminBosses {
 
@@ -15,14 +18,15 @@ final class AdminBosses {
 
     static JsonObject list() {
         JsonArray bosses = new JsonArray();
-        BossManager.ADMIN_SPAWN_DATA.entrySet().stream()
-                .sorted(java.util.Map.Entry.comparingByKey())
-                .forEach(entry -> {
-                    var boss = new JsonObject();
-                    boss.addProperty("id", entry.getKey());
-                    boss.addProperty("name", entry.getValue().getName());
-                    bosses.add(boss);
-                });
+        for (var entry : AdminBossCatalog.entries()) {
+            var boss = new JsonObject();
+            boss.addProperty("id", entry.id());
+            boss.addProperty("name", entry.name());
+            boss.addProperty("mode", entry.mode().name().toLowerCase(Locale.ROOT));
+            boss.addProperty("group", entry.category());
+            boss.addProperty("reason", entry.reason());
+            bosses.add(boss);
+        }
         JsonObject result = new JsonObject();
         result.add("bosses", bosses);
         return result;
@@ -46,6 +50,7 @@ final class AdminBosses {
         JsonObject result = new JsonObject();
         result.addProperty("message", "Đã triệu hồi " + boss.name + " tại " + zone.map.mapName + ", khu " + zoneId
                 + " (X " + position.x() + ", Y " + position.y() + ").");
+        result.addProperty("actorId", boss.id);
         result.addProperty("x", position.x());
         result.addProperty("y", position.y());
         return result;

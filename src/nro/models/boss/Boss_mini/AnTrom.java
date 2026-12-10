@@ -28,7 +28,12 @@ public class AnTrom extends Boss {
     private static final long timeChangeMap = 1000;
 
     public AnTrom() throws Exception {
-        super(BossID.AN_TROM, new BossData(
+        super(BossID.AN_TROM, adminTemplate());
+
+    }
+
+    public static BossData adminTemplate() {
+        return new BossData(
                 "Ăn Trộm ",
                 ConstPlayer.TRAI_DAT,
                 new short[]{201, 202, 203, -1, -1, -1},
@@ -40,8 +45,7 @@ public class AnTrom extends Boss {
                 new String[]{}, //text chat 1
                 new String[]{}, //text chat 2
                 new String[]{}, //text chat 3
-                600));
-
+                600);
     }
 
     @Override

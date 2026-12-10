@@ -19,7 +19,11 @@ public class Broly extends Boss {
 
     public Broly() throws Exception {
 
-        super(BROLY, BossID.BROLY, new BossData(
+        super(BROLY, BossID.BROLY, adminTemplate());
+    }
+
+    public static BossData adminTemplate() {
+        return new BossData(
                 "Broly", //name
                 ConstPlayer.XAYDA, //gender
                 new short[]{291, 292, 293, -1, -1, -1}, //outfit {head, body, leg, bag, aura, eff}
@@ -40,7 +44,7 @@ public class Broly extends Boss {
                     "|-1|Vào hết đây!!!",}, //text chat 2
                 new String[]{"|-1|Các ngươi giỏi lắm. Ta sẽ quay lại."}, //text chat 3
                 600//type appear
-        ));
+        );
     }
 
     @Override

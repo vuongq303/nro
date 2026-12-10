@@ -25,7 +25,14 @@ public class DrLychee extends Boss {
     private static final int[][] FULL_DEMON = new int[][]{{Skill.DEMON, 1}, {Skill.DEMON, 2}, {Skill.DEMON, 3}, {Skill.DEMON, 4}, {Skill.DEMON, 5}, {Skill.DEMON, 6}, {Skill.DEMON, 7}};
 
     public DrLychee(Zone zone, Clan clan, int level, int dame, int hp) throws Exception {
-        super(PHOBANKGHD, BossID.DR_LYCHEE, new BossData(
+        super(PHOBANKGHD, BossID.DR_LYCHEE, template(dame, hp));
+        this.zone = zone;
+        this.level = level;
+        this.clan = clan;
+    }
+
+    public static BossData template(int dame, int hp) {
+        return new BossData(
                 "Dr Lychee",
                 ConstPlayer.TRAI_DAT,
                 new short[]{742, 743, 744, -1, -1, -1},
@@ -40,10 +47,7 @@ public class DrLychee extends Boss {
                 new String[]{"|-1|Các ngươi khá lắm",
                     "|-1|Hatchiyack sẽ báo thù cho ta"},
                 60
-        ));
-        this.zone = zone;
-        this.level = level;
-        this.clan = clan;
+        );
     }
 
     @Override

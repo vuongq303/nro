@@ -26,7 +26,13 @@ public class NADIC extends Boss {
     private long lastTimeTTNL;
 
     public NADIC(Zone zone, Clan clan, int dame, int hp) throws Exception {
-        super(PHOBANCDRD, BossID.NADIC, new BossData(
+        super(PHOBANCDRD, BossID.NADIC, template(dame, hp));
+        this.zone = zone;
+        this.clan = clan;
+    }
+
+    public static BossData template(int dame, int hp) {
+        return new BossData(
                 "Nađíc",
                 ConstPlayer.XAYDA,
                 new short[]{648, 649, 650, -1, -1, -1},
@@ -40,9 +46,7 @@ public class NADIC extends Boss {
                 new String[]{},
                 new String[]{"|-1|Sếp hãy giết nó, trả thù cho em!"},
                 60
-        ));
-        this.zone = zone;
-        this.clan = clan;
+        );
     }
 
     @Override

@@ -6,6 +6,7 @@ import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
+import nro.models.consts.ConstPlayer;
 import nro.models.data.LocalManager;
 import nro.models.player.Inventory;
 import nro.models.player.NPoint;
@@ -22,11 +23,17 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;
+import java.util.Locale;
+import java.util.Set;
 
 public final class AdminQueries {
 
     private static final int ITEM_PAGE_SIZE = 50;
-    private static final String ITEM_FILTER = " FROM item_template WHERE ? = '' OR id = ? OR LOCATE(?, name) > 0";
+    private static final String ITEM_FILTER = " FROM item_template"
+            + " WHERE ? = '' OR id = ? OR LOCATE(?, name) > 0 OR LOCATE(?, description) > 0";
+    private static final String COSTUME_DESCRIPTION_PREFIX = "cải trang ";
+    private static final Set<String> GENERIC_ITEM_NAMES = Set.of(
+            "cải trang", "cải trang vip", "avatar", "avatar vip", "vật phẩm");
 
     private AdminQueries() {
     }
@@ -95,18 +102,14 @@ public final class AdminQueries {
             page = (int) Math.min(lastPage, Math.max(1, requestedPage));
             if (total > 0) {
                 try (PreparedStatement statement = connection.prepareStatement(
-                        "SELECT id, name, gender, type" + ITEM_FILTER + " ORDER BY id LIMIT ? OFFSET ?")) {
+                        "SELECT id, name, description, gender, type, icon_id, power_require"
+                                + ITEM_FILTER + " ORDER BY id LIMIT ? OFFSET ?")) {
                     bindItemFilter(statement, search, numeric, id);
-                    statement.setInt(4, ITEM_PAGE_SIZE);
-                    statement.setLong(5, (long) (page - 1) * ITEM_PAGE_SIZE);
+                    statement.setInt(5, ITEM_PAGE_SIZE);
+                    statement.setLong(6, (long) (page - 1) * ITEM_PAGE_SIZE);
                     try (ResultSet rows = statement.executeQuery()) {
                         while (rows.next()) {
-                            JsonObject item = new JsonObject();
-                            item.addProperty("id", rows.getInt("id"));
-                            item.addProperty("name", rows.getString("name"));
-                            item.addProperty("gender", rows.getInt("gender"));
-                            item.addProperty("type", rows.getInt("type"));
-                            items.add(item);
+                            items.add(readItem(rows));
                         }
                     }
                 }
@@ -126,6 +129,60 @@ public final class AdminQueries {
         statement.setString(1, search);
         bindId(statement, 2, id);
         statement.setString(3, numeric ? null : search);
+        statement.setString(4, numeric ? null : search);
+    }
+
+    private static JsonObject readItem(ResultSet rows) throws SQLException {
+        int id = rows.getInt("id");
+        String originalName = cleanText(rows.getString("name"));
+        String description = cleanText(rows.getString("description"));
+        int gender = rows.getInt("gender");
+        ItemName displayName = itemName(id, originalName, description, gender);
+        int icon = rows.getInt("icon_id");
+
+        JsonObject item = new JsonObject();
+        item.addProperty("id", id);
+        item.addProperty("name", displayName.value());
+        item.addProperty("nameSource", displayName.source());
+        if (!originalName.isEmpty() && !originalName.equals(displayName.value())) {
+            item.addProperty("originalName", originalName);
+        }
+        item.addProperty("description", description);
+        item.addProperty("gender", gender);
+        item.addProperty("type", rows.getInt("type"));
+        item.addProperty("iconId", icon < 0 || (icon == 0 && originalName.isEmpty() && description.isEmpty())
+                ? null : Integer.valueOf(icon));
+        item.addProperty("powerRequire", rows.getInt("power_require"));
+        item.add("options", AdminItems.previewOptions(id));
+        return item;
+    }
+
+    private static ItemName itemName(int id, String name, String description, int gender) {
+        if (!name.isEmpty() && !GENERIC_ITEM_NAMES.contains(name.toLowerCase(Locale.ROOT))) {
+            return new ItemName(name, "template");
+        }
+        if (description.regionMatches(true, 0, COSTUME_DESCRIPTION_PREFIX, 0, COSTUME_DESCRIPTION_PREFIX.length())) {
+            String firstClause = description.split("[,;\\r\\n]", 2)[0].strip();
+            String key = firstClause.toLowerCase(Locale.ROOT);
+            if (!GENERIC_ITEM_NAMES.contains(key) && !key.equals("cải trang thành")) {
+                return new ItemName(firstClause, "description");
+            }
+        }
+        if (name.isEmpty()) return new ItemName("Vật phẩm #" + id, "unresolved");
+        String planet = switch (gender) {
+            case ConstPlayer.TRAI_DAT -> "Trái Đất";
+            case ConstPlayer.NAMEC -> "Namếc";
+            case ConstPlayer.XAYDA -> "Xayda";
+            default -> "";
+        };
+        return new ItemName(planet.isEmpty() ? name + " #" + id : name + " (" + planet + ")", "unresolved");
+    }
+
+    private static String cleanText(String value) {
+        return value == null ? "" : value.strip();
+    }
+
+    private record ItemName(String value, String source) {
     }
 
     private static JsonObject readPlayer(ResultSet rows) throws SQLException {

@@ -31,7 +31,14 @@ public class SAIBAMEN extends Boss {
     private static final int[][] FULL_GALICK = new int[][]{{Skill.GALICK, 1}, {Skill.GALICK, 2}, {Skill.GALICK, 3}, {Skill.GALICK, 4}, {Skill.GALICK, 5}, {Skill.GALICK, 6}, {Skill.GALICK, 7}};
 
     public SAIBAMEN(Zone zone, Clan clan, int id, int dame, int hp) throws Exception {
-        super(PHOBANCDRD, BossID.SAIBAMEN - id, new BossData(
+        super(PHOBANCDRD, BossID.SAIBAMEN - id, template(id, dame, hp));
+        this.zone = zone;
+        this.clan = clan;
+        this.idboss = id;
+    }
+
+    public static BossData template(int id, int dame, int hp) {
+        return new BossData(
                 "Số " + id,
                 ConstPlayer.XAYDA,
                 new short[]{642, 643, 644, -1, -1, -1},
@@ -43,10 +50,7 @@ public class SAIBAMEN extends Boss {
                 new String[]{},
                 new String[]{},
                 60
-        ));
-        this.zone = zone;
-        this.clan = clan;
-        this.idboss = id;
+        );
     }
 
     @Override

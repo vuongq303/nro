@@ -38,7 +38,13 @@ public class Pocolo extends Boss {
     private int indexChat = 0;
 
     public Pocolo(Zone zone, Player player, int dame, int hp) throws Exception {
-        super(PHOBAN, BossID.POCOLO, new BossData(
+        super(PHOBAN, BossID.POCOLO, template(dame, hp));
+        this.zone = zone;
+        this.playerCall = player;
+    }
+
+    public static BossData template(int dame, int hp) {
+        return new BossData(
                 "Ma vương Pôcôlô",
                 ConstPlayer.NAMEC,
                 new short[]{739, 740, 741, -1, -1, -1},
@@ -73,9 +79,7 @@ public class Pocolo extends Boss {
                 new String[]{"|-1|Khí công pháo"},
                 new String[]{"|-1|Hâyaaaa"},
                 60
-        ));
-        this.zone = zone;
-        this.playerCall = player;
+        );
     }
 
     @Override

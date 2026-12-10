@@ -19,7 +19,13 @@ import nro.models.utils.Util;
 public class RobotVeSi extends Boss {
 
     public RobotVeSi(Zone zone, int id, int dame, int hp) throws Exception {
-        super(PHOBANDT, BossID.ROBOT_VE_SI - id, new BossData(
+        super(PHOBANDT, BossID.ROBOT_VE_SI - id, template(id, dame, hp));
+
+        this.zone = zone;
+    }
+
+    public static BossData template(int id, int dame, int hp) {
+        return new BossData(
                 "Rôbốt Vệ Sĩ 0" + id, //name
                 ConstPlayer.TRAI_DAT, //gender
                 new short[]{138, 139, 140, -1, -1, -1}, //outfit {head, body, leg, bag, aura, eff}
@@ -36,9 +42,7 @@ public class RobotVeSi extends Boss {
                 new String[]{}, //text chat 2
                 new String[]{}, //text chat 3
                 60
-        ));
-
-        this.zone = zone;
+        );
     }
 
     @Override

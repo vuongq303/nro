@@ -21,7 +21,13 @@ public class NinjaClone extends Boss {
     private Boss boss;
 
     public NinjaClone(Zone zone, Boss boss, int dame, int hp, int id) throws Exception {
-        super(PHOBANDT, id, new BossData(
+        super(PHOBANDT, id, template(dame, hp));
+        this.zone = zone;
+        this.boss = boss;
+    }
+
+    public static BossData template(int dame, int hp) {
+        return new BossData(
                 "Ninja Áo Tím", //name
                 ConstPlayer.TRAI_DAT, //gender
                 new short[]{123, 124, 125, -1, -1, -1}, //outfit {head, body, leg, bag, aura, eff}
@@ -38,9 +44,7 @@ public class NinjaClone extends Boss {
                     "|-1|Ha ha ha"}, //text chat 2
                 new String[]{}, //text chat 3
                 60
-        ));
-        this.zone = zone;
-        this.boss = boss;
+        );
     }
 
     @Override

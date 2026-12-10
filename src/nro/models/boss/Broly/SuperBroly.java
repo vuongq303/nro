@@ -21,7 +21,14 @@ public class SuperBroly extends Boss {
 
     public SuperBroly(Zone zone, int x, int y) throws Exception {
 
-        super(BROLY, BossID.SUPER_BROLY, false, false, new BossData(
+        super(BROLY, BossID.SUPER_BROLY, false, false, adminTemplate());
+        this.zone = zone;
+        this.location.x = x;
+        this.location.y = y;
+    }
+
+    public static BossData adminTemplate() {
+        return new BossData(
                 "Super Broly", //name
                 ConstPlayer.XAYDA, //gender
                 new short[]{294, 295, 296, -1, -1, -1}, //outfit {head, body, leg, bag, aura, eff}
@@ -42,10 +49,7 @@ public class SuperBroly extends Boss {
                     "|-1|Vào hết đây!!!",}, //text chat 2
                 new String[]{"|-1|Các ngươi giỏi lắm. Ta sẽ quay lại."}, //text chat 3
                 1//type appear
-        ));
-        this.zone = zone;
-        this.location.x = x;
-        this.location.y = y;
+        );
     }
 
     @Override

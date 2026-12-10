@@ -46,7 +46,11 @@ public class Odo extends Boss {
     private long lastTimeHpRegen;
 
     public Odo() throws Exception {
-        super(BossID.O_DO1, new BossData(
+        super(BossID.O_DO1, adminTemplate());
+    }
+
+    public static BossData adminTemplate() {
+        return new BossData(
                 "Ở Dơ " + Util.nextInt(1, 49),
                 ConstPlayer.TRAI_DAT,
                 new short[]{400, 401, 402, -1, -1, -1},
@@ -58,7 +62,7 @@ public class Odo extends Boss {
                 new String[]{}, //text chat 1
                 new String[]{}, //text chat 2
                 new String[]{},
-                600000));
+                600000);
     }
 
     @Override

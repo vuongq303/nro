@@ -25,7 +25,13 @@ public class TrungUyThep extends Boss {
     private long lastTimeMove;
 
     public TrungUyThep(Zone zone, int dame, int hp) throws Exception {
-        super(PHOBANDT, BossID.TRUNG_UY_THEP, new BossData(
+        super(PHOBANDT, BossID.TRUNG_UY_THEP, template(dame, hp));
+
+        this.zone = zone;
+    }
+
+    public static BossData template(int dame, int hp) {
+        return new BossData(
                 "Trung uý Thép", //name
                 ConstPlayer.TRAI_DAT, //gender
                 new short[]{129, 130, 131, -1, -1, -1}, //outfit {head, body, leg, bag, aura, eff}
@@ -42,9 +48,7 @@ public class TrungUyThep extends Boss {
                     "|-1|Phải bước qua xác chết của ta đã"}, //text chat 2
                 new String[]{}, //text chat 3
                 60
-        ));
-
-        this.zone = zone;
+        );
     }
 
     @Override

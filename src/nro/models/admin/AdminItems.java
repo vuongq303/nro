@@ -2,6 +2,7 @@ package nro.models.admin;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
@@ -25,8 +26,7 @@ public final class AdminItems {
     }
 
     public static Grant plan(Player live, String storedBag, int itemId, int quantity, String options) {
-        if (itemId < 0 || itemId > Short.MAX_VALUE || itemId >= Manager.ITEM_TEMPLATES.size()
-                || Manager.ITEM_TEMPLATES.get(itemId).id != itemId) {
+        if (!hasTemplate(itemId)) {
             throw new IllegalArgumentException("Mã vật phẩm không hợp lệ.");
         }
         if (quantity < 1 || quantity > 100) {
@@ -62,6 +62,33 @@ public final class AdminItems {
         }
     }
 
+    static JsonArray previewOptions(int itemId) {
+        JsonArray preview = new JsonArray();
+        if (!hasTemplate(itemId)) {
+            return preview;
+        }
+        List<Item.ItemOption> options;
+        try {
+            options = getOptions(itemId, null);
+        } catch (IllegalArgumentException unavailableTemplate) {
+            // A catalog row can still be browsed when its option templates have not loaded.
+            return preview;
+        }
+        for (Item.ItemOption option : options) {
+            JsonObject entry = new JsonObject();
+            entry.addProperty("id", option.optionTemplate.id);
+            entry.addProperty("param", option.param);
+            entry.addProperty("label", option.getOptionString());
+            preview.add(entry);
+        }
+        return preview;
+    }
+
+    private static boolean hasTemplate(int itemId) {
+        return itemId >= 0 && itemId <= Short.MAX_VALUE && itemId < Manager.ITEM_TEMPLATES.size()
+                && Manager.ITEM_TEMPLATES.get(itemId).id == itemId;
+    }
+
     private static List<Item.ItemOption> getOptions(int itemId, String options) {
         if (options == null || options.isBlank()) {
             for (Shop shop : Manager.SHOPS) {
@@ -74,6 +101,10 @@ public final class AdminItems {
                 if (MagicTree.PEA_TEMP[tier] == itemId) {
                     return List.of(createOption(tier > 1 ? 2 : 48, MagicTree.PEA_PARAM[tier]));
                 }
+            }
+            List<Item.ItemOption> divineEquipment = ItemService.gI().getBaseDivineEquipmentOptions(itemId);
+            if (!divineEquipment.isEmpty()) {
+                return divineEquipment;
             }
             return List.of(createOption(73, 0));
         }

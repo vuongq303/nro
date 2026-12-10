@@ -24,7 +24,13 @@ import nro.models.utils.Util;
 public class TrungUyTrang extends Boss {
 
     public TrungUyTrang(Zone zone, int dame, int hp) throws Exception {
-        super(PHOBANDT, BossID.TRUNG_UY_TRANG, new BossData(
+        super(PHOBANDT, BossID.TRUNG_UY_TRANG, template(dame, hp));
+
+        this.zone = zone;
+    }
+
+    public static BossData template(int dame, int hp) {
+        return new BossData(
                 "Trung uý Trắng", //name
                 ConstPlayer.TRAI_DAT, //gender
                 new short[]{141, 142, 143, -1, -1, -1}, //outfit {head, body, leg, bag, aura, eff}
@@ -43,9 +49,7 @@ public class TrungUyTrang extends Boss {
                     "|-1|Bulon đâu tiêu diệt hết bọn chúng cho ta"}, //text chat 2
                 new String[]{}, //text chat 3
                 60
-        ));
-
-        this.zone = zone;
+        );
     }
 
     @Override

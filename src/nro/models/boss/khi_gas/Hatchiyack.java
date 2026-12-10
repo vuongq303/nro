@@ -25,7 +25,14 @@ public class Hatchiyack extends Boss {
     private static final int[][] FULL_DEMON = new int[][]{{Skill.DEMON, 1}, {Skill.DEMON, 2}, {Skill.DEMON, 3}, {Skill.DEMON, 4}, {Skill.DEMON, 5}, {Skill.DEMON, 6}, {Skill.DEMON, 7}};
 
     public Hatchiyack(Zone zone, Clan clan, int level, int dame, int hp) throws Exception {
-        super(PHOBANKGHD, BossID.HATCHIYACK, new BossData(
+        super(PHOBANKGHD, BossID.HATCHIYACK, template(dame, hp));
+        this.zone = zone;
+        this.level = level;
+        this.clan = clan;
+    }
+
+    public static BossData template(int dame, int hp) {
+        return new BossData(
                 " ",
                 ConstPlayer.TRAI_DAT,
                 new short[]{639, 640, 641, -1, -1, -1},
@@ -39,10 +46,7 @@ public class Hatchiyack extends Boss {
                     "|-1|Heyyyyyyyy Yaaaaa"},
                 new String[]{"|-1|Các ngươi khó mà rời khỏi nơi đây"},
                 60
-        ));
-        this.zone = zone;
-        this.level = level;
-        this.clan = clan;
+        );
     }
 
     @Override

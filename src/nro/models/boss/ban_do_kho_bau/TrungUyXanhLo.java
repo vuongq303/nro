@@ -22,7 +22,12 @@ public class TrungUyXanhLo extends Boss {
     private static final int[][] FULL_DEMON = new int[][]{{Skill.DEMON, 1}, {Skill.DEMON, 2}, {Skill.DEMON, 3}, {Skill.DEMON, 4}, {Skill.DEMON, 5}, {Skill.DEMON, 6}, {Skill.DEMON, 7}};
 
     public TrungUyXanhLo(Zone zone, int level, int dame, int hp) throws Exception {
-        super(PHOBANBDKB, BossID.TRUNG_UY_XANH_LO, new BossData(
+        super(PHOBANBDKB, BossID.TRUNG_UY_XANH_LO, template(dame, hp));
+        this.zone = zone;
+    }
+
+    public static BossData template(int dame, int hp) {
+        return new BossData(
                 "Trung úy Xanh Lơ",
                 ConstPlayer.TRAI_DAT,
                 new short[]{135, 136, 137, -1, -1, -1},
@@ -36,8 +41,7 @@ public class TrungUyXanhLo extends Boss {
                     "|-1|Xem các ngươi mạnh đến đâu"},
                 new String[]{},
                 60
-        ));
-        this.zone = zone;
+        );
     }
 
     @Override

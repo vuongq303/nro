@@ -9,31 +9,28 @@
   <script src="/app.js" defer></script>
 </head>
 <body>
-  <div>
-    <header class="topbar">
-      <div class="topbar-inner">
-        <div class="brand"><span class="brand-mark" aria-hidden="true">NR</span> <span>Quản trị Ngọc Rồng</span></div>
-        <div class="header-actions">
-          <button type="button" class="button secondary" id="open-rate" disabled>Hệ số EXP</button>
-          <button type="button" class="button secondary" id="open-announce" disabled>Thông báo</button>
-        </div>
-      </div>
-    </header>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">NR</span> <span>Quản trị Ngọc Rồng</span></div>
+      <nav class="workspace-nav" aria-label="Chức năng quản trị">
+        <button type="button" id="nav-players" aria-current="page" aria-controls="players-view"><span class="nav-symbol nav-player" aria-hidden="true"></span>Nhân vật</button>
+        <button type="button" id="nav-gifts" aria-controls="gifts-view"><span class="nav-symbol nav-gift" aria-hidden="true"></span>Tặng vật phẩm</button>
+        <button type="button" id="nav-bosses" aria-controls="bosses-view"><span class="nav-symbol nav-boss" aria-hidden="true"></span>Triệu hồi boss</button>
+      </nav>
+    </aside>
 
     <main class="workspace">
-      <div class="page-header">
+      <header class="page-header">
         <div>
           <h1 id="workspace-title">Quản lý nhân vật</h1>
-          <p>Truy cập từ máy đang chạy máy chủ game.</p>
         </div>
-        <div id="connection" class="status-pill" data-state="waiting" role="status"><span class="status-dot" aria-hidden="true"></span><span id="connection-text">Đang kết nối</span></div>
-      </div>
+        <div class="header-actions" aria-label="Thao tác máy chủ">
+          <button type="button" class="button secondary" id="open-rate" disabled>Hệ số EXP</button>
+          <button type="button" class="button secondary" id="open-announce" disabled>Thông báo</button>
+          <div id="connection" class="status-pill" data-state="waiting" role="status"><span class="status-dot" aria-hidden="true"></span><span id="connection-text">Đang kết nối</span></div>
+        </div>
+      </header>
       <p id="connection-help" class="connection-help" role="status" hidden>Máy chủ quản trị chưa phản hồi. Kiểm tra cửa sổ chạy máy chủ game. Trang sẽ thử lại sau vài giây.</p>
-      <nav class="workspace-nav" aria-label="Chức năng quản trị">
-        <button type="button" id="nav-players" aria-current="page" aria-controls="players-view">Nhân vật</button>
-        <button type="button" id="nav-gifts" aria-controls="gifts-view">Tặng vật phẩm</button>
-        <button type="button" id="nav-bosses" aria-controls="bosses-view">Triệu hồi boss</button>
-      </nav>
 
       <div id="players-view">
         <section class="metrics" aria-label="Tổng quan máy chủ">
@@ -146,7 +143,7 @@
           </div>
           <div id="catalog-table-wrap" class="catalog-table-wrap" role="region" aria-label="Danh sách vật phẩm" tabindex="0">
             <table class="catalog-table" aria-labelledby="catalog-title">
-              <thead><tr><th scope="col">ID</th><th scope="col">Tên vật phẩm</th><th scope="col">Hành động</th></tr></thead>
+              <thead><tr><th scope="col">Vật phẩm và chỉ số</th><th scope="col">Chọn vật phẩm</th></tr></thead>
               <tbody id="catalog-rows"></tbody>
             </table>
           </div>
@@ -155,9 +152,21 @@
         <section class="panel gift-panel" aria-labelledby="gift-title">
           <div class="panel-header"><h2 id="gift-title">Tặng vật phẩm</h2></div>
           <form id="give-form" class="gift-form">
-            <div class="gift-selection">
-              <span class="metric-label">Vật phẩm đã chọn</span>
-              <strong id="chosen-item" class="chosen-item" aria-live="polite">Chọn vật phẩm trong danh mục</strong>
+            <div class="item-preview">
+              <div class="item-preview-identity">
+                <div id="chosen-icon" class="preview-icon" aria-hidden="true"></div>
+                <div class="item-preview-text">
+                  <span class="metric-label">Vật phẩm đã chọn</span>
+                  <strong id="chosen-item" class="chosen-item" aria-live="polite">Chọn vật phẩm trong danh mục</strong>
+                  <span id="chosen-item-meta" class="small-text"></span>
+                </div>
+              </div>
+              <p id="chosen-item-description" class="small-text item-description" hidden></p>
+              <div id="chosen-stat-block" class="chosen-stat-block" hidden>
+                <h3>Chỉ số vật phẩm</h3>
+                <div id="chosen-stats" class="chosen-stats"></div>
+                <p id="chosen-stats-note" class="small-text" hidden></p>
+              </div>
             </div>
             <label for="recipient-query">Tìm người nhận</label>
             <div class="search-wrap">
@@ -177,9 +186,9 @@
               <label for="quantity">Số lượng</label>
               <input id="quantity" name="quantity" type="number" min="1" max="100" step="1" inputmode="numeric" value="1" required>
             </div>
-            <label for="item-options">Chỉ số vật phẩm <span class="small-text">(không bắt buộc)</span></label>
+            <label for="item-options">Chỉ số quà tặng <span class="small-text">(không bắt buộc)</span></label>
             <input id="item-options" name="options" placeholder="47:800 21:15" maxlength="400" autocomplete="off" aria-describedby="option-format">
-            <p id="option-format" class="small-text">Nhập theo dạng ID:giá trị, cách nhau bằng dấu cách.</p>
+            <p id="option-format" class="small-text">Để trống để dùng chỉ số mặc định. Nhập theo dạng ID:giá trị, cách nhau bằng dấu cách để dùng bộ chỉ số khác.</p>
             <button type="submit" id="give-submit" class="button primary" disabled>Tặng vật phẩm</button>
             <p id="gift-message" class="form-message" role="status" hidden></p>
           </form>
@@ -193,33 +202,39 @@
         </div>
         <form id="spawn-form" class="boss-form">
           <p id="boss-catalog-message" class="form-message" role="status" hidden></p>
-          <div class="form-grid">
-            <div>
+          <div class="boss-form-grid">
+            <fieldset class="boss-fields">
+              <legend>Boss</legend>
               <label for="boss-query">Tìm boss</label>
               <div class="search-wrap">
                 <span class="search-icon" aria-hidden="true"></span>
                 <input id="boss-query" type="search" autocomplete="off" placeholder="Tên hoặc ID boss" aria-controls="boss-select">
               </div>
-            </div>
-            <div>
-              <label for="boss-select">Boss</label>
-              <select id="boss-select" name="bossId" required disabled><option value="">Chọn boss</option></select>
-            </div>
-            <div>
+              <label for="boss-group">Nhóm</label>
+              <select id="boss-group" disabled><option value="">Tất cả nhóm</option></select>
+              <label for="boss-select">Boss cần triệu hồi</label>
+              <select id="boss-select" name="bossId" required disabled aria-describedby="boss-mode-detail"><option value="">Chọn boss</option></select>
+              <p id="boss-mode-detail" class="small-text boss-mode-detail" aria-live="polite" hidden></p>
+            </fieldset>
+            <fieldset class="boss-fields">
+              <legend>Vị trí</legend>
+              <label for="boss-map-query">Tìm bản đồ</label>
+              <div class="search-wrap">
+                <span class="search-icon" aria-hidden="true"></span>
+                <input id="boss-map-query" type="search" autocomplete="off" placeholder="Tên hoặc ID bản đồ" aria-controls="boss-map">
+              </div>
               <label for="boss-map">Bản đồ</label>
               <select id="boss-map" name="mapId" required disabled><option value="">Chọn bản đồ</option></select>
-            </div>
-            <div>
               <label for="boss-zone">Khu</label>
               <select id="boss-zone" name="zoneId" required disabled aria-describedby="boss-zone-detail"><option value="">Chọn khu</option></select>
-            </div>
+              <p id="boss-zone-detail" class="small-text" aria-live="polite"></p>
+              <div class="form-grid" aria-describedby="boss-coordinate-hint">
+                <div><label for="boss-x">Tọa độ X</label><input id="boss-x" name="x" type="number" min="0" step="1" inputmode="numeric" placeholder="Tự chọn"></div>
+                <div><label for="boss-y">Tọa độ Y</label><input id="boss-y" name="y" type="number" min="0" step="1" inputmode="numeric" placeholder="Mặt đất gần nhất"></div>
+              </div>
+              <p id="boss-coordinate-hint" class="small-text">Để trống X để máy chủ chọn điểm phù hợp. Để trống Y để chọn mặt đất gần nhất.</p>
+            </fieldset>
           </div>
-          <p id="boss-zone-detail" class="small-text" aria-live="polite"></p>
-          <div class="form-grid" aria-describedby="boss-coordinate-hint">
-            <div><label for="boss-x">Tọa độ X</label><input id="boss-x" name="x" type="number" min="0" step="1" inputmode="numeric" placeholder="Tự chọn"></div>
-            <div><label for="boss-y">Tọa độ Y</label><input id="boss-y" name="y" type="number" min="0" step="1" inputmode="numeric" placeholder="Mặt đất gần nhất"></div>
-          </div>
-          <p id="boss-coordinate-hint" class="small-text">Để trống X để máy chủ chọn điểm phù hợp. Để trống Y để chọn mặt đất gần nhất.</p>
           <button type="submit" id="spawn-submit" class="button primary" disabled>Triệu hồi boss</button>
           <p id="boss-action-message" class="form-message" role="status" hidden></p>
         </form>

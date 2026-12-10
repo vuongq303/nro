@@ -824,6 +824,46 @@ public class ItemService {
         return new int[]{op1, op2, op3, op4};
     }
 
+    public List<ItemOption> getBaseDivineEquipmentOptions(int itemId) {
+        List<ItemOption> stats = divineEquipmentStats(itemId, 100);
+        if (stats.isEmpty()) {
+            return stats;
+        }
+        List<ItemOption> options = new ArrayList<>(stats);
+        options.add(new ItemOption(21, 15));
+        return options;
+    }
+
+    private static List<ItemOption> divineEquipmentStats(int itemId, int percent) {
+        return switch (itemId) {
+            case 555 -> List.of(new ItemOption(47, 800 * percent / 100));
+            case 557 -> List.of(new ItemOption(47, 850 * percent / 100));
+            case 559 -> List.of(new ItemOption(47, 900 * percent / 100));
+            case 556 -> divinePantsStats(52_000 * percent / 100);
+            case 558 -> divinePantsStats(50_000 * percent / 100);
+            case 560 -> divinePantsStats(48_000 * percent / 100);
+            case 561 -> List.of(new ItemOption(14, 14 * percent / 100));
+            case 562 -> List.of(new ItemOption(0, 4_400 * percent / 100));
+            case 564 -> List.of(new ItemOption(0, 4_300 * percent / 100));
+            case 566 -> List.of(new ItemOption(0, 4_500 * percent / 100));
+            case 563 -> divineBootStats(48_000 * percent / 100);
+            case 565 -> divineBootStats(50_000 * percent / 100);
+            case 567 -> {
+                int stats = 46_000 * percent / 100;
+                yield List.of(new ItemOption(23, stats / 1000), new ItemOption(28, stats * 150 / 1000));
+            }
+            default -> List.of();
+        };
+    }
+
+    private static List<ItemOption> divinePantsStats(int stats) {
+        return List.of(new ItemOption(22, stats / 1000), new ItemOption(27, stats / 20));
+    }
+
+    private static List<ItemOption> divineBootStats(int stats) {
+        return List.of(new ItemOption(23, stats / 1000), new ItemOption(28, stats / 20));
+    }
+
     public ItemMap randDoTL(Zone zone, int quantity, int x, int y, long id) {
         short idTempTL;
         short[] ao = {555, 557, 559};
@@ -846,98 +886,9 @@ public class ItemService {
         }
 
         int tiLe = Util.nextInt(100, 115);
-        List<ItemOption> itemoptions = new ArrayList<>();
-
-        switch (idTempTL) {
-            case 555:
-                itemoptions.add(new ItemOption(47, 800 * tiLe / 100));
-                if (tiLe > 100) {
-                    itemoptions.add(new ItemOption(206, tiLe - 100)); // Vật phẩm hiếm rơi từ quái
-                }
-                break;
-            case 557: // Áo Thần Linh NM
-                itemoptions.add(new ItemOption(47, 850 * tiLe / 100));
-                if (tiLe > 100) {
-                    itemoptions.add(new ItemOption(206, tiLe - 100));
-                }
-                break;
-            case 559: // Áo Thần Linh XD
-                itemoptions.add(new ItemOption(47, 900 * tiLe / 100));
-                if (tiLe > 100) {
-                    itemoptions.add(new ItemOption(206, tiLe - 100));
-                }
-                break;
-            case 556: // Quần Thần Linh TD
-                int chiso = 52000 * tiLe / 100;
-                itemoptions.add(new ItemOption(22, chiso / 1000));
-                itemoptions.add(new ItemOption(27, chiso / 20));
-                if (tiLe > 100) {
-                    itemoptions.add(new ItemOption(206, tiLe - 100));
-                }
-                break;
-            case 558: // Quần Thần Linh NM
-                chiso = 50000 * tiLe / 100;
-                itemoptions.add(new ItemOption(22, chiso / 1000));
-                itemoptions.add(new ItemOption(27, chiso / 20));
-                if (tiLe > 100) {
-                    itemoptions.add(new ItemOption(206, tiLe - 100));
-                }
-                break;
-            case 560: // Quần Thần Linh XD
-                chiso = 48000 * tiLe / 100;
-                itemoptions.add(new ItemOption(22, chiso / 1000));
-                itemoptions.add(new ItemOption(27, chiso / 20));
-                if (tiLe > 100) {
-                    itemoptions.add(new ItemOption(206, tiLe - 100));
-                }
-                break;
-            case 562: // Găng tay Thần Linh TD
-                itemoptions.add(new ItemOption(0, 4400 * tiLe / 100));
-                if (tiLe > 100) {
-                    itemoptions.add(new ItemOption(206, tiLe - 100));
-                }
-                break;
-            case 564: // Găng tay Thần Linh NM
-                itemoptions.add(new ItemOption(0, 4300 * tiLe / 100));
-                if (tiLe > 100) {
-                    itemoptions.add(new ItemOption(206, tiLe - 100));
-                }
-                break;
-            case 566: // Găng tay Thần Linh
-                itemoptions.add(new ItemOption(0, 4500 * tiLe / 100));
-                if (tiLe > 100) {
-                    itemoptions.add(new ItemOption(206, tiLe - 100));
-                }
-                break;
-            case 563: // Giày Thần Linh TD
-                chiso = 48000 * tiLe / 100;
-                itemoptions.add(new ItemOption(23, chiso / 1000));
-                itemoptions.add(new ItemOption(28, chiso / 20));
-                if (tiLe > 100) {
-                    itemoptions.add(new ItemOption(206, tiLe - 100));
-                }
-                break;
-            case 565: // Giày Thần Linh NM
-                chiso = 50000 * tiLe / 100;
-                itemoptions.add(new ItemOption(23, chiso / 1000));
-                itemoptions.add(new ItemOption(28, chiso / 20));
-                if (tiLe > 100) {
-                    itemoptions.add(new ItemOption(206, tiLe - 100));
-                }
-                break;
-            case 567: // Giày Thần Linh XD
-                chiso = 46000 * tiLe / 100;
-                itemoptions.add(new ItemOption(23, chiso / 1000));
-                itemoptions.add(new ItemOption(28, chiso * 150 / 1000));
-                if (tiLe > 100) {
-                    itemoptions.add(new ItemOption(206, tiLe - 100));
-                }
-                break;
-            case 561: // Nhẫn Thần Linh
-                itemoptions.add(new ItemOption(14, 14 * tiLe / 100));
-                break;
-            default:
-                break;
+        List<ItemOption> itemoptions = new ArrayList<>(divineEquipmentStats(idTempTL, tiLe));
+        if (idTempTL != 561 && tiLe > 100 && !itemoptions.isEmpty()) {
+            itemoptions.add(new ItemOption(206, tiLe - 100));
         }
 
         if (Util.isTrue(30, 100)) {
@@ -975,102 +926,11 @@ public class ItemService {
         }
 
         int tiLe = Util.nextInt(100, 115);
-        List<ItemOption> itemoptions = new ArrayList<>();
-
-        // Tùy chỉnh chỉ số cho từng ID trang bị cụ thể
-        switch (idTempTL) {
-            case 555: // Áo Thần Linh TD
-                itemoptions.add(new ItemOption(47, 800 * tiLe / 100));
-                if (tiLe > 100) {
-                    itemoptions.add(new ItemOption(207, tiLe - 100)); // Vật phẩm hiếm rơi từ quái
-                }
-                break;
-            case 557: // Áo Thần Linh NM
-                itemoptions.add(new ItemOption(47, 850 * tiLe / 100));
-                if (tiLe > 100) {
-                    itemoptions.add(new ItemOption(207, tiLe - 100));
-                }
-                break;
-            case 559: // Áo Thần Linh XD
-                itemoptions.add(new ItemOption(47, 900 * tiLe / 100));
-                if (tiLe > 100) {
-                    itemoptions.add(new ItemOption(207, tiLe - 100));
-                }
-                break;
-            case 556: // Quần Thần Linh TD
-                int chiso = 52000 * tiLe / 100;
-                itemoptions.add(new ItemOption(22, chiso / 1000));
-                itemoptions.add(new ItemOption(27, chiso / 20));
-                if (tiLe > 100) {
-                    itemoptions.add(new ItemOption(207, tiLe - 100));
-                }
-                break;
-            case 558: // Quần Thần Linh NM
-                chiso = 50000 * tiLe / 100;
-                itemoptions.add(new ItemOption(22, chiso / 1000));
-                itemoptions.add(new ItemOption(27, chiso / 20));
-                if (tiLe > 100) {
-                    itemoptions.add(new ItemOption(207, tiLe - 100));
-                }
-                break;
-            case 560: // Quần Thần Linh XD
-                chiso = 48000 * tiLe / 100;
-                itemoptions.add(new ItemOption(22, chiso / 1000));
-                itemoptions.add(new ItemOption(27, chiso / 20));
-                if (tiLe > 100) {
-                    itemoptions.add(new ItemOption(207, tiLe - 100));
-                }
-                break;
-            case 562: // Găng tay Thần Linh TD
-                itemoptions.add(new ItemOption(0, 4400 * tiLe / 100));
-                if (tiLe > 100) {
-                    itemoptions.add(new ItemOption(207, tiLe - 100));
-                }
-                break;
-            case 564: // Găng tay Thần Linh NM
-                itemoptions.add(new ItemOption(0, 4300 * tiLe / 100));
-                if (tiLe > 100) {
-                    itemoptions.add(new ItemOption(207, tiLe - 100));
-                }
-                break;
-            case 566: // Găng tay Thần Linh
-                itemoptions.add(new ItemOption(0, 4500 * tiLe / 100));
-                if (tiLe > 100) {
-                    itemoptions.add(new ItemOption(207, tiLe - 100));
-                }
-                break;
-            case 563: // Giày Thần Linh TD
-                chiso = 48000 * tiLe / 100;
-                itemoptions.add(new ItemOption(23, chiso / 1000));
-                itemoptions.add(new ItemOption(28, chiso / 20));
-                if (tiLe > 100) {
-                    itemoptions.add(new ItemOption(207, tiLe - 100));
-                }
-                break;
-            case 565: // Giày Thần Linh NM
-                chiso = 50000 * tiLe / 100;
-                itemoptions.add(new ItemOption(23, chiso / 1000));
-                itemoptions.add(new ItemOption(28, chiso / 20));
-                if (tiLe > 100) {
-                    itemoptions.add(new ItemOption(207, tiLe - 100));
-                }
-                break;
-            case 567: // Giày Thần Linh XD
-                chiso = 46000 * tiLe / 100;
-                itemoptions.add(new ItemOption(23, chiso / 1000));
-                itemoptions.add(new ItemOption(28, chiso * 150 / 1000));
-                if (tiLe > 100) {
-                    itemoptions.add(new ItemOption(207, tiLe - 100));
-                }
-                break;
-            case 561: // Nhẫn Thần Linh
-                itemoptions.add(new ItemOption(14, 14 * tiLe / 100));
-                break;
-            default:
-                break;
+        List<ItemOption> itemoptions = new ArrayList<>(divineEquipmentStats(idTempTL, tiLe));
+        if (idTempTL != 561 && tiLe > 100 && !itemoptions.isEmpty()) {
+            itemoptions.add(new ItemOption(207, tiLe - 100));
         }
 
-        // OPtion thêm
         if (Util.isTrue(30, 100)) {
             itemoptions.add(new ItemOption(options[Util.nextInt(options.length)], 0));
         }

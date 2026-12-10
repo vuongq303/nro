@@ -38,6 +38,7 @@ const state = {
   account: null,
   catalogPage: 1,
   giftItem: null,
+  previewItem: undefined,
   recipient: null,
   sendingGift: false,
   bosses: [],
@@ -291,17 +292,90 @@ function itemName(item) {
   return item.name?.trim() || "Vật phẩm chưa đặt tên";
 }
 
+function itemImage(item) {
+  const frame = document.createElement("span");
+  frame.className = "item-art";
+  const fallback = document.createElement("span");
+  fallback.className = "item-art-placeholder";
+  fallback.textContent = "Không ảnh";
+  frame.append(fallback);
+  if (Number.isInteger(item?.iconId) && item.iconId >= 0) {
+    const image = document.createElement("img");
+    image.alt = "";
+    image.width = 48;
+    image.height = 48;
+    image.loading = "lazy";
+    image.decoding = "async";
+    image.addEventListener("error", () => {
+      image.remove();
+      fallback.hidden = false;
+    }, { once: true });
+    fallback.hidden = true;
+    image.src = "/item-icons/" + item.iconId + ".png";
+    frame.append(image);
+  }
+  return frame;
+}
+
+function itemFacts(item) {
+  const facts = [];
+  if (item.powerRequire > 0) facts.push("Yêu cầu sức mạnh " + count(item.powerRequire));
+  for (const option of item.options || []) {
+    const label = option.label?.trim();
+    if (label) facts.push(label);
+  }
+  return facts;
+}
+
+function itemStats(facts, limit = facts.length) {
+  const list = document.createElement("ul");
+  list.className = "item-stats";
+  facts.slice(0, limit).forEach(fact => {
+    const line = document.createElement("li");
+    line.className = "stat-chip";
+    line.textContent = fact;
+    list.append(line);
+  });
+  if (facts.length > limit) {
+    const remaining = document.createElement("li");
+    remaining.className = "stat-chip stat-remainder";
+    remaining.textContent = "+" + count(facts.length - limit) + " chỉ số";
+    list.append(remaining);
+  }
+  return list;
+}
+
+function renderGiftItem(item) {
+  if (state.previewItem === item) return;
+  state.previewItem = item;
+  byId("chosen-icon").replaceChildren(itemImage(item));
+  byId("chosen-item").textContent = item ? itemName(item) : "Chọn vật phẩm trong danh mục";
+  const meta = item ? "ID " + item.id + (item.nameSource === "unresolved" ? " · Chưa xác định tên cụ thể" : "") : "";
+  byId("chosen-item-meta").textContent = meta;
+  const description = item?.description?.trim() || "";
+  const descriptionNode = byId("chosen-item-description");
+  descriptionNode.textContent = description;
+  descriptionNode.hidden = !description || description === itemName(item);
+  const facts = item ? itemFacts(item) : [];
+  byId("chosen-stats").replaceChildren(...(facts.length ? [itemStats(facts)] : []));
+  byId("chosen-stat-block").hidden = !item;
+  byId("chosen-stats-note").textContent = "Mẫu này không có chỉ số hiển thị.";
+  byId("chosen-stats-note").hidden = facts.length > 0;
+}
+
 function updateGift() {
   const item = state.giftItem;
   const recipient = state.recipient;
-  byId("chosen-item").textContent = item ? itemName(item) + " · ID " + item.id : "Chọn vật phẩm trong danh mục";
+  renderGiftItem(item);
   byId("chosen-recipient").textContent = recipient ? recipient.name + " · ID " + recipient.id : "";
   byId("recipient-card").hidden = !recipient;
   byId("give-submit").disabled = state.sendingGift || !item || !recipient;
   for (const row of byId("catalog-rows").rows) {
     const selected = row.dataset.itemId === String(item?.id);
     row.dataset.selected = String(selected);
-    row.querySelector("button").setAttribute("aria-pressed", String(selected));
+    const button = row.querySelector("button");
+    button.setAttribute("aria-pressed", String(selected));
+    button.textContent = selected ? "Đã chọn" : "Chọn";
   }
 }
 
@@ -320,11 +394,26 @@ function pickRecipient(player) {
 function showItems(items, total, page, pageSize) {
   const list = byId("catalog-rows");
   list.replaceChildren();
+  const updated = items.find(item => item.id === state.giftItem?.id);
+  if (updated) state.giftItem = updated;
   for (const item of items) {
     const row = list.insertRow();
     row.dataset.itemId = String(item.id);
-    row.insertCell().textContent = String(item.id);
-    row.insertCell().textContent = itemName(item);
+    const card = document.createElement("div");
+    card.className = "catalog-item";
+    const identity = document.createElement("div");
+    identity.className = "item-identity";
+    const name = document.createElement("strong");
+    name.className = "item-name";
+    name.textContent = itemName(item);
+    const id = document.createElement("span");
+    id.className = "small-text";
+    id.textContent = "ID " + item.id;
+    const facts = itemFacts(item);
+    identity.append(name, id);
+    if (facts.length) identity.append(itemStats(facts, 3));
+    card.append(itemImage(item), identity);
+    row.insertCell().append(card);
     const button = document.createElement("button");
     button.type = "button";
     button.className = "button secondary";
@@ -426,18 +515,53 @@ function searchText(value) {
   return String(value).toLocaleLowerCase("vi-VN").normalize("NFD").replace(/\p{Diacritic}/gu, "").replace(/đ/g, "d");
 }
 
+const bossModeLabels = { original: "Boss gốc", standalone: "Trận riêng", unavailable: "Chưa thể triệu hồi" };
+
+function bossChoice() {
+  return state.bosses.find(boss => String(boss.id) === byId("boss-select").value);
+}
+
+function renderBossMode() {
+  const boss = bossChoice();
+  const detail = byId("boss-mode-detail");
+  const label = bossModeLabels[boss?.mode];
+  detail.dataset.mode = boss?.mode || "";
+  const explanations = {
+    original: "Dùng cơ chế gốc của boss.",
+    standalone: "Giữ ngoại hình, chỉ số và kỹ năng. Không chạy kịch bản nhiệm vụ, sự kiện hoặc phần thưởng gốc.",
+    unavailable: boss?.reason || "Boss này cần bản đồ hoặc kịch bản gốc để hoạt động."
+  };
+  detail.textContent = label ? label + " · " + explanations[boss.mode] : "";
+  detail.hidden = !label;
+  updateSpawnAvailable();
+}
+
 function renderBosses() {
   const query = searchText(byId("boss-query").value.trim());
+  const group = byId("boss-group").value;
   const choices = state.bosses
-    .filter(boss => searchText(boss.name).includes(query) || String(boss.id).includes(query))
-    .map(boss => ({ value: String(boss.id), label: boss.name + " · ID " + boss.id }));
+    .filter(boss => (!group || boss.group === group) && searchText(boss.name + " " + boss.id + " " + (boss.group || "")).includes(query))
+    .map(boss => ({
+      value: String(boss.id),
+      label: boss.name + " · ID " + boss.id + (bossModeLabels[boss.mode] ? " · " + bossModeLabels[boss.mode] : "")
+    }));
   replaceChoices(byId("boss-select"), choices.length ? "Chọn boss" : "Không tìm thấy boss", choices);
-  updateSpawnAvailable();
+  renderBossMode();
 }
 
 function updateSpawnAvailable() {
   byId("spawn-submit").disabled = state.sendingBoss || !state.bossMapsReady ||
+    bossChoice()?.mode === "unavailable" ||
     ["boss-select", "boss-map", "boss-zone"].some(id => byId(id).value === "");
+}
+
+function renderBossMaps() {
+  const query = searchText(byId("boss-map-query").value.trim());
+  const matches = state.maps.filter(map => searchText(map.name + " " + map.id).includes(query));
+  replaceChoices(byId("boss-map"), matches.length ? "Chọn bản đồ" : "Không tìm thấy bản đồ", matches.map(map => ({
+    value: String(map.id), label: map.name + " · ID " + map.id
+  })));
+  renderBossZones();
 }
 
 function renderBossZones() {
@@ -473,14 +597,13 @@ async function loadBossData(reload = false) {
     if (catalog) {
       state.bosses = catalog.bosses;
       state.bossCatalogReady = true;
+      const groups = [...new Set(state.bosses.map(boss => boss.group).filter(Boolean))].sort((a, b) => a.localeCompare(b, "vi"));
+      replaceChoices(byId("boss-group"), "Tất cả nhóm", groups.map(group => ({ value: group, label: group })));
       renderBosses();
     }
     state.maps = world.maps;
     state.bossMapsReady = true;
-    replaceChoices(byId("boss-map"), state.maps.length ? "Chọn bản đồ" : "Chưa có bản đồ đang mở", state.maps.map(map => ({
-      value: String(map.id), label: map.name + " · ID " + map.id
-    })));
-    renderBossZones();
+    renderBossMaps();
     setMessage("boss-catalog-message");
   } catch (error) {
     if (state.lifetime === lifetime && error.name !== "AbortError") {
@@ -550,8 +673,10 @@ byId("gift-selected").addEventListener("click", () => {
 });
 
 byId("boss-query").addEventListener("input", renderBosses);
+byId("boss-group").addEventListener("change", renderBosses);
 byId("boss-retry").addEventListener("click", () => loadBossData(true));
-byId("boss-select").addEventListener("change", updateSpawnAvailable);
+byId("boss-select").addEventListener("change", renderBossMode);
+byId("boss-map-query").addEventListener("input", renderBossMaps);
 byId("boss-map").addEventListener("change", () => {
   byId("boss-zone").value = "";
   renderBossZones();
