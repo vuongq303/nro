@@ -823,32 +823,9 @@ namespace Game2
 
 		public void onConnectionFail()
 		{
-			if (currentScreen.Equals(SplashScr.instance))
+			if (currentScreen == SplashScr.instance)
 			{
-				if (ServerListScreen.hasConnected != null)
-				{
-					ServerListScreen.GetServerList(ServerListScreen.linkDefault);
-					if (!ServerListScreen.hasConnected[0])
-					{
-						ServerListScreen.hasConnected[0] = true;
-						ServerListScreen.ipSelect = 0;
-						GameMidlet.IP = ServerListScreen.address[ServerListScreen.ipSelect];
-						Rms.saveRMSInt("svselect", ServerListScreen.ipSelect);
-						connect();
-					}
-					else if (!ServerListScreen.hasConnected[2])
-					{
-						ServerListScreen.hasConnected[2] = true;
-						ServerListScreen.ipSelect = 2;
-						GameMidlet.IP = ServerListScreen.address[ServerListScreen.ipSelect];
-						Rms.saveRMSInt("svselect", ServerListScreen.ipSelect);
-						connect();
-					}
-					else
-					{
-						startOK(mResources.pls_restart_game_error, 8885, null);
-					}
-				}
+				startOK(mResources.pls_restart_game_error, 8885, null);
 				return;
 			}
 			Session_ME.gI().clearSendingMessage();
@@ -900,9 +877,9 @@ namespace Game2
 
 		public static void connect()
 		{
-			if (!Session_ME.gI().isConnected())
+			if (Management.GameServerAddress != null && !Session_ME.gI().isConnected())
 			{
-				Session_ME.gI().connect(GameMidlet.IP, GameMidlet.PORT);
+				Session_ME.gI().connect(Management.GameServerAddress, Management.GameServerPort);
 			}
 		}
 

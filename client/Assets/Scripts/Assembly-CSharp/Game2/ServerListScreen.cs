@@ -8,17 +8,11 @@ namespace Game2
 
 		public static string[] address;
 
-		public static sbyte serverPriority;
-
-		public static bool[] hasConnected;
-
 		public static short[] port;
 
 		public static int selected;
 
 		public static bool isWait;
-
-		public static Command cmdUpdateServer;
 
 		public static sbyte[] language;
 
@@ -29,12 +23,6 @@ namespace Game2
 		public static string keyDecryptString;
 
 		public static Command cmdDeleteRMS;
-
-		public static bool isMultiSever = false;
-
-		public static string ListIP = Management.IpServer;
-
-		public static string linkDefault = Management.IpServer;
 
 		public const sbyte languageVersion = 2;
 
@@ -49,8 +37,6 @@ namespace Game2
 		public static bool waitToLogin;
 
 		public static int tWaitToLogin;
-
-		public static int[] lengthServer = new int[3];
 
 		public static int ipSelect;
 
@@ -102,48 +88,6 @@ namespace Game2
 			GameScr.loadCamera(fullmScreen: true, -1, -1);
 			GameScr.cmx = 100;
 			GameScr.cmy = 200;
-			cmdUpdateServer = new Command
-			{
-				actionChat = delegate(string str)
-				{
-					string text = str;
-					string text2 = str;
-					if (text == null)
-					{
-						text = linkDefault;
-					}
-					else
-					{
-						if (text == null && text2 != null)
-						{
-							if (text2.Equals(string.Empty) || text2.Length < 20)
-							{
-								text2 = linkDefault;
-							}
-							GetServerList(text2);
-						}
-						if (text != null && text2 == null)
-						{
-							if (text.Equals(string.Empty) || text.Length < 20)
-							{
-								text = linkDefault;
-							}
-							GetServerList(text);
-						}
-						if (text != null && text2 != null)
-						{
-							if (text.Length > text2.Length)
-							{
-								GetServerList(text);
-							}
-							else
-							{
-								GetServerList(text2);
-							}
-						}
-					}
-				}
-			};
 		}
 
 		public static void createDeleteRMS()
@@ -250,35 +194,37 @@ namespace Game2
 
 		public static void doUpdateServer()
 		{
-			if (cmdUpdateServer == null && GameCanvas.serverScreen == null)
-			{
-				GameCanvas.serverScreen = new ServerListScreen();
-			}
-			Net.connectHTTP2(linkDefault, cmdUpdateServer);
+			GameCanvas.msgdlg.setInfo("Đang tải cấu hình máy chủ", null, null, null);
+			GameCanvas.msgdlg.show();
+			string previousAddress = Management.GameServerAddress;
+			Main.main.StartCoroutine(Management.LoadServerConfig(
+				() =>
+				{
+					if (previousAddress != Management.GameServerAddress)
+					{
+						Session_ME.gI().clearSendingMessage();
+						Session_ME2.gI().clearSendingMessage();
+						Session_ME.gI().close();
+						Session_ME2.gI().close();
+					}
+					GameCanvas.endDlg();
+					LoadIP();
+					GameCanvas.serverScreen.switchToMe();
+				},
+				GameCanvas.startOKDlg));
 		}
 
-		public static void GetServerList(string str)
+		public static void ApplyServerConfig()
 		{
-			lengthServer = new int[3];
-			string[] array = Res.split(str.Trim(), ",", 0);
-			Res.outz("tem leng= " + array.Length);
-			mResources.loadLanguague(sbyte.Parse(array[^2]));
-			nameServer = new string[array.Length - 2];
-			address = new string[array.Length - 2];
-			port = new short[array.Length - 2];
-			language = new sbyte[array.Length - 2];
-			hasConnected = new bool[2];
-			for (int i = 0; i < array.Length - 2; i++)
-			{
-				string[] array2 = Res.split(array[i].Trim(), ":", 0);
-				nameServer[i] = array2[0];
-				address[i] = array2[1];
-				port[i] = short.Parse(array2[2]);
-				language[i] = sbyte.Parse(array2[3].Trim());
-				lengthServer[language[i]]++;
-			}
-			serverPriority = sbyte.Parse(array[^1]);
-			SaveIP();
+			nameServer = new[] { Management.GameServerName };
+			address = new[] { Management.GameServerAddress };
+			port = new[] { Management.GameServerPort };
+			language = new sbyte[] { 0 };
+			ipSelect = 0;
+			GameMidlet.IP = address[0];
+			GameMidlet.PORT = port[0];
+			mResources.loadLanguague(language[0]);
+			LoginScr.serverName = nameServer[0];
 		}
 
 		public override void paint(mGraphics g)
@@ -568,161 +514,11 @@ namespace Game2
 			}
 		}
 
-		public static void SaveIP()
-		{
-			try
-			{
-				Rms.saveRMSString("NRlink2", linkDefault);
-				SplashScr.loadIP();
-			}
-			catch (Exception)
-			{
-			}
-		}
-
-		public static void SaveIPNew(string ip)
-		{
-			try
-			{
-				Rms.saveRMSString("NRlink2", ip);
-				SplashScr.loadIP();
-			}
-			catch (Exception)
-			{
-			}
-		}
-
 		public static void LoadIP()
 		{
-			try
-			{
-				if (isMultiSever)
-				{
-					if (string.IsNullOrEmpty(ListIP))
-					{
-						GetServerList(linkDefault);
-						return;
-					}
-					lengthServer = new int[3];
-					mResources.loadLanguague(0);
-					string[] array = ListIP.Split(',');
-					if (array.Length <= 1)
-					{
-						GetServerList(linkDefault);
-						return;
-					}
-					int num = array.Length;
-					nameServer = new string[num];
-					address = new string[num];
-					port = new short[num];
-					language = new sbyte[num];
-					for (int i = 0; i < num; i++)
-					{
-						if (string.IsNullOrEmpty(array[i]))
-						{
-							continue;
-						}
-						string[] array2 = array[i].Trim().Split(':');
-						if (array2.Length < 3)
-						{
-							mSystem.println($"Invalid server data at index {i}");
-							continue;
-						}
-						try
-						{
-							nameServer[i] = array2[0];
-							address[i] = array2[1];
-							port[i] = short.Parse(array2[2]);
-							language[i] = 0;
-							lengthServer[language[i]]++;
-						}
-						catch (Exception ex)
-						{
-							mSystem.println($"Error parsing server {i}: {ex.Message}");
-						}
-					}
-					goto IL_02bc;
-				}
-				string text = Rms.loadRMSString("NRlink2");
-				if (string.IsNullOrEmpty(text))
-				{
-					GetServerList(linkDefault);
-					return;
-				}
-				string text2 = ModFunc.DecodeByteArrayString(text, "69");
-				if (string.IsNullOrEmpty(text2))
-				{
-					GetServerList(linkDefault);
-					return;
-				}
-				lengthServer = new int[3];
-				mResources.loadLanguague(0);
-				string[] array3 = text2.Split(":0");
-				if (array3.Length <= 1)
-				{
-					GetServerList(linkDefault);
-					return;
-				}
-				int num2 = array3.Length - 1;
-				nameServer = new string[num2];
-				address = new string[num2];
-				port = new short[num2];
-				language = new sbyte[num2];
-				for (int j = 0; j < num2; j++)
-				{
-					string[] array4 = array3[j].Trim(':').Trim(',').Split(':');
-					if (array4.Length < 3)
-					{
-						mSystem.println($"Invalid server data at index {j}");
-						continue;
-					}
-					try
-					{
-						nameServer[j] = array4[0];
-						address[j] = array4[1];
-						port[j] = short.Parse(array4[2]);
-						language[j] = 0;
-						lengthServer[language[j]]++;
-					}
-					catch (Exception ex2)
-					{
-						mSystem.println($"Error parsing server {j}: {ex2.Message}");
-					}
-				}
-				goto IL_02bc;
-				IL_02bc:
-				if (lengthServer[0] == 0)
-				{
-					mSystem.println("No valid servers found");
-					GetServerList(linkDefault);
-					return;
-				}
-				int num3 = Rms.loadRMSInt("svselect");
-				if (num3 >= 0 && num3 < nameServer.Length)
-				{
-					ipSelect = num3;
-					serverPriority = (sbyte)num3;
-				}
-				else
-				{
-					ipSelect = 0;
-					serverPriority = 0;
-				}
-				SplashScr.loadIP();
-			}
-			catch (Exception ex3)
-			{
-				mSystem.println("LoadIP Error: " + ex3.Message);
-				GetServerList(linkDefault);
-				try
-				{
-					SaveIPNew(linkDefault);
-				}
-				catch (Exception ex4)
-				{
-					mSystem.println("SaveIP Error: " + ex4.Message);
-				}
-			}
+			ApplyServerConfig();
+			Rms.saveRMSInt("svselect", ipSelect);
+			GameCanvas.connect();
 		}
 
 		public override void switchToMe()
@@ -874,19 +670,6 @@ namespace Game2
 			}
 			case 5:
 				doUpdateServer();
-				if (nameServer.Length != 1)
-				{
-					MyVector myVector = new MyVector(string.Empty);
-					for (int i = 0; i < nameServer.Length; i++)
-					{
-						myVector.addElement(new Command(nameServer[i], this, 6, null));
-					}
-					GameCanvas.menu.startAt(myVector, 0);
-					if (!GameCanvas.isTouch)
-					{
-						GameCanvas.menu.menuSelectedItem = ipSelect;
-					}
-				}
 				return;
 			case 6:
 				ipSelect = GameCanvas.menu.menuSelectedItem;

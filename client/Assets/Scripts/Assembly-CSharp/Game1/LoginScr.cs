@@ -854,7 +854,6 @@ namespace Game1
 				break;
 			case 1004:
 				ServerListScreen.doUpdateServer();
-				GameCanvas.serverScreen.switchToMe();
 				break;
 			case 2001:
 				if (isCheck)

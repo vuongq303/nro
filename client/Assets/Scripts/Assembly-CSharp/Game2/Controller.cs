@@ -5333,19 +5333,10 @@ namespace Game2
 				{
 					return;
 				}
-				string linkDefault = msg.reader().readUTF();
+				// Consume the legacy list to keep the remaining handshake fields aligned.
+				msg.reader().readUTF();
 				if (Rms.loadRMSInt("AdminLink") != 1)
 				{
-					if (mSystem.clientType == 1)
-					{
-						ServerListScreen.linkDefault = linkDefault;
-					}
-					else
-					{
-						ServerListScreen.linkDefault = linkDefault;
-					}
-					mSystem.AddIpTest();
-					ServerListScreen.GetServerList(ServerListScreen.linkDefault);
 					try
 					{
 						Panel.CanNapTien = msg.reader().readByte() == 1;

@@ -6,6 +6,10 @@ namespace Game2
 
 		private bool isCheckConnect;
 
+		private bool requestedServerConfig;
+
+		private bool serverConfigLoaded;
+
 		public static int nData = -1;
 
 		public static int maxData = -1;
@@ -25,8 +29,16 @@ namespace Game2
 		public override void update()
 		{
 			ServerListScreen.updateDeleteData();
+			if (!requestedServerConfig)
+			{
+				RequestServerConfig();
+			}
 			if (splashScrStat == 30 && !isCheckConnect)
 			{
+				if (!serverConfigLoaded)
+				{
+					return;
+				}
 				isCheckConnect = true;
 				if (Rms.loadRMSInt("serverchat") != -1)
 				{
@@ -43,21 +55,7 @@ namespace Game2
 				SoundMn.gI().getStrOption();
 				if (Rms.loadRMSInt("svselect") == -1)
 				{
-					string[] array = Res.split(ServerListScreen.linkDefault.Trim(), ",", 0);
-					mResources.loadLanguague(sbyte.Parse(array[^2]));
-					ServerListScreen.nameServer = new string[array.Length - 2];
-					ServerListScreen.address = new string[array.Length - 2];
-					ServerListScreen.port = new short[array.Length - 2];
-					ServerListScreen.language = new sbyte[array.Length - 2];
-					ServerListScreen.hasConnected = new bool[2];
-					for (int i = 0; i < array.Length - 2; i++)
-					{
-						string[] array2 = Res.split(array[i].Trim(), ":", 0);
-						ServerListScreen.nameServer[i] = array2[0];
-						ServerListScreen.address[i] = array2[1];
-						ServerListScreen.port[i] = short.Parse(array2[2]);
-						ServerListScreen.language[i] = sbyte.Parse(array2[3].Trim());
-					}
+					ServerListScreen.ApplyServerConfig();
 					GameCanvas.serverScr.switchToMe();
 				}
 				else
@@ -66,7 +64,7 @@ namespace Game2
 				}
 			}
 			splashScrStat++;
-			if (splashScrStat >= 150)
+			if (splashScrStat >= 150 && !Session_ME.connecting)
 			{
 				if (Session_ME.gI().isConnected())
 				{
@@ -80,47 +78,20 @@ namespace Game2
 			}
 		}
 
-		public static void loadIP()
+		private void RequestServerConfig()
 		{
-			if (Rms.loadRMSInt("svselect") == -1)
-			{
-				int num = 0;
-				if (mResources.language > 0)
+			requestedServerConfig = true;
+			Main.main.StartCoroutine(Management.LoadServerConfig(
+				() => serverConfigLoaded = true,
+				message =>
 				{
-					for (int i = 0; i < mResources.language; i++)
+					GameCanvas.msgdlg.setInfo(message, null, new Command("Thử lại", () =>
 					{
-						num += ServerListScreen.lengthServer[i];
-					}
-				}
-				if (ServerListScreen.serverPriority == -1)
-				{
-					ServerListScreen.ipSelect = num + Res.random(0, ServerListScreen.lengthServer[mResources.language]);
-				}
-				else
-				{
-					ServerListScreen.ipSelect = ServerListScreen.serverPriority;
-				}
-				Rms.saveRMSInt("svselect", ServerListScreen.ipSelect);
-				GameMidlet.IP = ServerListScreen.address[ServerListScreen.ipSelect];
-				GameMidlet.PORT = ServerListScreen.port[ServerListScreen.ipSelect];
-				mResources.loadLanguague(ServerListScreen.language[ServerListScreen.ipSelect]);
-				LoginScr.serverName = ServerListScreen.nameServer[ServerListScreen.ipSelect];
-				GameCanvas.connect();
-			}
-			else
-			{
-				ServerListScreen.ipSelect = Rms.loadRMSInt("svselect");
-				if (ServerListScreen.ipSelect > ServerListScreen.nameServer.Length - 1)
-				{
-					ServerListScreen.ipSelect = ServerListScreen.serverPriority;
-					Rms.saveRMSInt("svselect", ServerListScreen.ipSelect);
-				}
-				GameMidlet.IP = ServerListScreen.address[ServerListScreen.ipSelect];
-				GameMidlet.PORT = ServerListScreen.port[ServerListScreen.ipSelect];
-				mResources.loadLanguague(ServerListScreen.language[ServerListScreen.ipSelect]);
-				LoginScr.serverName = ServerListScreen.nameServer[ServerListScreen.ipSelect];
-				GameCanvas.connect();
-			}
+						GameCanvas.endDlg();
+						RequestServerConfig();
+					}), null);
+					GameCanvas.msgdlg.show();
+				}));
 		}
 
 		public override void paint(mGraphics g)
@@ -148,6 +119,10 @@ namespace Game2
 				g.setColor(0);
 				g.fillRect(0, 0, GameCanvas.w, GameCanvas.h);
 				GameCanvas.paintShukiren(GameCanvas.hw, GameCanvas.hh, g);
+				if (!serverConfigLoaded)
+				{
+					mFont.tahoma_7b_white.drawString(g, "Đang tải cấu hình máy chủ", GameCanvas.hw, GameCanvas.hh + 20, 2);
+				}
 				if (ServerListScreen.cmdDeleteRMS != null)
 				{
 					mFont.tahoma_7_white.drawStringBorder(g, mResources.xoadulieu, GameCanvas.w - 2, GameCanvas.h - 15, 1, mFont.tahoma_7_grey);
