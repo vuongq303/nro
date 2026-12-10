@@ -6704,24 +6704,24 @@ namespace Game1
 			const int skillIconWidth = 28;
 			int zoom = mGraphics.zoomLevel;
 			Rect safeArea = Screen.safeArea;
-			int right = Math.Min(GameCanvas.w, (int)safeArea.xMax / zoom);
-			int bottom = Math.Min(GameCanvas.h, (Screen.height - (int)safeArea.yMin) / zoom);
-			int left = (int)Math.Ceiling(safeArea.xMin / zoom);
+			int right = System.Math.Min(GameCanvas.w, (int)safeArea.xMax / zoom);
+			int bottom = System.Math.Min(GameCanvas.h, (Screen.height - (int)safeArea.yMin) / zoom);
+			int left = (int)System.Math.Ceiling(safeArea.xMin / zoom);
 
 			// The furthest shortcut may be the sixth icon in the upper row.
-			int columns = Math.Max(5, skillCount > 5 ? (skillCount + 1) / 2 : skillCount);
+			int columns = System.Math.Max(5, skillCount > 5 ? (skillCount + 1) / 2 : skillCount);
 			int available = right - left - margin - 2 - columns * skillIconWidth;
-			androidAttackButtonSize = Math.Max(44, Math.Min(50, available));
+			androidAttackButtonSize = System.Math.Max(44, System.Math.Min(50, available));
 			xF = right - margin - androidAttackButtonSize;
 			yF = bottom - margin - androidAttackButtonSize;
 			xTG = right - 45;
 			yTG = yF - 39;
 
 			int roomForSkills = xF - left - 2;
-			int widestStride = Math.Max(skillIconWidth, (roomForSkills - skillIconWidth) / (columns - 1));
-			wSkill = Math.Min(wSkill, widestStride);
-			int skillWidth = Math.Max((columns - 1) * wSkill + skillIconWidth, 5 * wSkill - wSkill / 2 + 12);
-			xSkill = Math.Max(left, Math.Min(xSkill, xF - skillWidth - 2));
+			int widestStride = System.Math.Max(skillIconWidth, (roomForSkills - skillIconWidth) / (columns - 1));
+			wSkill = System.Math.Min(wSkill, widestStride);
+			int skillWidth = System.Math.Max((columns - 1) * wSkill + skillIconWidth, 5 * wSkill - wSkill / 2 + 12);
+			xSkill = System.Math.Max(left, System.Math.Min(xSkill, xF - skillWidth - 2));
 
 			if (gamePad.isSmallGamePad)
 			{
