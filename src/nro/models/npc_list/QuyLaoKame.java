@@ -7,6 +7,7 @@ import nro.models.services_dungeon.TreasureUnderSeaService;
 import nro.models.npc.Npc;
 import static nro.models.npc.NpcFactory.PLAYERID_OBJECT;
 import nro.models.player.Player;
+import nro.models.services.EventItemOptions;
 import nro.models.services.ItemService;
 import nro.models.services.InventoryService;
 import nro.models.map.service.NpcService;
@@ -509,10 +510,7 @@ public class QuyLaoKame extends Npc {
                     Item rewardItem = ItemService.gI().createNewItem((short) rewardData.itemId);
                     rewardItem.quantity = rewardData.quantity;
 
-                    List<Item.ItemOption> options = getPetBackpackOptions(rewardData.itemId);
-                    if (options != null) {
-                        rewardItem.itemOptions.addAll(options);
-                    }
+                    rewardItem.itemOptions.addAll(EventItemOptions.kol(rewardData.itemId));
 
                     InventoryService.gI().addItemBag(player, rewardItem);
                 }
@@ -535,39 +533,6 @@ public class QuyLaoKame extends Npc {
         } else {
             openBaseMenu(player);
         }
-    }
-
-    private List<Item.ItemOption> getPetBackpackOptions(int itemId) {
-        List<Item.ItemOption> options = new ArrayList<>();
-        options.add(new Item.ItemOption(73, 0));
-
-        switch (itemId) {
-            case 1360:
-                options.add(new Item.ItemOption(77, 13));
-                options.add(new Item.ItemOption(103, 13));
-                options.add(new Item.ItemOption(50, 13));
-                options.add(new Item.ItemOption(101, 20));
-                options.add(new Item.ItemOption(30, 1));
-                options.add(new Item.ItemOption(93, 90));
-                break;
-            case 1654:
-                options.add(new Item.ItemOption(50, 16));
-                options.add(new Item.ItemOption(77, 15));
-                options.add(new Item.ItemOption(103, 15));
-                options.add(new Item.ItemOption(106, 0));
-                options.add(new Item.ItemOption(30, 1));
-                options.add(new Item.ItemOption(93, 30));
-                break;
-            case 1797:
-                options.add(new Item.ItemOption(50, 25));
-                options.add(new Item.ItemOption(103, 30));
-                options.add(new Item.ItemOption(30, 1));
-                options.add(new Item.ItemOption(93, 90));
-                break;
-            default:
-                return null;
-        }
-        return options;
     }
 
     private String formatRewardDetails(List<RewardItem> rewards) {

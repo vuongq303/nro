@@ -94,7 +94,12 @@ public class CombineSystem {
                 default -> null;
             };
         }
-        return new ItemOption(95 + color, (color == 3 || color == 4 ? 3 : 5) + bonus);
+        int optionId = switch (color) {
+            case 3 -> 99;
+            case 4 -> 98;
+            default -> 95 + color;
+        };
+        return new ItemOption(optionId, (color == 3 || color == 4 ? 3 : 5) + bonus);
     }
 
     public static int getGoldPhaLeHoa(int star) {

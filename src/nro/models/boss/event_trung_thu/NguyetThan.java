@@ -7,13 +7,13 @@ import nro.models.boss.BossID;
 import nro.models.consts.BossStatus;
 import static nro.models.consts.BossType.TRUNGTHU_EVENT;
 
-import nro.models.item.Item;
 import java.util.ArrayList;
 import java.util.List;
 import nro.models.map.ItemMap;
 import nro.models.player.Player;
 import nro.models.services.EffectSkillService;
 import nro.models.services.PlayerService;
+import nro.models.services.ItemService;
 import nro.models.services.Service;
 import nro.models.services.SkillService;
 import nro.models.map.service.ChangeMapService;
@@ -46,13 +46,7 @@ public class NguyetThan extends Boss {
         if (playerReward.isPl() && !isReward && this.zone != null) {
             ItemMap it = new ItemMap(this.zone, 2123, 1, this.location.x, this.zone.map.yPhysicInTop(this.location.x,
                     this.location.y - 24), playerReward.id);
-            it.options.add(new Item.ItemOption(77, Util.nextInt(10, 20)));
-            it.options.add(new Item.ItemOption(103, Util.nextInt(10, 20)));
-            it.options.add(new Item.ItemOption(50, Util.nextInt(10, 20)));
-            it.options.add(new Item.ItemOption(94, Util.nextInt(1, 10)));
-            it.options.add(new Item.ItemOption(14, Util.nextInt(1, 10)));
-            it.options.add(new Item.ItemOption(154, 0));
-            it.options.add(new Item.ItemOption(93, Util.nextInt(1, 15)));
+            it.options.addAll(ItemService.gI().rollFestivalCostumeOptions(it.itemTemplate.id));
             Service.gI().dropItemMap(this.zone, it);
             isReward = true;
             lastTimeReward = System.currentTimeMillis();

@@ -306,8 +306,7 @@ public class Trade {
                     }
                     msg.writer().writeByte(item.itemOptions.size());
                     for (Item.ItemOption io : item.itemOptions) {
-                        msg.writer().writeByte(io.optionTemplate.id);
-                        msg.writer().writeShort(io.param);
+                        io.writeToClient(msg.writer());
                     }
                 }
                 player2.sendMessage(msg);
@@ -323,8 +322,7 @@ public class Trade {
                     }
                     msg.writer().writeByte(item.itemOptions.size());
                     for (Item.ItemOption io : item.itemOptions) {
-                        msg.writer().writeByte(io.optionTemplate.id);
-                        msg.writer().writeShort(io.param);
+                        io.writeToClient(msg.writer());
                     }
                 }
                 player1.sendMessage(msg);

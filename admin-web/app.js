@@ -732,10 +732,10 @@ function itemImage(item) {
   return frame;
 }
 
-function itemFacts(item) {
+function itemFacts(item, options = item.variants?.[0]?.options ?? item.options ?? []) {
   const facts = [];
   if (item.powerRequire > 0) facts.push("Yêu cầu sức mạnh " + count(item.powerRequire));
-  for (const option of item.options || []) {
+  for (const option of options) {
     const label = option.label?.trim();
     if (label) facts.push(label);
   }
@@ -762,7 +762,16 @@ function itemStats(facts, limit = facts.length) {
 
 function renderGiftItem(item) {
   if (state.previewItem === item) return;
+  const sameItem = state.previewItem?.id === item?.id;
   state.previewItem = item;
+  if (!sameItem) byId("item-options").value = "";
+  const sourceSelect = byId("gift-source");
+  const previousSource = sameItem ? sourceSelect.value : "";
+  const variants = item?.variants ?? [];
+  sourceSelect.replaceChildren(...variants.map(variant => new Option(variant.label, String(variant.id))));
+  if (variants.some(variant => String(variant.id) === previousSource)) sourceSelect.value = previousSource;
+  sourceSelect.disabled = variants.length < 2 || Boolean(item?.giftRestriction || item?.giftEffect);
+  byId("gift-source-field").hidden = sourceSelect.disabled;
   byId("chosen-icon").replaceChildren(itemImage(item));
   byId("chosen-item").textContent = item ? itemName(item) : "Chọn vật phẩm trong danh mục";
   setMessage("chosen-gift-restriction", item?.giftRestriction || "");
@@ -774,11 +783,35 @@ function renderGiftItem(item) {
   const descriptionNode = byId("chosen-item-description");
   descriptionNode.textContent = description;
   descriptionNode.hidden = !description;
-  const facts = item ? itemFacts(item) : [];
-  byId("chosen-stats").replaceChildren(...(facts.length ? [itemStats(facts)] : []));
   byId("chosen-stat-block").hidden = !item;
-  byId("chosen-stats-note").textContent = "Mẫu này không có chỉ số hiển thị.";
-  byId("chosen-stats-note").hidden = facts.length > 0;
+}
+
+function selectedGiftVariant(item) {
+  const source = byId("gift-source").value;
+  return item.variants?.find(variant => String(variant.id) === source) ?? item.variants?.[0];
+}
+
+function renderGiftStats() {
+  const item = state.giftItem;
+  if (!item) return;
+  const variant = selectedGiftVariant(item);
+  const options = variant?.options ?? item.options ?? [];
+  const custom = byId("item-options").value.trim();
+  const overrides = new Map();
+  if (custom && /^(\d+:\d+)(\s+\d+:\d+)*$/.test(custom)) {
+    for (const token of custom.split(/\s+/)) {
+      const [id, value] = token.split(":");
+      overrides.set(Number(id), value);
+    }
+  }
+  const facts = itemFacts(item, options.filter(option => !overrides.has(option.id)));
+  for (const [id, value] of overrides) {
+    facts.push("Đặt ID " + id + " thành " + value);
+  }
+  byId("chosen-stats").replaceChildren(...(facts.length ? [itemStats(facts)] : []));
+  const note = variant?.detail?.trim() || (facts.length ? "" : "Nguồn này không có chỉ số hiển thị.");
+  byId("chosen-stats-note").textContent = note;
+  byId("chosen-stats-note").hidden = !note;
 }
 
 function updateGift() {
@@ -789,11 +822,12 @@ function updateGift() {
   byId("recipient-card").hidden = !recipient;
   byId("give-submit").disabled = state.sendingGift || !item || !recipient || Boolean(item.giftRestriction);
   const customOptions = byId("item-options");
-  customOptions.disabled = Boolean(item?.giftRestriction || item?.giftEffect);
+  customOptions.disabled = !item || Boolean(item.giftRestriction || item.giftEffect);
   if (customOptions.disabled) customOptions.value = "";
   byId("option-format").textContent = item?.giftEffect
     ? "Vật phẩm áp dụng hiệu ứng ngay khi được tặng."
-    : "Để trống để dùng chỉ số mặc định. Nhập theo dạng ID:giá trị, cách nhau bằng dấu cách để dùng bộ chỉ số khác.";
+    : "Nhập ID:giá trị, cách nhau bằng dấu cách. Chỉ số có cùng ID sẽ được sửa, ID mới sẽ được thêm. Các chỉ số còn lại giữ theo nguồn đã chọn.";
+  renderGiftStats();
   for (const row of byId("catalog-rows").rows) {
     const selected = row.dataset.itemId === String(item?.id);
     row.dataset.selected = String(selected);
@@ -1285,6 +1319,12 @@ byId("clear-recipient").addEventListener("click", () => {
   byId("recipient-query").focus();
 });
 
+byId("gift-source").addEventListener("change", () => {
+  setMessage("gift-message");
+  renderGiftStats();
+});
+byId("item-options").addEventListener("input", renderGiftStats);
+
 giveForm.addEventListener("submit", event => {
   event.preventDefault();
   const recipient = state.recipient;
@@ -1296,7 +1336,10 @@ giveForm.addEventListener("submit", event => {
     setMessage("gift-message", "Nhập số lượng từ 1 đến 100.");
     return;
   }
-  submit(giveForm, playerPath(recipient, "give"), { itemId, quantity, options }, "gift-message");
+  const payload = { itemId, quantity, options };
+  const variant = selectedGiftVariant(state.giftItem);
+  if (variant && !state.giftItem.giftEffect) payload.source = variant.id;
+  submit(giveForm, playerPath(recipient, "give"), payload, "gift-message");
 });
 
 statsForm.addEventListener("submit", event => {

@@ -1,24 +1,24 @@
 package nro.models.server;
 
+import java.sql.SQLException;
+import nro.models.admin.AdminOperations;
 import nro.models.services.PlayerService;
 import nro.models.boss.Boss_Manager.BrolyManager;
 import nro.models.consts.ConstNpc;
 import nro.models.managers.GiftCodeManager;
 import nro.models.item.Item;
-import java.util.ArrayList;
 import nro.models.player.Pet;
 import nro.models.player.Player;
 import nro.models.network.SessionManager;
-import nro.models.services.ItemService;
 import nro.models.services.PetService;
 import nro.models.services.Service;
 import nro.models.services_func.Input;
 import nro.models.map.service.ChangeMapService;
 import nro.models.map.service.NpcService;
 import nro.models.services.InventoryService;
+import nro.models.utils.Logger;
 import nro.models.utils.SystemMetrics;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -201,43 +201,19 @@ parameterizedCommands.put("upp", (player, text) -> {
 
         parameterizedCommands.put("i ", (player, text) -> {
             try {
-                String[] split = text.split(" ");
-                if (split.length < 2) {
-                    Service.gI().sendThongBao(player, "Cú pháp: i <itemId> <số lượng> [option:value...]");
-                    return;
-                }
-
+                String[] split = text.split("\\s+", 4);
                 int itemId = Integer.parseInt(split[1]);
                 int quantity = split.length >= 3 ? Integer.parseInt(split[2]) : 1;
-
-                List<Item.ItemOption> customOptions = new ArrayList<>();
-                for (int i = 3; i < split.length; i++) {
-                    if (split[i].contains(":")) {
-                        String[] optSplit = split[i].split(":");
-                        int optionId = Integer.parseInt(optSplit[0]);
-                        int optionValue = Integer.parseInt(optSplit[1]);
-                        customOptions.add(new Item.ItemOption(optionId, optionValue));
-                    }
-                }
-
-                for (int i = 0; i < quantity; i++) {
-                    Item item = ItemService.gI().createNewItem((short) itemId);
-                    if (!customOptions.isEmpty()) {
-                        item.itemOptions = new ArrayList<>(customOptions);
-                    } else {
-                        List<Item.ItemOption> ops = ItemService.gI().getListOptionItemShop((short) itemId);
-                        if (!ops.isEmpty()) {
-                            item.itemOptions = ops;
-                        }
-                    }
-                    InventoryService.gI().addItemBag(player, item);
-                }
-
-                InventoryService.gI().sendItemBags(player);
-                Service.gI().sendThongBao(player, "GET " + quantity + " x " + ItemService.gI().getTemplate(itemId).name + " [" + itemId + "] SUCCESS!");
-
-            } catch (Exception e) {
-                Service.gI().sendThongBao(player, "Lỗi cú pháp! Dùng: i <itemId> <số lượng> [optionId:value]");
+                String options = split.length == 4 ? split[3] : "";
+                String result = AdminOperations.give(Math.toIntExact(player.id), itemId, quantity, options);
+                Service.gI().sendThongBao(player, result);
+            } catch (NumberFormatException e) {
+                Service.gI().sendThongBao(player, "Cú pháp: i <mã vật phẩm> [số lượng] [mã chỉ số:giá trị...]");
+            } catch (IllegalArgumentException e) {
+                Service.gI().sendThongBao(player, e.getMessage());
+            } catch (SQLException e) {
+                Logger.logException(Command.class, e);
+                Service.gI().sendThongBao(player, "Không thể lưu vật phẩm. Hãy thử lại.");
             }
         });
     }

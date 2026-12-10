@@ -9,12 +9,12 @@ import nro.models.boss.BossID;
 import nro.models.consts.BossStatus;
 import nro.models.consts.ConstPlayer;
 import nro.models.consts.ConstTaskBadges;
-import nro.models.item.Item;
 import nro.models.map.ItemMap;
 import nro.models.map.service.ChangeMapService;
 import nro.models.player.Player;
 import nro.models.server.Client;
 import nro.models.services.ItemTimeService;
+import nro.models.services.ItemService;
 import nro.models.services.Service;
 import nro.models.services.SkillService;
 import nro.models.skill.Skill;
@@ -131,17 +131,8 @@ public class MatTroi extends Boss {
         int x = this.location.x;
         int y = this.zone.map.yPhysicInTop(x, this.location.y - 24);
         if (Util.isTrue(50, 100)) {
-            int[] costumes = {1562};
-            int costumeId = costumes[Util.nextInt(costumes.length)];
-
-            ItemMap itemMap = new ItemMap(this.zone, costumeId, 1, x, y, plKill.id);
-
-            itemMap.options.add(new Item.ItemOption(50, Util.nextInt(7, 10)));
-            itemMap.options.add(new Item.ItemOption(77, Util.nextInt(7, 10)));
-            itemMap.options.add(new Item.ItemOption(103, Util.nextInt(7, 10)));
-            itemMap.options.add(new Item.ItemOption(30, 0));
-            itemMap.options.add(new Item.ItemOption(93, Util.nextInt(2, 5)));
-
+            ItemMap itemMap = new ItemMap(this.zone, 1562, 1, x, y, plKill.id);
+            itemMap.options.addAll(ItemService.gI().rollMatTroiRewardOptions());
             Service.gI().dropItemMap(this.zone, itemMap);
         }
     }

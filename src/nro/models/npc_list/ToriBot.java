@@ -1,9 +1,9 @@
 package nro.models.npc_list;
 
 import nro.models.item.Item;
-import nro.models.item.Item.ItemOption;
 import nro.models.npc.Npc;
 import nro.models.player.Player;
+import nro.models.services.EventItemOptions;
 import nro.models.services.InventoryService;
 import nro.models.services.ItemService;
 import nro.models.services.PetService;
@@ -161,23 +161,11 @@ public class ToriBot extends Npc {
 
         Item coupon = ItemService.gI().createNewItem((short) 459, 10);
 
-        Item mount = ItemService.gI().createNewItem((short) 1252);
-        mount.itemOptions.add(new ItemOption(50, 10));
-        mount.itemOptions.add(new ItemOption(77, 10));
-        mount.itemOptions.add(new ItemOption(103, 10));
-        mount.itemOptions.add(new ItemOption(93, 30)); // HSD 30 ngày
+        Item mount = createVipReward(1252, 1, 1);
 
-        Item pet = ItemService.gI().createNewItem((short) 1248);
-        pet.itemOptions.add(new ItemOption(50, 10));
-        pet.itemOptions.add(new ItemOption(77, 10));
-        pet.itemOptions.add(new ItemOption(103, 10));
-        pet.itemOptions.add(new ItemOption(93, 30)); // HSD 30 ngày
+        Item pet = createVipReward(1248, 1, 1);
 
-        Item hammer = ItemService.gI().createNewItem((short) 1256);
-        hammer.itemOptions.add(new ItemOption(50, 10));
-        hammer.itemOptions.add(new ItemOption(77, 10));
-        hammer.itemOptions.add(new ItemOption(103, 10));
-        hammer.itemOptions.add(new ItemOption(93, 30)); // HSD 30 ngày
+        Item hammer = createVipReward(1256, 1, 1);
 
         Item protectStone = ItemService.gI().createNewItem((short) 987, 5);
 
@@ -210,34 +198,18 @@ public class ToriBot extends Npc {
 
         Item coupon = ItemService.gI().createNewItem((short) 459, 10);
 
-        Item mount = ItemService.gI().createNewItem((short) 1252);
-        mount.itemOptions.add(new ItemOption(50, 12));
-        mount.itemOptions.add(new ItemOption(77, 12));
-        mount.itemOptions.add(new ItemOption(103, 12));
-        mount.itemOptions.add(new ItemOption(93, 30)); // HSD 30 ngày
+        Item mount = createVipReward(1252, 1, 2);
 
-        Item pet = ItemService.gI().createNewItem((short) 1248);
-        pet.itemOptions.add(new ItemOption(50, 12));
-        pet.itemOptions.add(new ItemOption(77, 12));
-        pet.itemOptions.add(new ItemOption(103, 12));
-        pet.itemOptions.add(new ItemOption(93, 30)); // HSD 30 ngày
+        Item pet = createVipReward(1248, 1, 2);
 
-        Item hammer = ItemService.gI().createNewItem((short) 1254);
-        hammer.itemOptions.add(new ItemOption(50, 12));
-        hammer.itemOptions.add(new ItemOption(77, 12));
-        hammer.itemOptions.add(new ItemOption(103, 12));
-        hammer.itemOptions.add(new ItemOption(93, 30)); // HSD 30 ngày
+        Item hammer = createVipReward(1254, 1, 2);
 
         Item protectStone = ItemService.gI().createNewItem((short) 987, 10);
 
         if (pl.pet == null) {
             PetService.gI().createNormalPet(pl);
         }
-        Item CaiTrang = ItemService.gI().createNewItem((short) 584);
-        CaiTrang.itemOptions.add(new ItemOption(50, 24));
-        CaiTrang.itemOptions.add(new ItemOption(77, 24));
-        CaiTrang.itemOptions.add(new ItemOption(117, 15));
-        CaiTrang.itemOptions.add(new ItemOption(93, 30)); // HSD 30 ngày
+        Item costume = createVipReward(584, 1, 2);
 
         InventoryService.gI().addItemBag(pl, gold);
         InventoryService.gI().addItemBag(pl, coupon);
@@ -245,7 +217,7 @@ public class ToriBot extends Npc {
         InventoryService.gI().addItemBag(pl, pet);
         InventoryService.gI().addItemBag(pl, hammer);
         InventoryService.gI().addItemBag(pl, protectStone);
-        InventoryService.gI().addItemBag(pl, CaiTrang);
+        InventoryService.gI().addItemBag(pl, costume);
 
         InventoryService.gI().sendItemBags(pl);
     }
@@ -264,33 +236,20 @@ public class ToriBot extends Npc {
 
         Item coupon = ItemService.gI().createNewItem((short) 459, 10);
 
-        Item mount = ItemService.gI().createNewItem((short) 1252);
-        mount.itemOptions.add(new ItemOption(50, 12));
-        mount.itemOptions.add(new ItemOption(77, 12));
-        mount.itemOptions.add(new ItemOption(103, 12));
+        Item mount = createVipReward(1252, 1, 3);
 
-        Item pet = ItemService.gI().createNewItem((short) 1248);
-        pet.itemOptions.add(new ItemOption(50, 12));
-        pet.itemOptions.add(new ItemOption(77, 12));
-        pet.itemOptions.add(new ItemOption(103, 12));
+        Item pet = createVipReward(1248, 1, 3);
 
-        Item hammer = ItemService.gI().createNewItem((short) 1254);
-        hammer.itemOptions.add(new ItemOption(50, 12));
-        hammer.itemOptions.add(new ItemOption(77, 12));
-        hammer.itemOptions.add(new ItemOption(103, 12));
+        Item hammer = createVipReward(1254, 1, 3);
 
         Item protectStone = ItemService.gI().createNewItem((short) 987, 30);
 
         if (pl.pet == null) {
             PetService.gI().createNormalPet(pl);
         }
-        Item CaiTrang = ItemService.gI().createNewItem((short) 584);
-        CaiTrang.itemOptions.add(new ItemOption(50, 24));
-        CaiTrang.itemOptions.add(new ItemOption(77, 24));
-        CaiTrang.itemOptions.add(new ItemOption(117, 15));
+        Item costume = createVipReward(584, 1, 3);
 
-        Item capsule = ItemService.gI().createNewItem((short) 1655, 2);
-        capsule.itemOptions.add(new ItemOption(30, 0));
+        Item capsule = createVipReward(1655, 2, 3);
         
         Item captainCard = ItemService.gI().createNewItem((short) 956, 10);
 
@@ -300,7 +259,7 @@ public class ToriBot extends Npc {
         InventoryService.gI().addItemBag(pl, pet);
         InventoryService.gI().addItemBag(pl, hammer);
         InventoryService.gI().addItemBag(pl, protectStone);
-        InventoryService.gI().addItemBag(pl, CaiTrang);
+        InventoryService.gI().addItemBag(pl, costume);
         InventoryService.gI().addItemBag(pl, capsule);
         InventoryService.gI().addItemBag(pl, captainCard);
 
@@ -325,33 +284,15 @@ public class ToriBot extends Npc {
 
         Item protectStone = ItemService.gI().createNewItem((short) 987, 50);
 
-        Item submarine = ItemService.gI().createNewItem((short) 1554); // tàu ngầm cam 19 vĩnh viễn
-        submarine.itemOptions.add(new ItemOption(50, 15));
-        submarine.itemOptions.add(new ItemOption(77, 15));
-        submarine.itemOptions.add(new ItemOption(103, 15));
-        submarine.itemOptions.add(new ItemOption(14, 10));
+        Item submarine = createVipReward(1554, 1, 4);
 
-        Item petDragon = ItemService.gI().createNewItem((short) 1771); // pet rồng nhí vĩnh viễn
-        petDragon.itemOptions.add(new ItemOption(50, 18));
-        petDragon.itemOptions.add(new ItemOption(77, 18));
-        petDragon.itemOptions.add(new ItemOption(5, 18)); // Chí mạng
-        petDragon.itemOptions.add(new ItemOption(14, 10)); // Sức mạnh
-        petDragon.itemOptions.add(new ItemOption(236, 15)); // Kháng tất cả
+        Item petDragon = createVipReward(1771, 1, 4);
 
-        Item hammer = ItemService.gI().createNewItem((short) 1772); // búa vĩnh viễn
-        hammer.itemOptions.add(new ItemOption(50, 15));
-        hammer.itemOptions.add(new ItemOption(77, 15));
-        hammer.itemOptions.add(new ItemOption(103, 15));
-        hammer.itemOptions.add(new ItemOption(236, 15)); // Kháng tất cả
+        Item hammer = createVipReward(1772, 1, 4);
 
-        Item CaiTrang = ItemService.gI().createNewItem((short) 1557);
-        CaiTrang.itemOptions.add(new ItemOption(50, 25));
-        CaiTrang.itemOptions.add(new ItemOption(77, 25));
-        CaiTrang.itemOptions.add(new ItemOption(117, 25)); // HP
-        CaiTrang.itemOptions.add(new ItemOption(236, 25)); // Kháng tất cả
+        Item costume = createVipReward(1557, 1, 4);
 
-        Item capsule = ItemService.gI().createNewItem((short) 1655, 5); // 5 viên capsule kích hoạt
-        capsule.itemOptions.add(new ItemOption(30, 0));
+        Item capsule = createVipReward(1655, 5, 4);
 
         Item dragonCard = ItemService.gI().createNewItem((short) 1204, 20); // 20 thẻ rồng thần
 
@@ -362,10 +303,16 @@ public class ToriBot extends Npc {
         InventoryService.gI().addItemBag(pl, submarine);
         InventoryService.gI().addItemBag(pl, petDragon);
         InventoryService.gI().addItemBag(pl, hammer);
-        InventoryService.gI().addItemBag(pl, CaiTrang);
+        InventoryService.gI().addItemBag(pl, costume);
         InventoryService.gI().addItemBag(pl, capsule);
         InventoryService.gI().addItemBag(pl, dragonCard);
 
         InventoryService.gI().sendItemBags(pl);
+    }
+
+    private static Item createVipReward(int itemId, int quantity, int tier) {
+        Item item = ItemService.gI().createNewItem((short) itemId, quantity);
+        item.itemOptions.addAll(EventItemOptions.vip(itemId, tier));
+        return item;
     }
 }

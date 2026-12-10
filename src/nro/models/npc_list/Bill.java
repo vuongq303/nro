@@ -26,6 +26,8 @@ import nro.models.shop.ShopService;
  */
 public class Bill extends Npc {
 
+    private static final int CONFIRM_DESTROYER_SHOP = 100;
+
     public Bill(int mapId, int status, int cx, int cy, int tempId, int avartar) {
         super(mapId, status, cx, cy, tempId, avartar);
     }
@@ -61,19 +63,17 @@ public class Bill extends Npc {
                         switch (select) {
                             case 0 -> {
                                 if (InventoryService.gI().canOpenBillShop(player)) {
-                                    createOtherMenu(player, 2,
+                                    createOtherMenu(player, CONFIRM_DESTROYER_SHOP,
                                             "Đói bụng quá... ngươi mang cho ta 99 phần đồ ăn\n"
                                             + "ta sẽ cho một món đồ Hủy Diệt.\n"
                                             + "Nếu tâm trạng ta vui ngươi có thể nhận trang bị tăng đến 15%",
                                             "OK", "Từ chối");
-                                    player.idMark.setIndexMenu(100);
                                 } else {
-                                    createOtherMenu(player, 2,
+                                    createOtherMenu(player, ConstNpc.IGNORE_MENU,
                                             "Ngươi trang bị đủ bộ 5 món trang bị Thần\n"
                                             + "và mang 99 phần đồ ăn tới đây...\n"
                                             + "rồi ta nói chuyện tiếp.",
                                             "OK");
-                                    player.idMark.setIndexMenu(101);
                                 }
                             }
                             case 1 ->
@@ -94,12 +94,16 @@ public class Bill extends Npc {
                             doiNhanhItem(player);
                         }
                     }
-                }
-            }
-
-            case 2 -> {
-                if (select == 100 && InventoryService.gI().canOpenBillShop(player)) {
-                    ShopService.gI().opendShop(player, "BILL", true);
+                    case CONFIRM_DESTROYER_SHOP -> {
+                        player.idMark.setIndexMenu(ConstNpc.IGNORE_MENU);
+                        if (select == 0) {
+                            if (InventoryService.gI().canOpenBillShop(player)) {
+                                ShopService.gI().opendShop(player, "BILL", true);
+                            } else {
+                                Service.gI().sendThongBao(player, "Cần mặc đủ bộ Thần Linh và mang 99 phần đồ ăn.");
+                            }
+                        }
+                    }
                 }
             }
 

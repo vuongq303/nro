@@ -196,8 +196,7 @@ public class ShopService {
                         }
                         msg.writer().writeByte(itemShop.options.size());
                         for (Item.ItemOption option : itemShop.options) {
-                            msg.writer().writeByte(option.optionTemplate.id);
-                            msg.writer().writeShort(option.param);
+                            option.writeToClient(msg.writer());
                         }
                         msg.writer().writeByte(itemShop.isNew ? 1 : 0);
                         if (itemShop.temp.type == 5) {
@@ -251,8 +250,7 @@ public class ShopService {
                         }
                         msg.writer().writeByte(itemShop.options.size());
                         for (Item.ItemOption option : itemShop.options) {
-                            msg.writer().writeByte(option.optionTemplate.id);
-                            msg.writer().writeShort(option.param);
+                            option.writeToClient(msg.writer());
                         }
                         msg.writer().writeByte(itemShop.isNew ? 1 : 0);
                         if (itemShop.temp.type == 5) {
@@ -305,8 +303,7 @@ public class ShopService {
 
                         msg.writer().writeByte(itemShop.options.size());
                         for (Item.ItemOption option : itemShop.options) {
-                            msg.writer().writeByte(option.optionTemplate.id);
-                            msg.writer().writeShort(option.param);
+                            option.writeToClient(msg.writer());
                         }
                         msg.writer().writeByte(itemShop.isNew ? 1 : 0);
 
@@ -343,8 +340,7 @@ public class ShopService {
                         msg.writer().writeInt(itemShop.cost);
                         msg.writer().writeByte(itemShop.options.size());
                         for (Item.ItemOption option : itemShop.options) {
-                            msg.writer().writeByte(option.optionTemplate.id);
-                            msg.writer().writeShort(option.param);
+                            option.writeToClient(msg.writer());
                         }
                         msg.writer().writeByte(itemShop.isNew ? 1 : 0);
                         if (itemShop.temp.type == 5) {
@@ -386,8 +382,7 @@ public class ShopService {
                 msg.writer().writeUTF("|7| LUCKY REWARD");
                 msg.writer().writeByte(item.itemOptions.size() + 1);
                 for (Item.ItemOption io : item.itemOptions) {
-                    msg.writer().writeByte(io.optionTemplate.id);
-                    msg.writer().writeShort(io.param);
+                    io.writeToClient(msg.writer());
                 }
                 //số lượng
                 msg.writer().writeByte(31);
@@ -435,8 +430,7 @@ public class ShopService {
                 msg.writer().writeInt(item.quantity);
                 msg.writer().writeByte(item.itemOptions.size());
                 for (Item.ItemOption io : item.itemOptions) {
-                    msg.writer().writeByte(io.optionTemplate.id);
-                    msg.writer().writeShort(io.param);
+                    io.writeToClient(msg.writer());
                 }
                 msg.writer().writeByte(0);
                 if (item.template.type == 5) {
@@ -1216,72 +1210,80 @@ public class ShopService {
 
     private void buyItemHD(Player player, int itemTempId) {
         Shop shop = player.idMark.getShopOpen();
-        ItemShop is = shop.getItemShop(itemTempId);
+        ItemShop is = shop == null ? null : shop.getItemShop(itemTempId);
         if (is == null) {
             Service.gI().sendThongBao(player, "Không thể thực hiện");
             return;
         }
-        Item item = ItemService.gI().createItemFromItemShop(is);
-        if (InventoryService.gI().getCountEmptyBag(player) < 1) {
-            Service.gI().sendThongBao(player, "Hành trang đã đầy, không thể chứa thêm.");
-            return;
-        }
-        if (!subMoneyByItemShopV2(player, is)) {
-            return;
-        }
-        if (item.template.level == 14) {
-            Item doAn = player.inventory.itemsBag.stream().filter(it -> it != null && it.template != null && (it.template.id == 663 || it.template.id == 664 || it.template.id == 665 || it.template.id == 666 || it.template.id == 667) && it.quantity >= 99).findFirst().orElse(null);
-            if (doAn != null) {
-                InventoryService.gI().subQuantityItemsBag(player, doAn, 99);
-            } else {
-                Service.gI().sendThongBao(player, "Không có đủ thức ăn");
-                return;
-            }
-        }
-        if (player.inventory.itemsBody.get(0) != null || player.inventory.itemsBody.get(1) != null || player.inventory.itemsBody.get(2) != null || player.inventory.itemsBody.get(3) != null || player.inventory.itemsBody.get(4) != null || player.inventory.itemsBody.get(5) != null) {
-            Item dothan = player.inventory.itemsBody.stream().filter(it -> it != null && it.template != null && it.template.level == 13).findFirst().orElse(null);
-            if (dothan == null) {
-                Service.gI().sendThongBao(player, "Không có đủ set thần");
-                return;
-            }
-        }
-        int param = 0;
-        if (item.template.level == 14) {
-            int random = Util.nextInt(1, 100); // Số ngẫu nhiên từ 1 đến 100
-
-            if (random <= 1) {
-                param = 15; // 1%
-            } else if (random <= 15) {
-                param = Util.nextInt(11, 14); // 14% (2-15)
-            } else if (random <= 35) {
-                param = Util.nextInt(7, 10); // 20% (16-35)
-            } else if (random <= 60) {
-                param = Util.nextInt(4, 6); // 25% (36-55)
-            } else {
-                param = Util.nextInt(0, 3); // 40% còn lại
-            }
-        }
-
-        List<ItemOption> itemoptions = new ArrayList<>();
-        if (!item.itemOptions.isEmpty()) {
-            for (ItemOption ios : item.itemOptions) {
-                if (item.template.level == 14 && InventoryService.gI().optionCanUpgrade(ios.optionTemplate.id) && param > 0) {
-                    int id = ios.optionTemplate.id;
-                    int param1 = ios.param + (ios.param * param) / 100;
-                    itemoptions.add(new ItemOption(id, param1));
-                } else if (ios.optionTemplate.id != 164) {
-                    itemoptions.add(new ItemOption(ios.optionTemplate.id, ios.param));
+        InventoryService inventory = InventoryService.gI();
+        List<Item> bag = player.inventory.itemsBag;
+        synchronized (bag) {
+            Item food = null;
+            Item item = ItemService.gI().createItemFromItemShop(is);
+            if (item.template.level == 14) {
+                if (!inventory.fullSetThan(player)) {
+                    Service.gI().sendThongBao(player, "Cần mặc đủ bộ Thần Linh để mua trang bị Hủy Diệt.");
+                    return;
+                }
+                food = bag.stream()
+                        .filter(ingredient -> ingredient != null && ingredient.isNotNullItem()
+                                && ingredient.template.id >= 663 && ingredient.template.id <= 667 && ingredient.quantity >= 99)
+                        .findFirst().orElse(null);
+                if (food == null) {
+                    Service.gI().sendThongBao(player, "Không có đủ thức ăn");
+                    return;
                 }
             }
-        } else {
-            itemoptions.add(new ItemOption(73, (short) 0));
+            if (inventory.getCountEmptyBag(player) < 1) {
+                Service.gI().sendThongBao(player, "Hành trang đã đầy, không thể chứa thêm.");
+                return;
+            }
+            item.itemOptions = rollBillItemOptions(item.itemOptions, item.template.level == 14);
+            if (!subMoneyByItemShopV2(player, is)) {
+                return;
+            }
+            if (food != null) {
+                inventory.subQuantityItemsBag(player, food, 99);
+            }
+            inventory.addItemBag(player, item);
+            inventory.sendItemBags(player);
+            Service.gI().sendThongBao(player, "Mua thành công " + is.temp.name);
         }
-        itemoptions.add(new ItemOption(30, (short) 0));
-        item.itemOptions.clear();
-        item.itemOptions.addAll(itemoptions);
-        InventoryService.gI().addItemBag(player, item);
-        InventoryService.gI().sendItemBags(player);
-        Service.gI().sendThongBao(player, "Mua thành công " + is.temp.name);
+    }
+
+    public static List<ItemOption> rollBillItemOptions(List<ItemOption> shopOptions, boolean destroyerGear) {
+        int bonus = 0;
+        if (destroyerGear) {
+            int roll = Util.nextInt(1, 100);
+            if (roll == 1) {
+                bonus = 15;
+            } else if (roll <= 15) {
+                bonus = Util.nextInt(11, 14);
+            } else if (roll <= 35) {
+                bonus = Util.nextInt(7, 10);
+            } else if (roll <= 60) {
+                bonus = Util.nextInt(4, 6);
+            } else {
+                bonus = Util.nextInt(0, 3);
+            }
+        }
+        List<ItemOption> options = new ArrayList<>();
+        for (ItemOption option : shopOptions) {
+            int id = option.optionTemplate.id;
+            if (id == 164) {
+                continue;
+            }
+            int param = option.param;
+            if (bonus > 0 && InventoryService.gI().optionCanUpgrade(id)) {
+                param += (int) (param * (long) bonus / 100);
+            }
+            options.add(new ItemOption(option.optionTemplate, param));
+        }
+        if (shopOptions.isEmpty()) {
+            options.add(new ItemOption(73, 0));
+        }
+        options.add(new ItemOption(30, 0));
+        return options;
     }
 
     private Item buyMagicPean(Player player, int[][] listDauThan, Item item) {

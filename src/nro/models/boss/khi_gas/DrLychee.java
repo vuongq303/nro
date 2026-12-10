@@ -7,12 +7,12 @@ import nro.models.consts.ConstPlayer;
 import nro.models.boss.Boss_Manager.GasDestroyManager;
 import static nro.models.consts.BossType.PHOBANKGHD;
 import nro.models.clan.Clan;
-import nro.models.item.Item;
 import nro.models.map.ItemMap;
 import nro.models.map.Zone;
 import nro.models.player.Player;
 import nro.models.services.EffectSkillService;
 import nro.models.skill.Skill;
+import nro.models.services.ItemService;
 import nro.models.services.Service;
 import nro.models.map.service.ChangeMapService;
 import nro.models.utils.Util;
@@ -96,30 +96,10 @@ public class DrLychee extends Boss {
         }
     }
 
-        private void dropCt(int x) {
+    private void dropCt(int x) {
         ItemMap it = new ItemMap(zone, 738, 1, this.location.x + x, this.zone.map.yPhysicInTop(this.location.x,
                 this.location.y - 24), -1);
-        it.options.clear();
-        int ParamMax;
-        if (level >= 0 && level <= 9) {
-            ParamMax = 14;
-        } else if (level <= 110) {
-            ParamMax = 14 + (level / 10);  // Cứ tăng 1 mỗi 10 cấp độ
-        } else {
-            ParamMax = 26;  // Với level 110 trở lên
-        }
-
-        if (ParamMax < 3) {
-            ParamMax = 3;
-        }
-
-        int hsd = Util.nextInt(3, ParamMax);
-        it.options.add(new Item.ItemOption(50, ParamMax + Util.nextInt(8, 11)));
-        it.options.add(new Item.ItemOption(77, ParamMax + Util.nextInt(8, 11)));
-        it.options.add(new Item.ItemOption(103, ParamMax + Util.nextInt(8, 11)));
-        it.options.add(new Item.ItemOption(94, ParamMax + Util.nextInt(0, 3)));
-        it.options.add(new Item.ItemOption(93, hsd > 21 ? 21 : hsd));
-        it.options.add(new Item.ItemOption(30, 0));
+        it.options.addAll(ItemService.gI().rollDestronGasCostumeOptions(it.itemTemplate.id, level));
         Service.gI().dropItemMap(this.zone, it);
     }
 

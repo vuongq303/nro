@@ -27,12 +27,18 @@ public final class AdminItems {
     }
 
     public static Grant plan(Player live, String storedBag, int itemId, int quantity, String options) {
+        return plan(live, storedBag, itemId, quantity, options, "", live == null ? 0 : live.gender);
+    }
+
+    static Grant plan(Player live, String storedBag, int itemId, int quantity, String options, String source,
+                      int gender) {
         Template.ItemTemplate template = requireTemplate(itemId);
         if (quantity < 1 || quantity > 100) {
             throw new IllegalArgumentException("Số lượng vật phẩm phải từ 1 đến 100.");
         }
 
-        List<Item.ItemOption> itemOptions = getOptions(itemId, options);
+        AdminItemSources.Variant variant = AdminItemSources.choose(AdminItemSources.forItem(template), source);
+        Map<Integer, Item.ItemOption> overrides = parseOptions(options);
         JsonArray bag = live == null ? parseArray(storedBag) : encodeItems(live.inventory.itemsBag);
         List<Item> workingBag = new ArrayList<>(bag.size());
         List<String> before = new ArrayList<>(bag.size());
@@ -45,9 +51,11 @@ public final class AdminItems {
 
         for (int count = 0; count < quantity; count++) {
             Item item = ItemService.gI().createNewItem(template.id);
-            for (Item.ItemOption option : itemOptions) {
-                item.itemOptions.add(new Item.ItemOption(option));
+            applyOptions(item, variant.options().apply(gender), overrides);
+            if (itemId == ConstItem.RUONG_GO) {
+                completeWoodChestOptions(item.itemOptions);
             }
+            validateOptionCount(item.itemOptions.size());
             if (!InventoryService.gI().addItemList(workingBag, item)) {
                 throw new IllegalArgumentException("Hành trang không đủ chỗ để cấp toàn bộ vật phẩm.");
             }
@@ -88,18 +96,26 @@ public final class AdminItems {
         }
     }
 
-    static JsonArray previewOptions(int itemId) {
-        JsonArray preview = new JsonArray();
+    static JsonArray previewVariants(int itemId) {
+        JsonArray variants = new JsonArray();
         if (!hasTemplate(itemId)) {
-            return preview;
+            return variants;
         }
-        List<Item.ItemOption> options;
-        try {
-            options = getOptions(itemId, null);
-        } catch (IllegalArgumentException unavailableTemplate) {
-            // A catalog row can still be browsed when its option templates have not loaded.
-            return preview;
+        for (AdminItemSources.Variant variant : AdminItemSources.forItem(requireTemplate(itemId))) {
+            JsonObject entry = new JsonObject();
+            entry.addProperty("id", variant.id());
+            entry.addProperty("label", variant.label());
+            entry.add("options", describeOptions(variant.preview()));
+            if (variant.detail() != null) {
+                entry.addProperty("detail", variant.detail());
+            }
+            variants.add(entry);
         }
+        return variants;
+    }
+
+    private static JsonArray describeOptions(List<Item.ItemOption> options) {
+        JsonArray preview = new JsonArray();
         for (Item.ItemOption option : options) {
             JsonObject entry = new JsonObject();
             entry.addProperty("id", option.optionTemplate.id);
@@ -122,31 +138,47 @@ public final class AdminItems {
         return ItemService.gI().getTemplate(itemId);
     }
 
-    private static List<Item.ItemOption> getOptions(int itemId, String options) {
+    private static Map<Integer, Item.ItemOption> parseOptions(String options) {
         if (options == null || options.isBlank()) {
-            List<Item.ItemOption> defaults = ItemService.gI().getDefaultItemOptions(ItemService.gI().getTemplate(itemId));
-            validateOptionCount(defaults.size());
-            return defaults.isEmpty() ? List.of(createOption(73, 0)) : defaults;
+            return Map.of();
         }
 
         String[] pairs = options.strip().split("\\s+");
         validateOptionCount(pairs.length);
-        List<Item.ItemOption> result = new ArrayList<>();
+        Map<Integer, Item.ItemOption> result = new LinkedHashMap<>();
         for (String pair : pairs) {
             String[] fields = pair.split(":", -1);
             if (fields.length != 2) {
                 throw new IllegalArgumentException("Nhập chỉ số theo dạng 47:800 21:15.");
             }
             try {
-                result.add(createOption(Integer.parseInt(fields[0]), Integer.parseInt(fields[1])));
+                int id = Integer.parseInt(fields[0]);
+                Item.ItemOption option = createOption(id, Integer.parseInt(fields[1]));
+                if (result.putIfAbsent(id, option) != null) {
+                    throw new IllegalArgumentException("Mỗi mã chỉ số tùy chỉnh chỉ được nhập một lần.");
+                }
             } catch (NumberFormatException e) {
                 throw new IllegalArgumentException("Mã và giá trị chỉ số phải là số nguyên.", e);
             }
         }
-        if (itemId == ConstItem.RUONG_GO) {
-            completeWoodChestOptions(result);
-        }
         return result;
+    }
+
+    private static void applyOptions(Item item, List<Item.ItemOption> nativeOptions,
+                                     Map<Integer, Item.ItemOption> overrides) {
+        Map<Integer, Item.ItemOption> remaining = new LinkedHashMap<>(overrides);
+        for (Item.ItemOption nativeOption : nativeOptions) {
+            int id = nativeOption.optionTemplate.id;
+            Item.ItemOption replacement = remaining.remove(id);
+            if (replacement != null) {
+                item.itemOptions.add(new Item.ItemOption(replacement));
+            } else if (!overrides.containsKey(id)) {
+                item.itemOptions.add(new Item.ItemOption(nativeOption));
+            }
+        }
+        for (Item.ItemOption option : remaining.values()) {
+            item.itemOptions.add(new Item.ItemOption(option));
+        }
     }
 
     private static void completeWoodChestOptions(List<Item.ItemOption> options) {

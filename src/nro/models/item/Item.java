@@ -5,6 +5,8 @@ import nro.models.player_system.Template;
 import nro.models.player_system.Template.ItemTemplate;
 import nro.models.services.ItemService;
 import nro.models.utils.Util;
+import java.io.DataOutputStream;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -102,6 +104,18 @@ public class Item {
 
         public String getOptionString() {
             return Util.replace(this.optionTemplate.name, "#", String.valueOf(this.param));
+        }
+
+        public void writeToClient(DataOutputStream output) throws IOException {
+            int id = optionTemplate.id;
+            int value = param;
+            if (value > 0xFFFF && (id == 6 || id == 7)) {
+                // The client can display larger flat HP/KI values via the existing thousand-unit options.
+                id = id == 6 ? 22 : 23;
+                value = Math.min(0xFFFF, value / 1_000);
+            }
+            output.writeByte(id);
+            output.writeShort(value);
         }
 
         public void dispose() {

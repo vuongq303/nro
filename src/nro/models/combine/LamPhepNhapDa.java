@@ -6,7 +6,6 @@ import nro.models.player.Player;
 import nro.models.services.InventoryService;
 import nro.models.services.ItemService;
 import nro.models.services.Service;
-import nro.models.player_system.Template;
 import nro.models.utils.Util;
 
 /**
@@ -18,6 +17,9 @@ public class LamPhepNhapDa {
 
     private static final int GOLD_TAO_DA = 10_000_000;  // Lượng vàng cần thiết
     private static final int RATIO_TAO_DA = 80;  // Tỉ lệ thành công
+    private static final int FRAGMENT_ID = 225;
+    private static final int WATER_ID = 226;
+    private static final int REQUIRED_FRAGMENTS = 10;
 
     public static void showInfoCombine(Player player) {
         if (player.combineNew.itemsCombine.size() != 2) {
@@ -25,11 +27,9 @@ public class LamPhepNhapDa {
             return;
         }
 
-        Item item1 = player.combineNew.itemsCombine.get(0);
-        Item item2 = player.combineNew.itemsCombine.get(1);
-
-        if (!isValidCombination(item1, item2)) {
-            CombineService.gI().baHatMit.createOtherMenu(player, ConstNpc.IGNORE_MENU, "Nguyên liệu không hợp lệ!", "Đóng");
+        if (findIngredients(player) == null) {
+            CombineService.gI().baHatMit.createOtherMenu(player, ConstNpc.IGNORE_MENU,
+                    "Cần 10 Mảnh đá vụn và 1 Bình nước phép.", "Đóng");
             return;
         }
 
@@ -54,11 +54,9 @@ public class LamPhepNhapDa {
             return;
         }
 
-        Item item1 = player.combineNew.itemsCombine.get(0);
-        Item item2 = player.combineNew.itemsCombine.get(1);
-
-        if (!isValidCombination(item1, item2)) {
-            Service.gI().sendThongBao(player, "Nguyên liệu không hợp lệ!");
+        Ingredients ingredients = findIngredients(player);
+        if (ingredients == null) {
+            Service.gI().sendThongBao(player, "Cần 10 Mảnh đá vụn và 1 Bình nước phép.");
             return;
         }
 
@@ -67,15 +65,10 @@ public class LamPhepNhapDa {
             return;
         }
 
-        if (item1.quantity < 10 || item2.quantity < 1) {
-            Service.gI().sendThongBao(player, "Không đủ nguyên liệu để thực hiện!");
-            return;
-        }
-
         // Trừ nguyên liệu và vàng
         player.inventory.gold -= GOLD_TAO_DA;
-        InventoryService.gI().subQuantityItemsBag(player, item1, 10);
-        InventoryService.gI().subQuantityItemsBag(player, item2, 1);
+        InventoryService.gI().subQuantityItemsBag(player, ingredients.fragments(), REQUIRED_FRAGMENTS);
+        InventoryService.gI().subQuantityItemsBag(player, ingredients.water(), 1);
 
         // Xác suất tạo đá mới
         if (Util.isTrue(RATIO_TAO_DA, 100)) {
@@ -96,8 +89,25 @@ public class LamPhepNhapDa {
         CombineService.gI().reOpenItemCombine(player);
     }
 
-    private static boolean isValidCombination(Item item1, Item item2) {
-        return (item1.template.id == 225 && item2.template.id == 226) ||
-               (item1.template.id == 226 && item2.template.id == 225);
+    private static Ingredients findIngredients(Player player) {
+        Item fragments = null;
+        Item water = null;
+        for (Item item : player.combineNew.itemsCombine) {
+            if (item == null || !item.isNotNullItem() || !player.inventory.itemsBag.contains(item)) {
+                return null;
+            }
+            if (item.template.id == FRAGMENT_ID) {
+                fragments = item;
+            } else if (item.template.id == WATER_ID) {
+                water = item;
+            }
+        }
+        if (fragments == null || fragments.quantity < REQUIRED_FRAGMENTS || water == null || water.quantity < 1) {
+            return null;
+        }
+        return new Ingredients(fragments, water);
+    }
+
+    private record Ingredients(Item fragments, Item water) {
     }
 }

@@ -1,5 +1,7 @@
 package nro.models.services_func;
 
+import java.sql.SQLException;
+import nro.models.admin.AdminOperations;
 import nro.models.clan.Clan;
 import nro.models.clan.ClanMember;
 import nro.models.data.LocalManager;
@@ -12,7 +14,6 @@ import nro.models.map.service.NpcManager;
 import nro.models.player.Player;
 import nro.models.network.Message;
 import nro.models.interfaces.ISession;
-import nro.models.item.Item.ItemOption;
 import nro.models.server.Client;
 import nro.models.services.Service;
 import nro.models.services.GiftCodeService;
@@ -20,7 +21,6 @@ import nro.models.services.InventoryService;
 import nro.models.services.ItemService;
 import nro.models.map.service.NpcService;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import nro.models.Bot.Bot;
 import nro.models.Bot.BotAttackplayer;
@@ -35,6 +35,7 @@ import nro.models.map.service.ChangeMapService;
 import nro.models.services.PlayerService;
 import nro.models.server.ServerLog;
 import nro.models.task.BadgesTaskService;
+import nro.models.utils.Logger;
 import nro.models.utils.Util;
 
 /**
@@ -209,62 +210,8 @@ public class Input {
                     }
                 }
 
-                case SEND_ITEM_OP -> {
-                    if (player.isAdmin()) {
-                        int idItemBuff = Integer.parseInt(text[1]);
-                        int idOptionBuff = Integer.parseInt(text[2]);
-                        int slOptionBuff = Integer.parseInt(text[3]);
-                        int slItemBuff = Integer.parseInt(text[4]);
-                        Player pBuffItem = Client.gI().getPlayer(text[0]);
-
-                        if (pBuffItem != null) {
-                            String txtBuff = "Buff to player: " + pBuffItem.name + "\b";
-
-                            switch (idItemBuff) {
-                                case -1:
-                                    pBuffItem.inventory.gold = Math.min(pBuffItem.inventory.gold + (long) slItemBuff, Inventory.LIMIT_GOLD);
-                                    txtBuff += slItemBuff + " vàng\b";
-                                    Service.gI().sendMoney(pBuffItem);
-                                    ServerLog.logAdmin(pBuffItem.name, slItemBuff);
-                                    break;
-                                case -2:
-                                    pBuffItem.inventory.gem = Math.min(pBuffItem.inventory.gem + slItemBuff, 2000000000);
-                                    txtBuff += slItemBuff + " ngọc\b";
-                                    Service.gI().sendMoney(pBuffItem);
-                                    ServerLog.logAdmin(pBuffItem.name, slItemBuff);
-                                    break;
-                                case -3:
-                                    pBuffItem.inventory.ruby = Math.min(pBuffItem.inventory.ruby + slItemBuff, 2000000000);
-                                    txtBuff += slItemBuff + " ngọc khóa\b";
-                                    Service.gI().sendMoney(pBuffItem);
-                                    ServerLog.logAdmin(pBuffItem.name, slItemBuff);
-                                    break;
-                                default:
-                                    Item itemBuffTemplate = ItemService.gI().createNewItem((short) idItemBuff);
-                                    itemBuffTemplate.itemOptions.add(new ItemOption(idOptionBuff, slOptionBuff));
-                                    itemBuffTemplate.quantity = slItemBuff;
-
-                                    if (InventoryService.gI().addItemBag(pBuffItem, itemBuffTemplate)) {
-                                        txtBuff += "x" + slItemBuff + " " + itemBuffTemplate.template.name + "\b";
-                                        ServerLog.logAdmin(pBuffItem.name, slItemBuff);
-                                        InventoryService.gI().sendItemBags(pBuffItem);
-                                    } else {
-                                        Service.gI().sendThongBao(player, "Không thể thêm vật phẩm vào hành trang của người chơi");
-                                        return;
-                                    }
-                                    break;
-                            }
-
-                            NpcService.gI().createTutorial(player, 24, txtBuff);
-                            if (player.id != pBuffItem.id) {
-                                NpcService.gI().createTutorial(player, 24, txtBuff);
-                            }
-                        } else {
-                            Service.gI().sendThongBao(player, "Player không online");
-                        }
-                        break;
-                    }
-                }
+                case SEND_ITEM_OP, GIVE_IT, GET_IT ->
+                    grantAdminItem(player, text, player.idMark.getTypeInput());
                 case CON_SO_MAY_MAN_NGOC -> {
                     int CSMM2 = Integer.parseInt(text[0]);
                     if (CSMM2 >= MiniGame.gI().MiniGame_S1_Gem.min && CSMM2 <= MiniGame.gI().MiniGame_S1_Gem.max && MiniGame.gI().MiniGame_S1_Gem.second > 10) {
@@ -279,50 +226,6 @@ public class Input {
                         MiniGame.gI().MiniGame_S1_Gold.newData(player, CSMM2);
                     } else {
                         Service.gI().sendThongBao(player, "Số bạn chọn không hợp lệ hoặc đã hết thời gian đặt cược.");
-                    }
-                }
-                case GIVE_IT -> {
-                    String name = text[0];
-                    int id = Integer.parseInt(text[1]);
-                    int op = Integer.parseInt(text[2]);
-                    int pr = Integer.parseInt(text[3]);
-                    int q = Integer.parseInt(text[4]);
-
-                    if (Client.gI().getPlayer(name) != null) {
-                        Item item = ItemService.gI().createNewItem(((short) id));
-                        List<Item.ItemOption> ops = ItemService.gI().getListOptionItemShop((short) id);
-                        if (!ops.isEmpty()) {
-                            item.itemOptions = ops;
-                        }
-                        item.quantity = q;
-                        item.itemOptions.add(new Item.ItemOption(op, pr));
-                        InventoryService.gI().addItemBag(Client.gI().getPlayer(name), item);
-                        InventoryService.gI().sendItemBags(Client.gI().getPlayer(name));
-                        Service.gI().sendThongBao(Client.gI().getPlayer(name), "Nhận " + item.template.name + " từ " + player.name);
-
-                    } else {
-                        Service.gI().sendThongBao(player, "Không online");
-                    }
-                }
-                case GET_IT -> {
-                    int id = Integer.parseInt(text[0]);
-                    int op = Integer.parseInt(text[1]);
-                    int pr = Integer.parseInt(text[2]);
-                    int q = Integer.parseInt(text[3]);
-                    if (player.isAdmin()) {
-                        Item item = ItemService.gI().createNewItem(((short) id));
-                        List<Item.ItemOption> ops = ItemService.gI().getListOptionItemShop((short) id);
-                        if (!ops.isEmpty()) {
-                            item.itemOptions = ops;
-                        }
-                        item.quantity = q;
-                        item.itemOptions.add(new Item.ItemOption(op, pr));
-                        InventoryService.gI().addItemBag(player, item);
-                        InventoryService.gI().sendItemBags(player);
-                        Service.gI().sendThongBao(player, "Nhận " + item.template.name + " !");
-
-                    } else {
-                        Service.gI().sendThongBao(player, "Không đủ quyền hạn!");
                     }
                 }
                 case CHANGE_PASSWORD ->
@@ -580,6 +483,74 @@ public class Input {
         }
     }
 
+    private static void grantAdminItem(Player admin, String[] fields, int form) {
+        if (!admin.isAdmin()) {
+            Service.gI().sendThongBao(admin, "Không đủ quyền hạn!");
+            return;
+        }
+
+        boolean targetByName = form != GET_IT;
+        int itemIndex = targetByName ? 1 : 0;
+        if (fields.length != itemIndex + 4) {
+            Service.gI().sendThongBao(admin, "Vui lòng nhập đủ thông tin vật phẩm.");
+            return;
+        }
+
+        try {
+            int itemId = Integer.parseInt(fields[itemIndex].strip());
+            int quantity = Integer.parseInt(fields[itemIndex + 3].strip());
+            synchronized (Client.PLAYER_STATE_LOCK) {
+                Player target = targetByName ? Client.gI().getPlayer(fields[0].strip()) : admin;
+                if (target == null) {
+                    Service.gI().sendThongBao(admin, "Nhân vật được chọn chưa online.");
+                    return;
+                }
+                if (form == SEND_ITEM_OP && itemId >= -3 && itemId <= -1) {
+                    grantLegacyWallet(admin, target, itemId, quantity);
+                    return;
+                }
+
+                String optionId = fields[itemIndex + 1].strip();
+                String optionValue = fields[itemIndex + 2].strip();
+                if (optionId.isEmpty() != optionValue.isEmpty()) {
+                    Service.gI().sendThongBao(admin, "Nhập cả mã và giá trị chỉ số hoặc để trống hai ô.");
+                    return;
+                }
+                boolean useDefaults = optionId.isEmpty() || "73".equals(optionId) && "0".equals(optionValue);
+                String options = useDefaults ? "" : optionId + ":" + optionValue;
+                String result = AdminOperations.give(Math.toIntExact(target.id), itemId, quantity, options);
+                Service.gI().sendThongBao(admin, result);
+            }
+        } catch (NumberFormatException e) {
+            Service.gI().sendThongBao(admin, "Mã và số lượng vật phẩm phải là số nguyên.");
+        } catch (IllegalArgumentException e) {
+            Service.gI().sendThongBao(admin, e.getMessage());
+        } catch (SQLException e) {
+            Logger.logException(Input.class, e);
+            Service.gI().sendThongBao(admin, "Không thể lưu vật phẩm. Hãy thử lại.");
+        }
+    }
+
+    private static void grantLegacyWallet(Player admin, Player target, int itemId, int quantity) {
+        String currency = switch (itemId) {
+            case -1 -> {
+                target.inventory.gold = Math.min(target.inventory.gold + quantity, Inventory.LIMIT_GOLD);
+                yield "vàng";
+            }
+            case -2 -> {
+                target.inventory.gem = (int) Math.min((long) target.inventory.gem + quantity, 2_000_000_000L);
+                yield "ngọc";
+            }
+            default -> {
+                target.inventory.ruby = (int) Math.min((long) target.inventory.ruby + quantity, 2_000_000_000L);
+                yield "ngọc khóa";
+            }
+        };
+        Service.gI().sendMoney(target);
+        ServerLog.logAdmin(target.name, quantity);
+        Service.gI().sendThongBao(admin, "Đã cập nhật số dư " + currency + " cho " + target.name + ".");
+    }
+
     public void createForm(Player pl, int typeInput, String title, SubInput... subInputs) {
         pl.idMark.setTypeInput(typeInput);
         Message msg = null;
@@ -626,11 +597,15 @@ public class Input {
     }
 
     public void createFormGiveItem(Player pl) {
-        createForm(pl, GIVE_IT, "Tặng vật phẩm", new SubInput("Tên", ANY), new SubInput("Id Item", ANY), new SubInput("ID OPTION", ANY), new SubInput("PARAM", ANY), new SubInput("Số lượng", ANY));
+        createForm(pl, GIVE_IT, "Tặng vật phẩm", new SubInput("Tên", ANY), new SubInput("Id Item", ANY),
+                new SubInput("Mã chỉ số (73 mặc định)", ANY), new SubInput("Giá trị (0 nếu mặc định)", ANY),
+                new SubInput("Số lượng", ANY));
     }
 
     public void createFormGetItem(Player pl) {
-        createForm(pl, GET_IT, "Get vật phẩm", new SubInput("Id Item", ANY), new SubInput("ID OPTION", ANY), new SubInput("PARAM", ANY), new SubInput("Số lượng", ANY));
+        createForm(pl, GET_IT, "Nhận vật phẩm", new SubInput("Id Item", ANY),
+                new SubInput("Mã chỉ số (73 mặc định)", ANY), new SubInput("Giá trị (0 nếu mặc định)", ANY),
+                new SubInput("Số lượng", ANY));
     }
 
     public void createFormGiftCode(Player pl) {
@@ -697,8 +672,8 @@ public class Input {
         createForm(pl, SEND_ITEM_OP, "SEND Vật Phẩm Option",
                 new SubInput("Tên người chơi", ANY),
                 new SubInput("ID Trang Bị", NUMERIC),
-                new SubInput("ID Option", NUMERIC),
-                new SubInput("Param", NUMERIC),
+                new SubInput("Mã chỉ số (73 mặc định)", NUMERIC),
+                new SubInput("Giá trị (0 nếu mặc định)", NUMERIC),
                 new SubInput("Số lượng", NUMERIC));
     }
 

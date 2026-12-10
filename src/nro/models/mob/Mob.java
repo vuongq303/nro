@@ -830,21 +830,11 @@ public class Mob {
 
             // Check rơi đồ kích hoạt
             if (Util.isTrue((int) tileDrop, 9999)) {
-                short itTemp = (short) ItemService.gI().randTempItemKichHoat(player.gender);
-                ItemMap it = new ItemMap(zone, itTemp, 1, x, yEnd, player.id);
-                List<Item.ItemOption> ops = ItemService.gI().getListOptionItemShop(itTemp);
-                if (!ops.isEmpty()) {
-                    it.options = ops;
-                }
-
-                int[] opsrand = ItemService.gI().randOptionItemKichHoat(player.gender);
-                for (int opId : opsrand) {
-                    if (opId > 0) {
-                        it.options.add(new Item.ItemOption(opId, 0));
-                    }
-                }
-                it.options.add(new Item.ItemOption(30, 0));
-                list.add(it);
+                short itemId = (short) ItemService.gI().randTempItemKichHoat(player.gender);
+                List<Item.ItemOption> options = ItemService.gI().rollMobActivationOptions(itemId, player.gender);
+                ItemMap drop = new ItemMap(zone, itemId, 1, x, yEnd, player.id);
+                drop.options.addAll(options);
+                list.add(drop);
 
                 //  ChatGlobalService.gI().ThongBaoRoiDo(player, player.name + " vừa nhặt được " + it.itemTemplate.name + " sét kích hoạt tại " + this.zone.map.mapName + " khu " + this.zone.zoneId);
             }
@@ -877,21 +867,11 @@ public class Mob {
 
             // Check rơi đồ kích hoạt
             if (Util.isTrue((int) tileDrop, 9999)) {
-                short itTemp = (short) ItemService.gI().randTempItemKichHoat(player.gender);
-                ItemMap it = new ItemMap(zone, itTemp, 1, x, yEnd, player.id);
-                List<Item.ItemOption> ops = ItemService.gI().getListOptionItemShop(itTemp);
-                if (!ops.isEmpty()) {
-                    it.options = ops;
-                }
-
-                int[] opsrand = ItemService.gI().randOptionItemKichHoat(player.gender);
-                for (int opId : opsrand) {
-                    if (opId > 0) {
-                        it.options.add(new Item.ItemOption(opId, 0));
-                    }
-                }
-                it.options.add(new Item.ItemOption(30, 0));
-                list.add(it);
+                short itemId = (short) ItemService.gI().randTempItemKichHoat(player.gender);
+                List<Item.ItemOption> options = ItemService.gI().rollMobActivationOptions(itemId, player.gender);
+                ItemMap drop = new ItemMap(zone, itemId, 1, x, yEnd, player.id);
+                drop.options.addAll(options);
+                list.add(drop);
 
                 //  ChatGlobalService.gI().ThongBaoRoiDo(player, player.name + " vừa nhặt được " + it.itemTemplate.name + " sét kích hoạt tại " + this.zone.map.mapName + " khu " + this.zone.zoneId);
             }
@@ -914,23 +894,8 @@ public class Mob {
                     it.options = ops;
                 }
 
-                int randOption = Util.nextInt(100);
-                boolean hasOption = false;
-                if (randOption < 50) {
-                    int randAddOption = Util.nextInt(100);
-                    if (randAddOption < 50) {
-                        it.options.add(new Item.ItemOption(107, 1));
-                        hasOption = true;
-                    } else if (randAddOption < 90) {
-                        it.options.add(new Item.ItemOption(107, 2));
-                        hasOption = true;
-                    } else {
-                        it.options.add(new Item.ItemOption(107, 3));
-                        hasOption = true;
-                    }
-                }
-
-                if (hasOption) {
+                if (Util.nextInt(100) < 50) {
+                    it.options.add(ItemService.gI().rollMobStarSlots(false));
                     list.add(it);
                     //  ChatGlobalService.gI().ThongBaoRoiDo(player, "[Hệ Thống] " + player.name + " vừa nhặt được " + it.itemTemplate.name + " Sét Kích Hoạt");
                 }
@@ -956,22 +921,8 @@ public class Mob {
                     it.options = ops;
                 }
 
-                int randOption = Util.nextInt(1, 100);
-                boolean hasOption = false;
-                if (randOption < 50) {
-                    int randAddOption = Util.nextInt(100);
-                    if (randAddOption < 60) {
-                        it.options.add(new Item.ItemOption(107, 1));
-                        hasOption = true;
-                    } else if (randAddOption < 90) {
-                        it.options.add(new Item.ItemOption(107, 2));
-                        hasOption = true;
-                    } else {
-                        it.options.add(new Item.ItemOption(107, 3));
-                        hasOption = true;
-                    }
-                }
-                if (hasOption) {
+                if (Util.nextInt(1, 100) < 50) {
+                    it.options.add(ItemService.gI().rollMobStarSlots(true));
                     list.add(it);
                     //   ChatGlobalService.gI().ThongBaoRoiDo(player, "[ Hệ Thống ] " + player.name + " vừa nhặt được " + it.itemTemplate.name + " tại " + this.zone.map.mapName + " khu " + this.zone.zoneId);
                 }
@@ -1068,7 +1019,7 @@ public class Mob {
             }
 
             if (Util.isTrue(dropRate, 100)) { // spl
-                list.add(new ItemMap(Util.spl(zone, Util.nextInt(441, 447), 1, x, this.location.y, player.id)));
+                list.add(Util.spl(zone, Util.nextInt(441, 447), 1, x, this.location.y, player.id));
             }
         }
 

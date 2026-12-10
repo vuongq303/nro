@@ -1,264 +1,298 @@
 package nro.models.combine;
 
+import java.util.List;
+import java.util.function.IntPredicate;
 import nro.models.consts.ConstNpc;
-import nro.models.item.Item;
-import java.util.Objects;
-import static nro.models.combine.CombineService.MAX_LEVEL_ITEM;
 import nro.models.consts.ConstTaskBadges;
+import nro.models.item.Item;
+import nro.models.item.Item.ItemOption;
 import nro.models.player.Player;
-import nro.models.server.ServerNotify;
-import nro.models.services.ChatGlobalService;
 import nro.models.services.InventoryService;
+import nro.models.services.ItemService;
 import nro.models.services.Service;
 import nro.models.task.BadgesTaskService;
 import nro.models.utils.Util;
 
-/**
- *
- * @author By Mr Blue
- */
 public class NangCapVatPham {
 
-    public static void showInfoCombine(Player player) {
-        if (player.combineNew.itemsCombine.size() >= 2 && player.combineNew.itemsCombine.size() < 4) {
-            if (player.combineNew.itemsCombine.stream().filter(item -> item.isNotNullItem() && item.template.type < 5).count() < 1) {
-                CombineService.gI().baHatMit.createOtherMenu(player, ConstNpc.IGNORE_MENU, "Thiếu đồ nâng cấp", "Đóng");
-                return;
-            }
-            if (player.combineNew.itemsCombine.stream().filter(item -> item.isNotNullItem() && item.template.type == 14).count() < 1) {
-                CombineService.gI().baHatMit.createOtherMenu(player, ConstNpc.IGNORE_MENU, "Thiếu đá nâng cấp", "Đóng");
-                return;
-            }
-            if (player.combineNew.itemsCombine.size() == 3 && player.combineNew.itemsCombine.stream().filter(item -> item.isNotNullItem() && item.template.id == 987).count() < 1) {
-                CombineService.gI().baHatMit.createOtherMenu(player, ConstNpc.IGNORE_MENU, "Thiếu đồ nâng cấp", "Đóng");
-                return;
-            }
-            Item itemDo = null;
-            Item itemDNC = null;
-            Item itemDBV = null;
-            for (int j = 0; j < player.combineNew.itemsCombine.size(); j++) {
-                if (player.combineNew.itemsCombine.get(j).isNotNullItem()) {
-                    if (player.combineNew.itemsCombine.size() == 3 && player.combineNew.itemsCombine.get(j).template.id == 987) {
-                        itemDBV = player.combineNew.itemsCombine.get(j);
-                        continue;
-                    }
-                    if (player.combineNew.itemsCombine.get(j).template.type < 5) {
-                        itemDo = player.combineNew.itemsCombine.get(j);
-                    } else {
-                        itemDNC = player.combineNew.itemsCombine.get(j);
-                    }
-                }
-            }
-            if (CombineSystem.isCoupleItemNangCapCheck(itemDo, itemDNC)) {
-                int level = 0;
-                for (Item.ItemOption io : itemDo.itemOptions) {
-                    if (io.optionTemplate.id == 72) {
-                        level = io.param;
-                        break;
-                    }
-                }
-                if (level < CombineService.MAX_LEVEL_ITEM) {
-                    player.combineNew.goldCombine = CombineSystem.getGoldNangCapDo(level);
-                    player.combineNew.ratioCombine = (float) CombineSystem.getTileNangCapDo(level);
-                    player.combineNew.countDaNangCap = CombineSystem.getCountDaNangCapDo(level);
-                    player.combineNew.countDaBaoVe = (short) CombineSystem.getCountDaBaoVe(level);
-                    String npcSay = "|2|Hiện tại " + itemDo.template.name + " (+" + level + ")\n|0|";
-                    for (Item.ItemOption io : itemDo.itemOptions) {
-                        if (io.optionTemplate.id != 72) {
-                            npcSay += io.getOptionString() + "\n";
-                        }
-                    }
-                    String option = null;
-                    int param = 0;
-                    for (Item.ItemOption io : itemDo.itemOptions) {
-                        if (io.optionTemplate.id == 47
-                                || io.optionTemplate.id == 6
-                                || io.optionTemplate.id == 0
-                                || io.optionTemplate.id == 7
-                                || io.optionTemplate.id == 14
-                                || io.optionTemplate.id == 22
-                                || io.optionTemplate.id == 23) {
-                            option = io.optionTemplate.name;
-                            param = io.param + (io.param * 10 / 100);
-                            break;
-                        }
-                    }
-                    npcSay += "|2|Sau khi nâng cấp (+" + (level + 1) + ")\n|7|"
-                            + option.replaceAll("#", String.valueOf(param))
-                            + "\n|7|Tỉ lệ thành công: " + player.combineNew.ratioCombine + "%\n"
-                            + (player.combineNew.countDaNangCap > itemDNC.quantity ? "|7|" : "|1|")
-                            + "Cần " + player.combineNew.countDaNangCap + " " + itemDNC.template.name
-                            + "\n" + (player.combineNew.goldCombine > player.inventory.gold ? "|7|" : "|1|")
-                            + "Cần " + Util.numberToMoney(player.combineNew.goldCombine) + " vàng";
+    private static final int UPGRADE_LEVEL_OPTION = 72;
+    private static final int DOWNGRADE_COUNT_OPTION = 209;
+    private static final int PROTECTION_STONE = 987;
+    private static final int MAX_OPTION_PARAM = 65_535;
+    private static final String ITEM_SELECTION_HELP = "Hãy chọn 1 trang bị và 1 loại đá nâng cấp phù hợp.";
+    private static final String[] FAIL_MESSAGES = {
+        "Lần này xui thôi, đập tiếp đi!",
+        "Càng cay, càng phải đập!",
+        "Bình tĩnh, chưa lên thì mai lên!",
+        "Thất bại là mẹ thành công!",
+        "Đập thế này thì phá sản sớm thôi!",
+        "Lại xịt, nhân phẩm đang ngủ à?",
+        "Ai đó gọi thầy độ chưa?"
+    };
 
-                    String daNPC = player.combineNew.itemsCombine.size() == 3 && itemDBV != null ? String.format("\nCần tốn %s đá bảo vệ", player.combineNew.countDaBaoVe) : "";
-                    if ((level == 2 || level == 4 || level == 6) && !(player.combineNew.itemsCombine.size() == 3 && itemDBV != null)) {
-                        npcSay += "\nNếu thất bại sẽ rớt xuống (+" + (level - 1) + ")";
-                    }
-                    if (player.combineNew.countDaNangCap > itemDNC.quantity) {
-                        CombineService.gI().baHatMit.createOtherMenu(player, ConstNpc.IGNORE_MENU,
-                                npcSay, "Còn thiếu\n" + (player.combineNew.countDaNangCap - itemDNC.quantity) + " " + itemDNC.template.name);
-                    } else if (player.combineNew.goldCombine > player.inventory.gold) {
-                        CombineService.gI().baHatMit.createOtherMenu(player, ConstNpc.IGNORE_MENU,
-                                npcSay, "Còn thiếu\n" + Util.numberToMoney((player.combineNew.goldCombine - player.inventory.gold)) + " vàng");
-                    } else if (player.combineNew.itemsCombine.size() == 3 && Objects.nonNull(itemDBV) && itemDBV.quantity < player.combineNew.countDaBaoVe) {
-                        CombineService.gI().baHatMit.createOtherMenu(player, ConstNpc.IGNORE_MENU,
-                                npcSay, "Còn thiếu\n" + (player.combineNew.countDaBaoVe - itemDBV.quantity) + " đá bảo vệ");
-                    } else {
-                        CombineService.gI().baHatMit.createOtherMenu(player, ConstNpc.MENU_START_COMBINE,
-                                npcSay, "Nâng cấp\n" + Util.numberToMoney(player.combineNew.goldCombine) + " vàng" + daNPC, "Từ chối");
-                    }
-                } else {
-                    CombineService.gI().baHatMit.createOtherMenu(player, ConstNpc.IGNORE_MENU, "Trang bị của ngươi đã đạt cấp tối đa", "Đóng");
+    public static void showInfoCombine(Player player) {
+        synchronized (player.inventory.itemsBag) {
+            try {
+                Upgrade upgrade = prepareUpgrade(player);
+                String preview = upgradePreview(upgrade, player.inventory.gold);
+                String shortage = missingRequirement(upgrade, player.inventory.gold);
+                var npc = CombineService.gI().baHatMit;
+                if (shortage != null) {
+                    npc.createOtherMenu(player, ConstNpc.IGNORE_MENU, preview + "\n" + shortage, "Đóng");
+                    return;
                 }
-            } else {
-                CombineService.gI().baHatMit.createOtherMenu(player, ConstNpc.IGNORE_MENU, "Hãy chọn 1 trang bị và 1 loại đá nâng cấp", "Đóng");
+                String protection = upgrade.selection().protection() == null
+                        ? "" : "\nCần tốn " + upgrade.protectionStones() + " đá bảo vệ";
+                npc.createOtherMenu(player, ConstNpc.MENU_START_COMBINE, preview,
+                        "Nâng cấp\n" + Util.numberToMoney(upgrade.gold()) + " vàng" + protection, "Từ chối");
+            } catch (IllegalArgumentException invalid) {
+                CombineService.gI().baHatMit.createOtherMenu(player, ConstNpc.IGNORE_MENU, invalid.getMessage(), "Đóng");
             }
-        } else {
-            if (player.combineNew.itemsCombine.size() > 3) {
-                CombineService.gI().baHatMit.createOtherMenu(player, ConstNpc.IGNORE_MENU, "Cất đi con ta không thèm", "Đóng");
-                return;
-            }
-            CombineService.gI().baHatMit.createOtherMenu(player, ConstNpc.IGNORE_MENU, "Hãy chọn 1 trang bị và 1 loại đá nâng cấp", "Đóng");
         }
     }
 
     public static void nangCapVatPham(Player player) {
-        if (player.combineNew.itemsCombine.size() >= 2 && player.combineNew.itemsCombine.size() < 4) {
-            if (player.combineNew.itemsCombine.stream().filter(item -> item.isNotNullItem() && item.template.type < 5).count() != 1) {
+        synchronized (player.inventory.itemsBag) {
+            Upgrade upgrade;
+            try {
+                upgrade = prepareUpgrade(player);
+            } catch (IllegalArgumentException invalid) {
+                Service.gI().sendThongBao(player, invalid.getMessage());
                 return;
             }
-            if (player.combineNew.itemsCombine.stream().filter(item -> item.isNotNullItem() && item.template.type == 14).count() != 1) {
+            String shortage = missingRequirement(upgrade, player.inventory.gold);
+            if (shortage != null) {
+                Service.gI().sendThongBao(player, shortage);
                 return;
             }
-            if (player.combineNew.itemsCombine.size() == 3 && player.combineNew.itemsCombine.stream().filter(item -> item.isNotNullItem() && item.template.id == 987).count() != 1) {
-                return;
+
+            Selection selection = upgrade.selection();
+            Item equipment = selection.equipment();
+            ItemOption primary = upgrade.primary();
+            ItemOption secondary = upgrade.secondary();
+            if (!equipment.itemOptions.contains(primary)) {
+                equipment.itemOptions.add(primary);
             }
-            Item itemDo = null;
-            Item itemDNC = null;
-            Item itemDBV = null;
-            for (int j = 0; j < player.combineNew.itemsCombine.size(); j++) {
-                if (player.combineNew.itemsCombine.get(j).isNotNullItem()) {
-                    if (player.combineNew.itemsCombine.size() == 3 && player.combineNew.itemsCombine.get(j).template.id == 987) {
-                        itemDBV = player.combineNew.itemsCombine.get(j);
-                        continue;
-                    }
-                    if (player.combineNew.itemsCombine.get(j).template.type < 5) {
-                        itemDo = player.combineNew.itemsCombine.get(j);
-                    } else {
-                        itemDNC = player.combineNew.itemsCombine.get(j);
-                    }
-                }
+            if (secondary != null && !equipment.itemOptions.contains(secondary)) {
+                equipment.itemOptions.add(secondary);
             }
-            if (CombineSystem.isCoupleItemNangCapCheck(itemDo, itemDNC)) {
-                int countDaNangCap = player.combineNew.countDaNangCap;
-                int gold = player.combineNew.goldCombine;
-                short countDaBaoVe = player.combineNew.countDaBaoVe;
-                if (player.inventory.gold < gold) {
-                    Service.gI().sendThongBao(player, "Không đủ vàng để thực hiện");
-                    return;
-                }
-
-                if (itemDNC.quantity < countDaNangCap) {
-                    return;
-                }
-                if (player.combineNew.itemsCombine.size() == 3) {
-                    if (Objects.isNull(itemDBV)) {
-                        return;
-                    }
-                    if (itemDBV.quantity < countDaBaoVe) {
-                        return;
-                    }
-                }
-
-                int level = 0;
-                Item.ItemOption optionLevel = null;
-                for (Item.ItemOption io : itemDo.itemOptions) {
-                    if (io.optionTemplate.id == 72) {
-                        level = io.param;
-                        optionLevel = io;
-                        break;
-                    }
-                }
-                if (level < MAX_LEVEL_ITEM) {
-                    player.inventory.gold -= gold;
-                    Item.ItemOption option = null;
-                    Item.ItemOption option2 = null;
-                    for (Item.ItemOption io : itemDo.itemOptions) {
-                        if (io.optionTemplate.id == 47
-                                || io.optionTemplate.id == 6
-                                || io.optionTemplate.id == 0
-                                || io.optionTemplate.id == 7
-                                || io.optionTemplate.id == 14
-                                || io.optionTemplate.id == 22
-                                || io.optionTemplate.id == 23) {
-                            option = io;
-                        } else if (io.optionTemplate.id == 27
-                                || io.optionTemplate.id == 28) {
-                            option2 = io;
-                        }
-                    }
-                    if (Util.isTrue(player.combineNew.ratioCombine, 100)) {
-                        option.param += (option.param * 10 / 100) < 1 ? 1 : (option.param * 10 / 100);
-                        if (option2 != null) {
-                            option2.param += (option2.param * 10 / 100) < 1 ? 1 : (option2.param * 10 / 100);
-                        }
-                        if (optionLevel == null) {
-                            itemDo.itemOptions.add(new Item.ItemOption(72, 1));
-                        } else {
-                            optionLevel.param++;
-                        }
-                        if (optionLevel != null && optionLevel.param >= 5) {
-                         //   ChatGlobalService.gI().ThongBaoRoiDo(player, "Chúc mừng " + player.name + " vừa nâng cấp " + "thành công " + itemDo.template.name + " lên +" + optionLevel.param);
-                        }
-                        CombineService.gI().sendEffectSuccessCombine(player);
-                        CombineService.gI().baHatMit.npcChat(player, "Chúc mừng con nhé");
-                        if (level == 7) {
-                            BadgesTaskService.updateCountBagesTask(player, ConstTaskBadges.THANH_DAP_DO_7, 1);
-                        }
-                    } else {
-                        if ((level == 2 || level == 4 || level == 6) && (player.combineNew.itemsCombine.size() != 3)) {
-                            option.param -= (option.param * 11 / 100) < 1 ? 1 : (option.param * 11 / 100);
-                            if (option2 != null) {
-                                option2.param -= (option2.param * 11 / 100) < 1 ? 1 : (option2.param * 11 / 100);
-                            }
-                            optionLevel.param--;
-
-                            Item.ItemOption downgradeOption = itemDo.itemOptions.stream()
-                                    .filter(io -> io.optionTemplate.id == 209)
-                                    .findFirst()
-                                    .orElse(null);
-
-                            if (downgradeOption == null) {
-                                itemDo.itemOptions.add(new Item.ItemOption(209, 1));
-                            } else {
-                                downgradeOption.param++;
-                            }
-                        }
-                        CombineService.gI().sendEffectFailCombine(player);
-                        String[] failMessages = {
-                            "Lần này xui thôi, đập tiếp đi!",
-                            "Càng cay, càng phải đập!",
-                            "Bình tĩnh, chưa lên thì mai lên!",
-                            "Thất bại là mẹ thành công!",
-                            "Lại xịt, nhân phẩm đang ngủ à?",
-                            "Đập thế này thì phá sản sớm thôi!",
-                            "Ai đó gọi thầy độ chưa?"
-                        };
-                        String msg = failMessages[Util.nextInt(failMessages.length)];
-                        CombineService.gI().baHatMit.npcChat(player, msg);
-                    }
-                    if (player.combineNew.itemsCombine.size() == 3) {
-                        InventoryService.gI().subQuantityItemsBag(player, itemDBV, countDaBaoVe);
-                    }
-                    InventoryService.gI().subQuantityItemsBag(player, itemDNC, player.combineNew.countDaNangCap);
-                    InventoryService.gI().sendItemBags(player);
-                    Service.gI().sendMoney(player);
-                    CombineService.gI().reOpenItemCombine(player);
-                    player.combineNew.itemsCombine.clear();
-                }
+            player.inventory.gold -= upgrade.gold();
+            InventoryService inventory = InventoryService.gI();
+            inventory.subQuantityItemsBag(player, selection.stone(), upgrade.stones());
+            if (selection.protection() != null) {
+                inventory.subQuantityItemsBag(player, selection.protection(), upgrade.protectionStones());
             }
+
+            CombineService combine = CombineService.gI();
+            if (Util.isTrue(upgrade.chance(), 100)) {
+                primary.param = upgrade.nextPrimary();
+                if (secondary != null) {
+                    secondary.param = upgrade.nextSecondary();
+                }
+                if (upgrade.levelOption() == null) {
+                    equipment.itemOptions.add(new ItemOption(UPGRADE_LEVEL_OPTION, 1));
+                } else {
+                    upgrade.levelOption().param++;
+                }
+                combine.sendEffectSuccessCombine(player);
+                combine.baHatMit.npcChat(player, "Chúc mừng con nhé");
+                if (upgrade.level() == 7) {
+                    BadgesTaskService.updateCountBagesTask(player, ConstTaskBadges.THANH_DAP_DO_7, 1);
+                }
+            } else {
+                if (upgrade.canDowngrade()) {
+                    lowerStat(primary);
+                    if (secondary != null) {
+                        lowerStat(secondary);
+                    }
+                    upgrade.levelOption().param--;
+                    equipment.addOptionParam(DOWNGRADE_COUNT_OPTION, 1);
+                }
+                combine.sendEffectFailCombine(player);
+                combine.baHatMit.npcChat(player, FAIL_MESSAGES[Util.nextInt(FAIL_MESSAGES.length)]);
+            }
+            equipment.info = equipment.getInfo();
+            inventory.sendItemBags(player);
+            Service.gI().sendMoney(player);
+            combine.reOpenItemCombine(player);
+            player.combineNew.itemsCombine.clear();
         }
     }
 
+    static boolean isPrimaryStat(int type, int optionId) {
+        return switch (type) {
+            case 0 -> optionId == 47;
+            case 1 -> optionId == 6 || optionId == 22;
+            case 2 -> optionId == 0;
+            case 3 -> optionId == 7 || optionId == 23;
+            case 4 -> optionId == 14;
+            default -> false;
+        };
+    }
+
+    static boolean isSecondaryStat(int type, int optionId) {
+        return type == 1 && optionId == 27 || type == 3 && optionId == 28;
+    }
+
+    private static Upgrade prepareUpgrade(Player player) {
+        Selection selection = selectedItems(player);
+        Item equipment = selection.equipment();
+        ItemOption levelOption = findOption(equipment.itemOptions, id -> id == UPGRADE_LEVEL_OPTION);
+        int level = levelOption == null ? 0 : levelOption.param;
+        if (level >= CombineService.MAX_LEVEL_ITEM) {
+            throw new IllegalArgumentException("Trang bị của ngươi đã đạt cấp tối đa");
+        }
+        if (level < 0) {
+            throw new IllegalArgumentException("Cấp nâng của trang bị không hợp lệ.");
+        }
+
+        int type = equipment.template.type;
+        ItemOption primary = findOption(equipment.itemOptions, id -> isPrimaryStat(type, id));
+        ItemOption secondary = findOption(equipment.itemOptions, id -> isSecondaryStat(type, id));
+        if (primary == null) {
+            List<ItemOption> defaults = ItemService.gI().getDefaultItemOptions(equipment.template);
+            primary = findOption(defaults, id -> isPrimaryStat(type, id));
+            if (primary == null) {
+                throw new IllegalArgumentException("Trang bị thiếu chỉ số gốc cần nâng cấp.");
+            }
+            applyExistingLevel(primary, level);
+            if (secondary == null) {
+                secondary = findOption(defaults, id -> isSecondaryStat(type, id));
+                if (secondary != null) {
+                    applyExistingLevel(secondary, level);
+                }
+            }
+        }
+
+        return new Upgrade(selection, levelOption, level, primary, secondary, increasedStat(primary),
+                secondary == null ? 0 : increasedStat(secondary));
+    }
+
+    private static Selection selectedItems(Player player) {
+        List<Item> selection = player.combineNew.itemsCombine;
+        if (selection.size() < 2 || selection.size() > 3) {
+            throw new IllegalArgumentException(ITEM_SELECTION_HELP);
+        }
+        Item equipment = null;
+        Item stone = null;
+        Item protection = null;
+        for (Item item : selection) {
+            if (item == null || !item.isNotNullItem() || item.quantity < 1 || !player.inventory.itemsBag.contains(item)) {
+                throw new IllegalArgumentException("Vật phẩm đã thay đổi. Hãy chọn lại trong hành trang.");
+            }
+            int type = item.template.type;
+            if (type >= 0 && type < 5 && equipment == null) {
+                equipment = item;
+            } else if (item.template.id == PROTECTION_STONE && protection == null) {
+                protection = item;
+            } else if (type == 14 && stone == null) {
+                stone = item;
+            } else {
+                throw new IllegalArgumentException(ITEM_SELECTION_HELP);
+            }
+        }
+        if (!CombineSystem.isCoupleItemNangCapCheck(equipment, stone)) {
+            throw new IllegalArgumentException(ITEM_SELECTION_HELP);
+        }
+        return new Selection(equipment, stone, protection);
+    }
+
+    private static ItemOption findOption(List<ItemOption> options, IntPredicate matches) {
+        for (ItemOption option : options) {
+            if (option != null && option.optionTemplate != null && matches.test(option.optionTemplate.id)) {
+                return option;
+            }
+        }
+        return null;
+    }
+
+    private static void applyExistingLevel(ItemOption option, int level) {
+        for (int step = 0; step < level; step++) {
+            option.param = increasedStat(option);
+        }
+    }
+
+    private static int increasedStat(ItemOption option) {
+        long value = option.param + Math.max(1L, option.param * 10L / 100);
+        int id = option.optionTemplate.id;
+        int limit = id == 6 || id == 7 ? Integer.MAX_VALUE : MAX_OPTION_PARAM;
+        if (option.param < 0 || value > limit) {
+            throw new IllegalArgumentException("Chỉ số của trang bị không nằm trong giới hạn nâng cấp.");
+        }
+        return (int) value;
+    }
+
+    private static void lowerStat(ItemOption option) {
+        option.param = (int) Math.max(0L, option.param - Math.max(1L, option.param * 11L / 100));
+    }
+
+    private static String missingRequirement(Upgrade upgrade, long gold) {
+        Selection selection = upgrade.selection();
+        Item stone = selection.stone();
+        if (stone.quantity < upgrade.stones()) {
+            return "Còn thiếu " + (upgrade.stones() - stone.quantity) + " " + stone.template.name;
+        }
+        if (gold < upgrade.gold()) {
+            return "Không đủ vàng để thực hiện";
+        }
+        if (selection.protection() != null && selection.protection().quantity < upgrade.protectionStones()) {
+            return "Còn thiếu " + (upgrade.protectionStones() - selection.protection().quantity) + " đá bảo vệ";
+        }
+        return null;
+    }
+
+    private static String upgradePreview(Upgrade upgrade, long gold) {
+        Selection selection = upgrade.selection();
+        Item equipment = selection.equipment();
+        StringBuilder text = new StringBuilder("|2|Hiện tại ").append(equipment.template.name)
+                .append(" (+").append(upgrade.level()).append(")\n|0|");
+        for (ItemOption option : equipment.itemOptions) {
+            if (option.optionTemplate.id != UPGRADE_LEVEL_OPTION) {
+                text.append(option.getOptionString()).append('\n');
+            }
+        }
+        if (!equipment.itemOptions.contains(upgrade.primary())) {
+            text.append("Sẽ khôi phục chỉ số gốc khi nâng cấp.\n");
+        }
+        text.append("|2|Sau khi nâng cấp (+").append(upgrade.level() + 1).append(")\n|7|")
+                .append(upgrade.primary().optionTemplate.name.replace("#", String.valueOf(upgrade.nextPrimary())));
+        if (upgrade.secondary() != null) {
+            text.append("\n|7|").append(upgrade.secondary().optionTemplate.name
+                    .replace("#", String.valueOf(upgrade.nextSecondary())));
+        }
+        text.append("\n|7|Tỉ lệ thành công: ").append(upgrade.chance()).append("%\n")
+                .append(upgrade.stones() > selection.stone().quantity ? "|7|" : "|1|")
+                .append("Cần ").append(upgrade.stones()).append(' ').append(selection.stone().template.name)
+                .append('\n').append(upgrade.gold() > gold ? "|7|" : "|1|")
+                .append("Cần ").append(Util.numberToMoney(upgrade.gold())).append(" vàng");
+        if (upgrade.canDowngrade()) {
+            text.append("\nNếu thất bại sẽ rớt xuống (+").append(upgrade.level() - 1).append(')');
+        }
+        return text.toString();
+    }
+
+    private record Selection(Item equipment, Item stone, Item protection) {}
+
+    private record Upgrade(Selection selection, ItemOption levelOption, int level, ItemOption primary,
+                           ItemOption secondary, int nextPrimary, int nextSecondary) {
+        int gold() {
+            return CombineSystem.getGoldNangCapDo(level);
+        }
+
+        int stones() {
+            return CombineSystem.getCountDaNangCapDo(level);
+        }
+
+        int protectionStones() {
+            return CombineSystem.getCountDaBaoVe(level);
+        }
+
+        float chance() {
+            return (float) CombineSystem.getTileNangCapDo(level);
+        }
+
+        boolean canDowngrade() {
+            return selection.protection() == null && (level == 2 || level == 4 || level == 6);
+        }
+    }
 }

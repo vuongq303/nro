@@ -96,15 +96,15 @@
     {
       "id": "trang-bi-huy-diet",
       "title": "Đồ Hủy Diệt và cửa hàng Bill",
-      "summary": "Đồ Hủy Diệt cấp 14 có trong dữ liệu cửa hàng Bill. Hộp thoại mua đồ ở Hành tinh Kaio hiện bị lỗi nên chưa thể hoàn tất theo đường chơi thường.",
+      "summary": "Đổi trang bị Hủy Diệt cấp 14 tại cửa hàng Bill ở Hành tinh Kaio khi mặc đủ bộ Thần Linh và mang theo thức ăn.",
       "keywords": ["hủy diệt", "huỷ diệt", "Bill", "Ôsin", "Kaio", "thức ăn", "pudding", "sushi", "650", "662"],
       "steps": [
         "Gặp Thượng Đế ở Thần điện (45) và chọn Đến Kaio để sang Hành tinh Kaio (48), nơi có Bill. Nếu đang ở Thánh địa Kaio (50), gặp Ôsin và chọn Đến Kaio.",
         "Điều kiện của cửa hàng là đang mặc đủ năm món cấp 13 và có ít nhất 99 phần cùng một loại trong túi. Các loại được nhận là Bánh Pudding (663), Xúc xích (664), Kem dâu (665), Mì ly (666) và Sushi (667).",
-        "Giá ghi trong dữ liệu team2026 là áo 800 triệu, quần 1 tỷ, giày 720 triệu, găng hoặc nhẫn 2 tỷ vàng. Mỗi món còn dùng 99 phần thức ăn. Phần cộng chỉ số quay từ 0 đến 15%, với xác suất 1% trúng mức 15%."
+        "Gặp Bill, chọn Nói chuyện rồi OK để mở cửa hàng. Giá theo dữ liệu team2026 là áo 800 triệu, quần 1 tỷ, giày 720 triệu, găng hoặc nhẫn 2 tỷ vàng. Mỗi món còn dùng 99 phần thức ăn."
       ],
       "notes": [
-        "Bill ở Hành tinh Kaio tạo hộp thoại đúng nhưng nút OK không mở được cửa hàng Hủy Diệt trong phiên bản đang xét. Bill ở Hành tinh Bill (154) có chức năng đưa về Thánh địa Kaio.",
+        "Chỉ số món nhận có thể cao hơn chỉ số gốc từ 0 đến 15%, với xác suất 1% trúng mức 15%. Bill ở Hành tinh Bill (154) có chức năng đưa về Thánh địa Kaio.",
         "Quản trị viên có thể cấp mẫu set Hủy Diệt 650–662 để thử tiếp phần Thiên Sứ. Các chỉ số của món được cấp tùy cấu hình lúc tặng và khác kết quả ngẫu nhiên của cửa hàng."
       ],
       "sources": [
@@ -153,7 +153,7 @@
         "Nếu đang ở +2, +4 hoặc +6, thêm một Đá bảo vệ (987) để tránh mất một cấp khi thất bại."
       ],
       "notes": [
-        "Lần nâng thành công tăng khoảng 10% chỉ số được hỗ trợ, tối thiểu 1 điểm. Tối đa +8.",
+        "Lần nâng thành công tăng khoảng 10% chỉ số được hỗ trợ, tối thiểu 1 điểm. Tối đa +8. Nếu món được tặng thiếu chỉ số gốc, thao tác nâng cấp có thể khôi phục dòng đó theo dữ liệu của mẫu trang bị.",
         "Có thể đổi Đá bảo vệ ở Cửa hàng Bang hội của Giu-ma Đầu Bò (153) với giá 1 điểm Capsule Bang. Máy chủ tiêu hao viên đá đã đặt vào mỗi lần thử."
       ],
       "sources": [
@@ -173,7 +173,7 @@
         "Săn ở các bản đồ Cold (105–110). Nhánh rơi đá nâng cấp có tỷ lệ 20% và chọn một trong năm loại đá 220–224.",
         "Mảnh đá vụn (225) rơi từ quái ở các bản đồ thường của ba hành tinh và từ Doanh trại độc nhãn với tỷ lệ 10% ở nhánh tương ứng.",
         "Mua Bình nước phép (226) ở tab Phụ kiện của Uron tại các Trạm tàu vũ trụ (24–26) hoặc Siêu Thị (84). Giá trong dữ liệu team2026 là 10 ngọc.",
-        "Có 10 Mảnh đá vụn, 1 Bình nước phép và 10 triệu vàng, gặp Bà Hạt Mít ở bản đồ 42, 43, 44 hoặc 84, chọn Làm phép Nhập đá. Chọn mảnh vụn trước, bình nước sau."
+        "Có 10 Mảnh đá vụn, 1 Bình nước phép và 10 triệu vàng, gặp Bà Hạt Mít ở bản đồ 42, 43, 44 hoặc 84, chọn Làm phép Nhập đá. Đặt mảnh vụn và bình nước vào ô nguyên liệu theo thứ tự bất kỳ."
       ],
       "notes": [
         "Nhập đá có 80% cơ hội tạo một đá nâng cấp ngẫu nhiên. Lần thất bại vẫn tốn nguyên liệu và vàng."
@@ -196,7 +196,7 @@
         "Chọn thử 1, 10 hoặc 100 lần. Thử nhiều lần sẽ dừng khi mở được một lỗ hoặc khi không còn đủ phí."
       ],
       "notes": [
-        "Tỷ lệ máy chủ từ lỗ đầu đến lỗ 9 là 50%, 20%, 10%, 5%, 1%, 0,7%, 0,5%, 0,1%, 0,1%. Màn hình xác nhận hiện có thể hiển thị con số cao hơn.",
+        "Tỷ lệ hiển thị khi xác nhận từ lỗ đầu đến lỗ 9 là 50%, 20%, 10%, 5%, 1%, 0,7%, 0,5%, 0,1%, 0,1%.",
         "Đục lỗ và ép hiệu ứng là hai thao tác riêng. Hai ô thứ 8 và 9 còn phải qua cường hóa trước khi ép."
       ],
       "sources": [
@@ -255,10 +255,10 @@
       "steps": [
         "Gặp Bà Hạt Mít ở Đảo Kamê (5), chọn Chức năng pha lê, Cường hóa lỗ sao pha lê. Chừa ít nhất một ô trống trong túi.",
         "Đặt trang bị đã mở ít nhất tám lỗ và ép đủ bảy sao đầu, một Hematite (1423) và một Dùi đục (1438). Phí mỗi lần thử là 500 triệu vàng.",
-        "Cường hóa lỗ 8 trước. Khi món đồ đã có chín lỗ và lỗ 8 đã cường hóa, làm tiếp lỗ 9 rồi quay lại menu Ép sao. Món đã mở chín lỗ cần cường hóa đến lỗ 9 để ép các sao cuối."
+        "Cường hóa lỗ 8 trước, sau đó có thể ép sao vào lỗ 8. Khi đã mở lỗ 9 và cường hóa lỗ 8, cường hóa tiếp lỗ 9 trước khi ép sao cuối."
       ],
       "notes": [
-        "Máy chủ mở lỗ 8 chắc chắn khi đủ điều kiện. Lượt cường hóa lỗ 9 có tỷ lệ 25% theo điều kiện kiểm tra, dù NPC hiển thị 50%. Hãy kiểm tra lỗ đã cường hóa trước khi thử thêm lần nữa."
+        "Cường hóa lỗ 8 thành công 100% khi đủ điều kiện. Lỗ 9 có tỷ lệ 25%. NPC kiểm tra điều kiện trước khi trừ vàng và nguyên liệu."
       ],
       "sources": [
         {"label": "Menu Cường hóa lỗ sao pha lê", "path": "src/nro/models/npc_list/BaHatMit.java", "line": 159},
@@ -272,18 +272,17 @@
       "summary": "Đưa cấp nâng và các dòng sao phù hợp từ món cũ sang món Thần Linh cùng loại, cùng hành tinh.",
       "keywords": ["chuyển hóa vàng", "chuyển hóa ngọc", "Lưỡng Long", "Jean", "Zelot", "sang đồ thần", "+4"],
       "steps": [
-        "Gặp Bà Hạt Mít ở Đảo Kamê (5), chọn Chuyển hóa Trang bị, Chuyển hóa Vàng.",
-        "Đặt món gốc từ bậc Lưỡng Long, Jean hoặc Zelot đã nâng ít nhất +4. Đặt tiếp một món Thần Linh cùng loại và hành tinh, chưa có cấp nâng hoặc sao đã ép. Chừa chỗ trống và chuẩn bị 2 tỷ vàng.",
+        "Gặp Bà Hạt Mít ở Đảo Kamê (5), chọn Chuyển hóa Trang bị rồi chọn phí 2 tỷ vàng hoặc 5.000 ngọc xanh.",
+        "Đặt món gốc Lưỡng Long, Jean hoặc Zelot đã nâng ít nhất +4. Nhánh vàng cũng nhận món gốc Thần Linh. Đặt tiếp một món Thần Linh cùng loại và hành tinh, chưa có cấp nâng hoặc sao đã ép.",
         "Kiểm tra dòng được chuyển trong cửa sổ xem trước rồi mới xác nhận. Hai món nguyên liệu được thay bằng món đã chuyển hóa."
       ],
       "notes": [
         "Chỉ số gốc của món nhận được tính lại theo cấp và số lần rớt cấp của món gốc. Một số dòng gốc hoặc dòng đặc biệt bị loại theo công thức.",
-        "Nhánh Chuyển hóa Ngọc hiện hiển thị phí 5.000 ngọc nhưng thao tác thực tế trừ vàng. Chọn Chuyển hóa Vàng để có phí khớp với màn hình."
+        "Kết quả vào ô của món Thần Linh nhận cấp, nên có thể chuyển hóa khi hành trang đầy."
       ],
       "sources": [
         {"label": "Menu Chuyển hóa Trang bị", "path": "src/nro/models/npc_list/BaHatMit.java", "line": 147},
-        {"label": "Điều kiện và kết quả chuyển hóa", "path": "src/nro/models/combine/ChuyenHoaTrangBi_Vang.java", "line": 17},
-        {"label": "Phí thực thi ở nhánh Ngọc", "path": "src/nro/models/combine/ChuyenHoaTrangBi_Ngoc.java", "line": 91}
+        {"label": "Điều kiện và kết quả chuyển hóa", "path": "src/nro/models/combine/ChuyenHoaTrangBi.java", "line": 37}
       ]
     },
     {

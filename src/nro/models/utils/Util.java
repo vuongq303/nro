@@ -1,7 +1,7 @@
 package nro.models.utils;
 
-import nro.models.item.Item;
 import nro.models.boss.Boss_Manager.BossManager;
+import nro.models.combine.CombineSystem;
 import java.text.NumberFormat;
 import java.util.*;
 import nro.models.mob.Mob;
@@ -554,33 +554,8 @@ public class Util {
 
     public static ItemMap spl(Zone zone, int tempId, int quantity, int x, int y, long playerId) {
         ItemMap it = new ItemMap(zone, tempId, quantity, x, y, playerId);
-        int spl = 441;
-        int spl1 = 442;
-        int spl2 = 443;
-        int spl3 = 444;
-        int spl4 = 445;
-        int spl5 = 446;
-        int spl6 = 447;
-        if (spl == tempId) {
-            it.options.add(new Item.ItemOption(95, 5));
-        }
-        if (spl1 == tempId) {
-            it.options.add(new Item.ItemOption(96, 5));
-        }
-        if (spl2 == tempId) {
-            it.options.add(new Item.ItemOption(97, 5));
-        }
-        if (spl3 == tempId) {
-            it.options.add(new Item.ItemOption(99, 3));
-        }
-        if (spl4 == tempId) {
-            it.options.add(new Item.ItemOption(98, 3));
-        }
-        if (spl5 == tempId) {
-            it.options.add(new Item.ItemOption(100, 5));
-        }
-        if (spl6 == tempId) {
-            it.options.add(new Item.ItemOption(101, 5));
+        if (tempId >= 441 && tempId <= 447) {
+            it.options.add(CombineSystem.getBaseCrystalOption(tempId));
         }
         return it;
     }

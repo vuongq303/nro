@@ -220,9 +220,13 @@
               <p id="chosen-gift-restriction" class="small-text" role="status" hidden></p>
               <p id="chosen-item-description" class="small-text item-description" hidden></p>
               <div id="chosen-stat-block" class="chosen-stat-block" hidden>
-                <h3>Chỉ số vật phẩm</h3>
-                <div id="chosen-stats" class="chosen-stats"></div>
-                <p id="chosen-stats-note" class="small-text" hidden></p>
+                <div id="gift-source-field" class="gift-source-field" hidden>
+                  <label for="gift-source">Nguồn vật phẩm</label>
+                  <select id="gift-source" name="source"></select>
+                </div>
+                <h3>Chỉ số quà tặng</h3>
+                <div id="chosen-stats" class="chosen-stats" aria-live="polite"></div>
+                <p id="chosen-stats-note" class="small-text item-description" hidden></p>
               </div>
             </div>
             <label for="recipient-query">Tìm người nhận</label>
@@ -243,9 +247,9 @@
               <label for="quantity">Số lượng</label>
               <input id="quantity" name="quantity" type="number" min="1" max="100" step="1" inputmode="numeric" value="1" required>
             </div>
-            <label for="item-options">Chỉ số quà tặng <span class="small-text">(không bắt buộc)</span></label>
+            <label for="item-options">Chỉnh chỉ số <span class="small-text">(không bắt buộc)</span></label>
             <input id="item-options" name="options" placeholder="47:800 21:15" maxlength="400" autocomplete="off" aria-describedby="option-format">
-            <p id="option-format" class="small-text">Để trống để dùng chỉ số mặc định. Nhập theo dạng ID:giá trị, cách nhau bằng dấu cách để dùng bộ chỉ số khác.</p>
+            <p id="option-format" class="small-text">Nhập ID:giá trị, cách nhau bằng dấu cách. Chỉ số có cùng ID sẽ được sửa, ID mới sẽ được thêm. Các chỉ số còn lại giữ theo nguồn đã chọn.</p>
             <button type="submit" id="give-submit" class="button primary" disabled>Tặng vật phẩm</button>
             <p id="gift-message" class="form-message" role="status" hidden></p>
           </form>

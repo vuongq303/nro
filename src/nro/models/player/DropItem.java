@@ -1,9 +1,9 @@
 package nro.models.player;
 
-import nro.models.item.Item;
 import nro.models.map.ItemMap;
 import nro.models.map.Zone;
 import nro.models.services.InventoryService;
+import nro.models.services.ItemService;
 import nro.models.map.service.ItemMapService;
 import nro.models.services.Service;
 import nro.models.utils.Util;
@@ -31,8 +31,7 @@ public class DropItem {
             int x = Util.nextInt(100, zone.map.mapWidth - 100);
             int y = zone.map.yPhysicInTop(x, 100);
             ItemMap it = new ItemMap(zone, 726, 1, x, y, player.id);
-            it.options.add(new Item.ItemOption(30, 0));
-            it.options.add(new Item.ItemOption(93, 1));
+            it.options.addAll(ItemService.gI().towerRewardOptions());
             Service.gI().dropItemMapForMe(player, it);
         }
     }

@@ -7,12 +7,12 @@ import nro.models.boss.Boss_Manager.BossManager;
 import nro.models.consts.BossStatus;
 import nro.models.consts.ConstPlayer;
 import nro.models.consts.ConstRatio;
-import nro.models.item.Item;
 import nro.models.map.ItemMap;
 import nro.models.matches.PKCommeson;
 import nro.models.player.Player;
 import nro.models.server.ServerNotify;
 import nro.models.services.PlayerService;
+import nro.models.services.ItemService;
 import nro.models.services.Service;
 import nro.models.services.SkillService;
 import nro.models.map.service.ChangeMapService;
@@ -33,9 +33,7 @@ public class NhanBan extends Boss {
     @Override
     public void reward(Player plKill) {
         ItemMap it = new ItemMap(zone, 638, 1, this.location.x, this.location.y, plKill.id);
-        it.options.clear();
-        it.options.add(new Item.ItemOption(93, 30));
-        it.options.add(new Item.ItemOption(30, 0));
+        it.options.addAll(ItemService.gI().cloneRewardOptions());
         Service.gI().dropItemMap(this.zone, it);
     }
 

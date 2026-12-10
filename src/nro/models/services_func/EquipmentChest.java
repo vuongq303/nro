@@ -170,7 +170,24 @@ public final class EquipmentChest {
         return item.gender == player.gender || item.gender == ANY_PLANET;
     }
 
-    private static void receiveReward(Player player, Item chest, Template.ItemTemplate template) {
+    public static boolean hasEquipmentReward(Template.ItemTemplate template) {
+        if (template.type < 0 || template.type > 4 || template.level < 1) {
+            return false;
+        }
+        if (template.id >= FIRST_ANGEL_ITEM && template.id <= LAST_ANGEL_ITEM) {
+            return true;
+        }
+        for (short[] planet : ConstItem.TrangBiKichHoat[template.type]) {
+            for (short id : planet) {
+                if (id == template.id) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    public static Item createReward(Template.ItemTemplate template) {
         ItemService items = ItemService.gI();
         Item reward = items.createNewItem(template.id);
         if (template.type <= 4) {
@@ -180,6 +197,11 @@ public final class EquipmentChest {
             reward.itemOptions.addAll(items.getDefaultItemOptions(template));
         }
         reward.info = reward.getInfo();
+        return reward;
+    }
+
+    private static void receiveReward(Player player, Item chest, Template.ItemTemplate template) {
+        Item reward = createReward(template);
         InventoryService inventory = InventoryService.gI();
         if (!inventory.addItemBag(player, reward)) {
             Service.gI().sendThongBao(player, "Hành trang không đủ chỗ để nhận phần thưởng.");

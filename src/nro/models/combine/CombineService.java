@@ -4,6 +4,8 @@ import nro.models.consts.ConstNpc;
 import nro.models.item.Item;
 import nro.models.item.Item.ItemOption;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 import nro.models.player.Player;
 import nro.models.network.Message;
 import nro.models.npc.Npc;
@@ -84,10 +86,17 @@ public class CombineService {
             return;
         }
         player.combineNew.clearItemCombine();
-        if (index.length > 0) {
-            for (int i = 0; i < index.length; i++) {
-                player.combineNew.itemsCombine.add(player.inventory.itemsBag.get(index[i]));
+        player.combineNew.clearParamCombine();
+        List<Item> bag = player.inventory.itemsBag;
+        boolean[] selected = new boolean[bag.size()];
+        for (int slot : index) {
+            if (slot < 0 || slot >= selected.length || selected[slot]) {
+                player.combineNew.clearItemCombine();
+                player.idMark.setIndexMenu(ConstNpc.IGNORE_MENU);
+                return;
             }
+            selected[slot] = true;
+            player.combineNew.itemsCombine.add(bag.get(slot));
         }
         switch (player.combineNew.typeCombine) {
             case EP_SAO_TRANG_BI:
@@ -97,10 +106,8 @@ public class CombineService {
                 PhaLeHoaTrangBi.showInfoCombine(player);
                 break;
             case CHUYEN_HOA_TRANG_BI_VANG:
-                ChuyenHoaTrangBi_Vang.chuyenHoaTrangBiVang(player);
-                break;
             case CHUYEN_HOA_TRANG_BI_NGOC:
-                ChuyenHoaTrangBi_Ngoc.chuyenHoaTrangBiNgoc(player);
+                ChuyenHoaTrangBi.showInfo(player, player.combineNew.typeCombine == CHUYEN_HOA_TRANG_BI_NGOC);
                 break;
             case PHAN_RA_TRANG_BI_KH:
                 PhanRaTrangBi.showInfoCombine(player);
@@ -179,10 +186,8 @@ public class CombineService {
                 PhaLeHoaTrangBi.phaLeHoa(player);
                 break;
             case CHUYEN_HOA_TRANG_BI_VANG:
-                ChuyenHoaTrangBi_Vang.thucHienChuyenHoa(player);
-                break;
             case CHUYEN_HOA_TRANG_BI_NGOC:
-                ChuyenHoaTrangBi_Ngoc.thucHienChuyenHoa(player);
+                ChuyenHoaTrangBi.transfer(player, player.combineNew.typeCombine == CHUYEN_HOA_TRANG_BI_NGOC);
                 break;
             case PHAN_RA_TRANG_BI_KH:
                 PhanRaTrangBi.ThucHienPhanRa(player);
@@ -560,17 +565,23 @@ public class CombineService {
      * @param player
      */
     public void reOpenItemCombine(Player player) {
+        List<Integer> remainingSlots = new ArrayList<>();
+        List<Item> bag = player.inventory.itemsBag;
+        for (Item item : player.combineNew.itemsCombine) {
+            if (item != null && item.isNotNullItem()) {
+                int slot = bag.indexOf(item);
+                if (slot >= 0 && !remainingSlots.contains(slot)) {
+                    remainingSlots.add(slot);
+                }
+            }
+        }
         Message msg = null;
         try {
             msg = new Message(-81);
             msg.writer().writeByte(REOPEN_TAB_COMBINE);
-            msg.writer().writeByte(player.combineNew.itemsCombine.size());
-            for (Item it : player.combineNew.itemsCombine) {
-                for (int j = 0; j < player.inventory.itemsBag.size(); j++) {
-                    if (it == player.inventory.itemsBag.get(j)) {
-                        msg.writer().writeByte(j);
-                    }
-                }
+            msg.writer().writeByte(remainingSlots.size());
+            for (int slot : remainingSlots) {
+                msg.writer().writeByte(slot);
             }
             player.sendMessage(msg);
         } catch (Exception e) {

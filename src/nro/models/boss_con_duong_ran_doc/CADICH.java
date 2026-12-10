@@ -10,11 +10,11 @@ import nro.models.utils.Functions;
 import nro.models.consts.ConstPlayer;
 import static nro.models.consts.BossType.PHOBANCDRD;
 import nro.models.clan.Clan;
-import nro.models.item.Item;
 import nro.models.map.ItemMap;
 import nro.models.map.Zone;
 import nro.models.player.Player;
 import nro.models.services.EffectSkillService;
+import nro.models.services.ItemService;
 import nro.models.skill.Skill;
 import nro.models.services.Service;
 import nro.models.services.SkillService;
@@ -63,9 +63,7 @@ public class CADICH extends Boss {
         if (Util.isTrue(50, 100)) {
             ItemMap it = new ItemMap(this.zone, 459, 1, this.location.x, this.zone.map.yPhysicInTop(this.location.x,
                     this.location.y - 24), plKill.id);
-            it.options.add(new Item.ItemOption(112, 80));
-            it.options.add(new Item.ItemOption(93, 90));
-            it.options.add(new Item.ItemOption(20, Util.nextInt(10000)));
+            it.options.addAll(ItemService.gI().rollCadichRewardOptions());
             Service.gI().dropItemMap(this.zone, it);
             ItemMap it2 = new ItemMap(this.zone, 706, 1, this.location.x, this.zone.map.yPhysicInTop(this.location.x,
                     this.location.y - 24), plKill.id);

@@ -295,38 +295,51 @@ public class InventoryService {
     }
 
     public Item putItemBody(Player player, Item item) {
-        Item sItem = item;
+        return putItemBody(player, item, false);
+    }
+
+    private Item putItemBody(Player player, Item item, boolean onlyEmpty) {
         if (item == null || !item.isNotNullItem()) {
-            return sItem;
+            return item;
         }
-        byte type = item.getType();
 
-        // Kiểm tra các loại item hợp lệ
-        switch (item.template.type) {
-            case 0, 1, 2, 3, 4, 5, 32, 23, 24, 11, 27, 25 -> {
+        byte type = item.template.type;
+        int index = switch (type) {
+            case 0, 1, 2, 3, 4, 5 -> type;
+            case 32 -> 6;
+            case 27 -> 7;
+            case 11 -> 8;
+            case 23, 24 -> 9;
+            case 25 -> player.isPet ? 8 : 10;
+            default -> -1;
+        };
+        if (index < 0 || item.template.gender < 3 && item.template.gender != player.gender) {
+            sendEquipFailure(player, onlyEmpty, "Trang bị không phù hợp!");
+            return item;
+        }
+
+        List<Item> body = player.inventory.itemsBody;
+        if (onlyEmpty && index < body.size() && body.get(index).isNotNullItem()) {
+            return item;
+        }
+        if (player instanceof Pet pet) {
+            if (type == 23 || type == 24 || type == 27) {
+                sendEquipFailure(player, onlyEmpty, "Đệ tử không thể sử dụng vật phẩm này!");
+                return item;
             }
-            default -> {
-                Service.gI().sendThongBaoOK(player.isPet ? ((Pet) player).master : player, "Trang bị không phù hợp!1");
-                return sItem;
+            if ((type == 11 || type == 25) && pet.typePet != 2 && pet.typePet != 3 && pet.typePet != 4) {
+                sendEquipFailure(player, onlyEmpty, "Chỉ đệ tử vip mới sử dụng được vật phẩm này!");
+                return item;
             }
         }
 
-        // Kiểm tra giới tính của vật phẩm
-        if (item.template.gender < 3 && item.template.gender != player.gender) {
-            Service.gI().sendThongBaoOK(player.isPet ? ((Pet) player).master : player, "Trang bị không phù hợp!");
-            return sItem;
-        }
-
-        // Kiểm tra các vật phẩm có ID đặc biệt
         if (item.getId() == 691 || item.getId() == 692 || item.getId() == 693) {
-            List<Item> itemsBody = player.inventory.itemsBody;
-            if (itemsBody.get(0).isNotNullItem() && itemsBody.get(5).isNotNullItem()) {
-                Service.gI().sendThongBaoOK(player.isPet ? ((Pet) player).master : player, "Vui lòng cởi áo để có thể sử dụng!");
-                return sItem;
+            if (body.size() > 5 && body.get(0).isNotNullItem() && body.get(5).isNotNullItem()) {
+                sendEquipFailure(player, onlyEmpty, "Vui lòng cởi áo để có thể sử dụng!");
+                return item;
             }
         }
 
-        // Kiểm tra yêu cầu sức mạnh
         ItemService.gI().restoreMissingItemOptions(item);
         long powerRequire = item.template.strRequire;
         for (Item.ItemOption io : item.itemOptions) {
@@ -336,71 +349,22 @@ public class InventoryService {
             }
         }
         if (player.nPoint.power < powerRequire) {
-            Service.gI().sendThongBaoOK(player.isPet ? ((Pet) player).master : player, "Sức mạnh không đủ yêu cầu!");
-            return sItem;
+            sendEquipFailure(player, onlyEmpty, "Sức mạnh không đủ yêu cầu!");
+            return item;
         }
         handleOption210(item);
         checkOption231(item);
-        int index = -1;
-        switch (item.template.type) {
-            case 0:
-            case 1:
-            case 2:
-            case 3:
-            case 4:
-            case 5:
-                index = item.template.type;
-                break;
-            case 32:
-                index = 6;
-                break;
-            case 23:
-            case 24:
-                index = 9;
-                break;
-            case 11:
-                index = 8;
-                break;
-            case 27:
-                index = 7;
-                break;
-            case 25:
-                index = player.isPet ? 8 : 10;
-                break;
+        while (body.size() <= index) {
+            body.add(ItemService.gI().createItemNull());
         }
-        if (player.isPet && (item.template.type == 11 || item.template.type == 25)) {
-            Pet pet = (Pet) player;
-            if (pet.type != 2 && pet.type != 3 && pet.type != 4) {
-                Player recipient = pet.master != null ? pet.master : player;
-                Service.gI().sendThongBaoOK(recipient, "Chỉ đệ tử vip mới sử dụng được vật phẩm này!");
-                return sItem;
-            }
+        return body.set(index, item);
+    }
+
+    private void sendEquipFailure(Player player, boolean onlyEmpty, String message) {
+        if (!onlyEmpty) {
+            Player recipient = player instanceof Pet pet && pet.master != null ? pet.master : player;
+            Service.gI().sendThongBaoOK(recipient, message);
         }
-
-        if (player.isPet && (item.template.type == 23 || item.template.type == 24 || item.template.type == 27)) {
-            Player recipient = ((Pet) player).master;
-            if (recipient == null) {
-                recipient = player;
-            }
-            Service.gI().sendThongBaoOK(recipient, "Đệ tử không thể sử dụng vật phẩm này!");
-            return sItem;
-        }
-
-        if (player.isPet) {
-            Pet pet = (Pet) player;
-            while (pet.inventory.itemsBody.size() <= index) {
-                pet.inventory.itemsBody.add(ItemService.gI().createItemNull());
-            }
-        } else {
-            while (player.inventory.itemsBody.size() <= index) {
-                player.inventory.itemsBody.add(ItemService.gI().createItemNull());
-            }
-        }
-
-        sItem = player.inventory.itemsBody.get(index);
-        player.inventory.itemsBody.set(index, item);
-        return sItem;
-
     }
 
     public void itemBagToBody(Player player, int index) {
@@ -424,25 +388,35 @@ public class InventoryService {
         }
         Item item = player.inventory.itemsBody.get(index);
         if (item.isNotNullItem()) {
-            if (index == 12) {
-                Service.gI().sendPetFollow(player, (short) 0);
+            Item replacement = putItemBag(player, item);
+            if (replacement == item) {
+                Service.gI().sendThongBao(player, "Hành trang không còn ô trống.");
+                return;
             }
-            if (index == 7 && !player.isPet && item.template.type != 25) {
-                if (player.newPet != null) {
-                    ChangeMapService.gI().exitMap(player.newPet);
-                    player.newPet.dispose();
-                    player.newPet = null;
-                }
-            }
-            player.inventory.itemsBody.set(index, putItemBag(player, item));
+            player.inventory.itemsBody.set(index, replacement);
+            clearRemovedAppearance(player, index, item);
             sendItemBags(player);
             sendItemBody(player);
             Service.gI().player(player);
-            player.zone.load_Me_To_Another(player);
-            player.zone.load_Another_To_Me(player);
+            var zone = player.zone;
+            if (zone != null) {
+                zone.load_Me_To_Another(player);
+                zone.load_Another_To_Me(player);
+            }
             Service.gI().Send_Caitrang(player);
             Service.gI().sendFlagBag(player);
             Service.gI().point(player);
+        }
+    }
+
+    private void clearRemovedAppearance(Player player, int index, Item item) {
+        if (index == 12) {
+            Service.gI().sendPetFollow(player, (short) 0);
+        }
+        if (index == 7 && !player.isPet && item.template.type != 25 && player.newPet != null) {
+            ChangeMapService.gI().exitMap(player.newPet);
+            player.newPet.dispose();
+            player.newPet = null;
         }
     }
 
@@ -484,7 +458,7 @@ public class InventoryService {
     }
 
     public void itemBoxToBodyOrBag(Player player, int index) {
-        if (index < 0) {
+        if (index < 0 || index >= player.inventory.itemsBox.size()) {
             Service.gI().sendThongBao(player, "Không thể thực hiện");
             return;
         }
@@ -492,26 +466,13 @@ public class InventoryService {
         if (item.isNotNullItem()) {
             boolean done = false;
             if (item.template.type >= 0 && item.template.type <= 5 || item.template.type == 32) {
-                Item itemBody = player.inventory.itemsBody.get(item.template.type == 32 ? 6 : item.template.type);
-                if (!itemBody.isNotNullItem()) {
-                    if (item.template.gender == player.gender || item.template.gender == 3) {
-                        long powerRequire = item.template.strRequire;
-                        for (Item.ItemOption io : item.itemOptions) {
-                            if (io.optionTemplate.id == 21) {
-                                powerRequire = io.param * 1000000000L;
-                                break;
-                            }
-                        }
-                        if (powerRequire <= player.nPoint.power) {
-                            player.inventory.itemsBody.set(item.template.type == 32 ? 6 : item.template.type, item);
-                            player.inventory.itemsBox.set(index, itemBody);
-                            done = true;
-
-                            sendItemBody(player);
-                            Service.gI().point(player);
-                            Service.gI().Send_Caitrang(player);
-                        }
-                    }
+                Item previous = putItemBody(player, item, true);
+                if (previous != item) {
+                    player.inventory.itemsBox.set(index, previous);
+                    done = true;
+                    sendItemBody(player);
+                    Service.gI().point(player);
+                    Service.gI().Send_Caitrang(player);
                 }
             }
             if (!done) {
@@ -559,7 +520,13 @@ public class InventoryService {
         }
         Item item = player.inventory.itemsBody.get(index);
         if (item != null && item.isNotNullItem()) {
-            player.inventory.itemsBody.set(index, putItemBox(player, item));
+            Item replacement = putItemBox(player, item);
+            if (replacement == item) {
+                Service.gI().sendThongBao(player, "Rương đồ không còn ô trống.");
+                return;
+            }
+            player.inventory.itemsBody.set(index, replacement);
+            clearRemovedAppearance(player, index, item);
             sendItemBody(player);
             sendItemBox(player);
             Service.gI().point(player);
@@ -607,8 +574,7 @@ public class InventoryService {
                         msg.writer().writeByte(opId);
                         msg.writer().writeShort(param);
                     } else {
-                        msg.writer().writeByte(item.itemOptions.get(j).optionTemplate.id);
-                        msg.writer().writeShort(item.itemOptions.get(j).param);
+                        item.itemOptions.get(j).writeToClient(msg.writer());
                     }
                 }
             }
@@ -650,8 +616,7 @@ public class InventoryService {
                             msg.writer().writeByte(opId);
                             msg.writer().writeShort(param);
                         } else {
-                            msg.writer().writeByte(itemOption.optionTemplate.id);
-                            msg.writer().writeShort(itemOption.param);
+                            itemOption.writeToClient(msg.writer());
                         }
                     }
                 }
@@ -690,8 +655,7 @@ public class InventoryService {
                             msg.writer().writeByte(opId);
                             msg.writer().writeShort(param);
                         } else {
-                            msg.writer().writeByte(io.optionTemplate.id);
-                            msg.writer().writeShort(io.param);
+                            io.writeToClient(msg.writer());
                         }
                     }
                 }
@@ -1183,19 +1147,14 @@ public class InventoryService {
                 int option210Index = i;
                 item.itemOptions.remove(i);
                 int numberOfOptionsToAdd = io.param;
-                int[] allOptions = {8, 14, 108, 94, 108, 16, 80, 81, 97, 100, 101, 104, 106};
-                List<Integer> selectedOptions = new ArrayList<>();
-                while (selectedOptions.size() < numberOfOptionsToAdd && selectedOptions.size() < allOptions.length) {
-                    int randomIndex = (int) (Math.random() * allOptions.length);
-                    int selectedOption = allOptions[randomIndex];
-                    if (!selectedOptions.contains(selectedOption)) {
-                        selectedOptions.add(selectedOption);
-                    }
-                }
+                // Option 108 has double weight until it is selected.
+                List<Integer> available = new ArrayList<>(List.of(8, 14, 108, 94, 108, 16, 80, 81, 97, 100, 101, 104, 106));
                 List<Item.ItemOption> newOptions = new ArrayList<>();
-                for (int option : selectedOptions) {
+                while (newOptions.size() < numberOfOptionsToAdd && !available.isEmpty()) {
+                    int option = available.get((int) (Math.random() * available.size()));
+                    available.removeIf(candidate -> candidate == option);
                     int newParam = 0;
-                    if (option == 8 || option == 14 || option == 108 || option == 94 || option == 108) {
+                    if (option == 8 || option == 14 || option == 108 || option == 94) {
                         newParam = 3 + (int) (Math.random() * 3);
                     } else if (option == 16 || option == 80 || option == 81 || option == 97 || option == 100 || option == 101 || option == 104) {
                         newParam = 10 + (int) (Math.random() * 16);

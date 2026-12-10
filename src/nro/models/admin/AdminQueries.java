@@ -157,7 +157,10 @@ public final class AdminQueries {
         item.addProperty("iconId", icon < 0 || (icon == 0 && originalName.isEmpty() && description.isEmpty())
                 ? null : Integer.valueOf(icon));
         item.addProperty("powerRequire", rows.getInt("power_require"));
-        item.add("options", AdminItems.previewOptions(id));
+        JsonArray variants = AdminItems.previewVariants(id);
+        item.add("variants", variants);
+        item.add("options", variants.size() == 0 ? new JsonArray()
+                : variants.get(0).getAsJsonObject().getAsJsonArray("options").deepCopy());
         return item;
     }
 

@@ -21,7 +21,7 @@ public class EpSaoTrangBi {
             for (Item item : player.combineNew.itemsCombine) {
                 if (CombineSystem.isTrangBiPhaLeHoa(item)) {
                     trangBi = item;
-                } else if (CombineSystem.isDaPhaLe(item)) {
+                } else if (CombineSystem.isDaPhaLe(item) && item.isNotNullItem() && item.quantity > 0) {
                     daPhaLe = item;
                 }
             }
@@ -42,8 +42,8 @@ public class EpSaoTrangBi {
                     }
                 }
 
-                if (starEmpty <= 9) {
-                    if (star >= 7 && starEmpty >= 8 && !CombineService.gI().CheckSlot(trangBi, starEmpty)) {
+                if (star >= 0 && star < starEmpty && starEmpty <= CombineService.MAX_STAR_ITEM) {
+                    if (!CombineService.gI().CheckSlot(trangBi, star + 1)) {
                         CombineService.gI().baHatMit.createOtherMenu(player, ConstNpc.IGNORE_MENU,
                                 "Cần cường hóa lỗ sao pha lê này trước", "Đóng");
                         return;
@@ -77,24 +77,20 @@ public class EpSaoTrangBi {
 
     public static void epSaoTrangBi(Player player) {
         if (player.combineNew.itemsCombine.size() == 2) {
-            int gem = player.combineNew.gemCombine;
-            if (player.inventory.gem < gem) {
-                Service.gI().sendThongBao(player, "Không đủ ngọc để thực hiện");
-                return;
-            }
-
             Item trangBi = null;
             Item daPhaLe = null;
 
             for (Item item : player.combineNew.itemsCombine) {
                 if (CombineSystem.isTrangBiPhaLeHoa(item)) {
                     trangBi = item;
-                } else if (CombineSystem.isDaPhaLe(item)) {
+                } else if (CombineSystem.isDaPhaLe(item) && item.isNotNullItem() && item.quantity > 0) {
                     daPhaLe = item;
                 }
             }
 
-            if (trangBi == null || daPhaLe == null) {
+            if (trangBi == null || daPhaLe == null || !player.inventory.itemsBag.contains(trangBi)
+                    || !player.inventory.itemsBag.contains(daPhaLe)) {
+                Service.gI().sendThongBao(player, "Trang bị hoặc đá pha lê không còn trong hành trang.");
                 return;
             }
 
@@ -111,12 +107,12 @@ public class EpSaoTrangBi {
                 }
             }
 
-            if (star >= starEmpty) {
+            if (star < 0 || star >= starEmpty || starEmpty > CombineService.MAX_STAR_ITEM) {
                 Service.gI().sendThongBao(player, "Không thể ép sao cao hơn lỗ");
                 return;
             }
 
-            if (star >= 7 && starEmpty >= 8 && !CombineService.gI().CheckSlot(trangBi, starEmpty)) {
+            if (!CombineService.gI().CheckSlot(trangBi, star + 1)) {
                 Service.gI().sendThongBao(player, "Cần cường hóa lỗ sao pha lê này trước");
                 return;
             }
@@ -124,6 +120,11 @@ public class EpSaoTrangBi {
             ItemOption effect = CombineSystem.getCrystalOption(daPhaLe);
             if (effect == null) {
                 Service.gI().sendThongBao(player, "Đá pha lê này chưa có hiệu ứng.");
+                return;
+            }
+            int gem = CombineSystem.getGemEpSao(star);
+            if (player.inventory.gem < gem) {
+                Service.gI().sendThongBao(player, "Không đủ ngọc để thực hiện");
                 return;
             }
             player.inventory.subGem(gem);

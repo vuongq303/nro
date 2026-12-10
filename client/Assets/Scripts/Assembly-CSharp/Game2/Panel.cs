@@ -10147,7 +10147,7 @@ else
                 Item item2 = (Item)p;
                 for (int i = 0; i < GameCanvas.panel.vItemCombine.size(); i++)
                 {
-                    if (((Item)GameCanvas.panel.vItemCombine.elementAt(i)).template.id == item2.template.id)
+                    if (((Item)GameCanvas.panel.vItemCombine.elementAt(i)).indexUI == item2.indexUI)
                     {
                         GameCanvas.startOKDlg(mResources.already_has_item);
                         return;

@@ -1,6 +1,5 @@
 package nro.models.mob_bigboss;
 
-import nro.models.item.Item.ItemOption;
 import nro.models.map.ItemMap;
 import nro.models.mob.BigBoss;
 import nro.models.mob.Mob;
@@ -98,7 +97,7 @@ public class Hirudegarn extends BigBoss {
                 ItemMap it = new ItemMap(this.zone, 1795, 1, this.location.x,
                         this.zone.map.yPhysicInTop(this.location.x, this.location.y - 24), -1);
 
-                it.options.add(new ItemOption(250, 0));
+                it.options.addAll(ItemService.gI().energyJarOptions());
 
                 Service.gI().dropItemMap(this.zone, it);
             }
@@ -108,10 +107,7 @@ public class Hirudegarn extends BigBoss {
                 short idItem = possibleIds[Util.nextInt(possibleIds.length)];
                 ItemMap it = new ItemMap(this.zone, idItem, 1, this.location.x,
                         this.zone.map.yPhysicInTop(this.location.x, this.location.y - 24), -1);
-                ItemMap itemWithOptions = ItemService.gI().randDoTL(this.zone, 1, this.location.x,
-                        this.zone.map.yPhysicInTop(this.location.x, this.location.y - 24), -1);
-                it.options.clear();
-                it.options.addAll(itemWithOptions.options);
+                it.options.addAll(ItemService.gI().rollDivineDropOptions(idItem, false));
                 Service.gI().dropItemMap(this.zone, it);
 
             }

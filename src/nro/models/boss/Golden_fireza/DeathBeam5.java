@@ -6,7 +6,6 @@ import nro.models.boss.BossID;
 import nro.models.consts.BossStatus;
 import nro.models.boss.BossesData;
 import static nro.models.consts.BossType.SKILLSUMMONED;
-import nro.models.item.Item;
 import java.util.List;
 import nro.models.map.ItemMap;
 import nro.models.player.Player;
@@ -38,11 +37,7 @@ public class DeathBeam5 extends Boss {
         plKill.event.addEventPoint(diem);
         Service.gI().sendThongBao(plKill, "+5 Point");
         ItemMap CaiTrangFideVang = new ItemMap(zone, 629,1, this.location.x + Util.nextInt(-50, 50), this.zone.map.yPhysicInTop(this.location.x, this.location.y - 24), plKill.id);
-        CaiTrangFideVang.options.add(new Item.ItemOption(30, 1));
-        CaiTrangFideVang.options.add(new Item.ItemOption(50, 20));
-        CaiTrangFideVang.options.add(new Item.ItemOption(77, 20));
-        CaiTrangFideVang.options.add(new Item.ItemOption(103, 20));
-        CaiTrangFideVang.options.add(new Item.ItemOption(93, 20));
+        CaiTrangFideVang.options.addAll(ItemService.gI().goldenFriezaCostumeOptions());
         Service.gI().dropItemMap(this.zone, CaiTrangFideVang);
     }
     @Override

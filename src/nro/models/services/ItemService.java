@@ -33,6 +33,24 @@ public class ItemService {
     private static final int ANGEL_DAMAGE_MIN = 10_350;
     private static final int ANGEL_MP_MIN = 90;
     private static final int ANGEL_CRIT_MIN = 18;
+    private static final int ENERGY_JAR_ID = 1795;
+    private static final int KILIS_OPTION_ID = 250;
+    private static final int[][] BOSS_STARRED_TEMPLATES = {
+        {230, 231, 232, 234, 235, 236, 238, 239, 240, 242, 243, 244, 246, 247, 248, 250, 251, 252,
+            266, 267, 268, 270, 271, 272, 274, 275, 276},
+        {254, 255, 256, 258, 259, 260, 262, 263, 264, 278, 279, 280}
+    };
+    private static final int[][][] MOB_ACTIVATION_TEMPLATES = {
+        {{0, 33}, {1, 41}, {2, 49}}, {{6, 35}, {7, 43}, {8, 51}}, {{27, 30}, {28, 47}, {29, 55}},
+        {{21, 24}, {22, 46}, {23, 53}}, {{12, 57}, {12, 57}, {12, 57}}
+    };
+    private static final int[][][] MOB_STARRED_TEMPLATES = {
+        {{3, 34, 136, 137, 138, 139}, {4, 42, 152, 153, 154, 155}, {5, 50, 168, 169, 170, 171}},
+        {{37, 38, 144, 145, 146, 147}, {25, 45, 160, 161, 162, 163}, {26, 54, 176, 177, 178, 179}},
+        {{9, 36, 140, 141, 142, 143}, {10, 44, 156, 157, 158, 159}, {11, 52, 172, 173, 174, 175}},
+        {{39, 40, 148, 149, 150, 151}, {31, 48, 164, 165, 166, 167}, {32, 56, 180, 181, 182, 183}},
+        {{58, 59, 184, 185, 186, 187}, {58, 59, 184, 185, 186, 187}, {58, 59, 184, 185, 186, 187}}
+    };
 
     private static ItemService i;
 
@@ -670,27 +688,129 @@ public class ItemService {
     }
 
     public List<Item.ItemOption> getListOptionItemShop(short id) {
-        List<Item.ItemOption> list = new ArrayList<>();
-        Manager.SHOPS.forEach(shop -> shop.tabShops.forEach(tabShop -> tabShop.itemShops.forEach(itemShop -> {
-            if (itemShop.temp.id == id && list.isEmpty()) {
-                list.addAll(itemShop.options);
+        for (Shop shop : Manager.SHOPS) {
+            for (TabShop tab : shop.tabShops) {
+                for (ItemShop item : tab.itemShops) {
+                    if (item.temp.id == id && !item.options.isEmpty()) {
+                        return item.options.stream().map(ItemOption::new).collect(Collectors.toCollection(ArrayList::new));
+                    }
+                }
             }
-        })));
-        return list;
+        }
+        return new ArrayList<>();
+    }
+
+    public ItemMap rollBossStarredDrop(Zone zone, int x, int y, long ownerId) {
+        int group = Util.nextInt(1, 100) <= 70 ? 0 : 1;
+        int[] ids = BOSS_STARRED_TEMPLATES[group];
+        int itemId = ids[Util.nextInt(ids.length)];
+        List<ItemOption> options = rollBossStarredOptions(itemId);
+        ItemMap drop = new ItemMap(zone, itemId, 1, x, y, ownerId);
+        drop.options.addAll(options);
+        return drop;
+    }
+
+    public boolean isBossStarredEquipment(int itemId) {
+        return Arrays.stream(BOSS_STARRED_TEMPLATES).flatMapToInt(Arrays::stream).anyMatch(id -> id == itemId);
+    }
+
+    public List<ItemOption> rollBossStarredOptions(int itemId) {
+        List<ItemOption> options = getListOptionItemShop((short) itemId);
+        for (ItemOption option : options) {
+            option.param = (int) ((long) option.param * Util.nextInt(100, 115) / 100.0);
+        }
+        int roll = Util.nextInt(1, 100);
+        int slots = roll <= 80 ? Util.nextInt(1, 3) : roll <= 97 ? Util.nextInt(4, 5) : 6;
+        options.add(new ItemOption(107, slots));
+        return options;
+    }
+
+    public List<ItemOption> rollBabyCostumeOptions() {
+        return List.of(
+                new ItemOption(50, Util.nextInt(30, 40)),
+                new ItemOption(77, Util.nextInt(30, 40)),
+                new ItemOption(103, Util.nextInt(30, 40)),
+                new ItemOption(94, Util.nextInt(10, 20)),
+                new ItemOption(5, Util.nextInt(10, 20)),
+                new ItemOption(204, Util.nextInt(10, 20)),
+                new ItemOption(30, 0),
+                new ItemOption(93, Util.nextInt(2, 5)));
+    }
+
+    public List<ItemOption> goldenFriezaCostumeOptions() {
+        return List.of(new ItemOption(30, 1), new ItemOption(50, 20), new ItemOption(77, 20),
+                new ItemOption(103, 20), new ItemOption(93, 20));
+    }
+
+    public List<ItemOption> rollMatTroiRewardOptions() {
+        return List.of(new ItemOption(50, Util.nextInt(7, 10)), new ItemOption(77, Util.nextInt(7, 10)),
+                new ItemOption(103, Util.nextInt(7, 10)), new ItemOption(30, 0), new ItemOption(93, Util.nextInt(2, 5)));
+    }
+
+    public int destronGasCostumeBase(int level) {
+        return level > 110 ? 26 : Math.max(3, 14 + level / 10);
+    }
+
+    public List<ItemOption> rollDestronGasCostumeOptions(int itemId, int level) {
+        int secondaryOption = switch (itemId) {
+            case 729 -> 5;
+            case 738 -> 94;
+            default -> throw new IllegalArgumentException("Mã cải trang Khí Gas không hợp lệ.");
+        };
+        int base = destronGasCostumeBase(level);
+        int days = Math.min(21, Util.nextInt(3, base));
+        return List.of(
+                new ItemOption(50, base + Util.nextInt(8, 11)),
+                new ItemOption(77, base + Util.nextInt(8, 11)),
+                new ItemOption(103, base + Util.nextInt(8, 11)),
+                new ItemOption(secondaryOption, base + Util.nextInt(0, 3)),
+                new ItemOption(93, days),
+                new ItemOption(30, 0));
+    }
+
+    public List<ItemOption> rollFestivalCostumeOptions(int itemId) {
+        int minStats = switch (itemId) {
+            case 421, 422 -> 15;
+            case 2123, 2124 -> 10;
+            default -> throw new IllegalArgumentException("Mã cải trang sự kiện không hợp lệ.");
+        };
+        List<ItemOption> options = new ArrayList<>();
+        options.add(new ItemOption(77, Util.nextInt(minStats, 20)));
+        options.add(new ItemOption(103, Util.nextInt(minStats, 20)));
+        options.add(new ItemOption(50, Util.nextInt(minStats, 20)));
+        options.add(new ItemOption(94, Util.nextInt(1, 10)));
+        switch (itemId) {
+            case 421 -> {
+                options.add(new ItemOption(95, Util.nextInt(1, 15)));
+                if (Util.isTrue(1, 15)) {
+                    options.add(new ItemOption(116, 0));
+                }
+            }
+            case 422 -> options.add(new ItemOption(14, Util.nextInt(2, 5)));
+            case 2123, 2124 -> options.add(new ItemOption(14, Util.nextInt(1, 10)));
+        }
+        options.add(new ItemOption(154, 0));
+        options.add(new ItemOption(93, Util.nextInt(1, 15)));
+        return options;
+    }
+
+    public List<ItemOption> energyJarOptions() {
+        return List.of(new ItemOption(KILIS_OPTION_ID, 0));
+    }
+
+    public List<ItemOption> rollCadichRewardOptions() {
+        return List.of(new ItemOption(112, 80), new ItemOption(93, 90), new ItemOption(20, Util.nextInt(10000)));
+    }
+
+    public List<ItemOption> cloneRewardOptions() {
+        return List.of(new ItemOption(93, 30), new ItemOption(30, 0));
+    }
+
+    public List<ItemOption> towerRewardOptions() {
+        return List.of(new ItemOption(30, 0), new ItemOption(93, 1));
     }
 
     public int randTempItemDoSao(int gender) {
-        // Mảng chứa các item theo từng loại (type)
-        int[][] ao = {{3, 34, 136, 137, 138, 139}, {4, 42, 152, 153, 154, 155}, {5, 50, 168, 169, 170, 171}};
-        int[][] quan = {{9, 36, 140, 141, 142, 143}, {10, 44, 156, 157, 158, 159}, {11, 52, 172, 173, 174, 175}};
-        int[][] gang = {{37, 38, 144, 145, 146, 147}, {25, 45, 160, 161, 162, 163}, {26, 54, 176, 177, 178, 179}};
-        int[][] giay = {{39, 40, 148, 149, 150, 151}, {31, 48, 164, 165, 166, 167}, {32, 56, 180, 181, 182, 183}};
-        int[][] rada = {{58, 59, 184, 185, 186, 187}, {58, 59, 184, 185, 186, 187}, {58, 59, 184, 185, 186, 187}};
-        int[][][] item = {ao, gang, quan, giay, rada};
-
-        // Khởi tạo đối tượng Random
-        Random random = new Random();
-
         // Xác định type
         int type;
         if (Util.isTrue(10, 100)) {
@@ -705,16 +825,11 @@ public class ItemService {
             type = 2; // quan
         }
 
-        // Lấy chỉ số ngẫu nhiên từ 0 đến 5 bằng Random
-        int index = random.nextInt(6); // Lấy giá trị ngẫu nhiên từ 0 đến 5
-
-        // Trả về phần tử tương ứng
-        return item[type][gender][index];
+        int[] items = MOB_STARRED_TEMPLATES[type][gender];
+        return items[Util.nextInt(items.length)];
     }
 
     public int randTempItemKichHoat(int gender) {
-        int[][][] items = {{{0, 33}, {1, 41}, {2, 49}}, {{6, 35}, {7, 43}, {8, 51}}, {{27, 30}, {28, 47}, {29, 55}}, {{21, 24}, {22, 46}, {23, 53}}, {{12, 57}, {12, 57}, {12, 57}}};
-
         int type;
         if (Util.isTrue(10, 100)) {
             type = 4; // rada
@@ -728,18 +843,42 @@ public class ItemService {
             type = 2; // giay
         }
 
-        return items[type][gender][Util.nextInt(2)];
+        return MOB_ACTIVATION_TEMPLATES[type][gender][Util.nextInt(2)];
+    }
+
+    public boolean isMobActivationDropTemplate(int itemId, int gender) {
+        return gender >= 0 && gender <= ConstPlayer.XAYDA && Arrays.stream(MOB_ACTIVATION_TEMPLATES)
+                .flatMapToInt(byGender -> Arrays.stream(byGender[gender])).anyMatch(id -> id == itemId);
+    }
+
+    public List<ItemOption> rollMobActivationOptions(int itemId, int gender) {
+        List<ItemOption> options = getListOptionItemShop((short) itemId);
+        for (int optionId : randOptionItemKichHoat(gender)) {
+            if (optionId > 0) {
+                options.add(new ItemOption(optionId, 0));
+            }
+        }
+        options.add(new ItemOption(30, 0));
+        return options;
+    }
+
+    public boolean isMobStarredDropTemplate(int itemId) {
+        return Arrays.stream(MOB_STARRED_TEMPLATES).flatMap(Arrays::stream).flatMapToInt(Arrays::stream)
+                .anyMatch(id -> id == itemId);
+    }
+
+    public ItemOption rollMobStarSlots(boolean starterGear) {
+        int roll = Util.nextInt(100);
+        return new ItemOption(107, roll < (starterGear ? 60 : 50) ? 1 : roll < 90 ? 2 : 3);
+    }
+
+    public List<ItemOption> rollMobStarredOptions(int itemId, boolean starterGear) {
+        List<ItemOption> options = getListOptionItemShop((short) itemId);
+        options.add(rollMobStarSlots(starterGear));
+        return options;
     }
 
     public int randDoSao(int gender) {
-        int[][][] items = {
-            {{0, 33}, {1, 41}, {2, 49}},
-            {{6, 35}, {7, 43}, {8, 51}},
-            {{27, 30}, {28, 47}, {29, 55}},
-            {{21, 24}, {22, 46}, {23, 53}},
-            {{12, 57}, {12, 57}, {12, 57}}
-        };
-
         int rand = Util.nextInt(100);
 
         int type;
@@ -755,7 +894,7 @@ public class ItemService {
             type = 3; // găng (22.5%)
         }
 
-        return items[type][gender][Util.nextInt(2)];
+        return MOB_ACTIVATION_TEMPLATES[type][gender][Util.nextInt(2)];
     }
 
     public int[] randOptionItemKichHoat(int gender) {
@@ -860,13 +999,17 @@ public class ItemService {
     }
 
     public List<ItemOption> getDefaultItemOptions(Template.ItemTemplate template) {
+        return getDefaultItemOptions(template, true);
+    }
+
+    public List<ItemOption> getDefaultItemOptions(Template.ItemTemplate template, boolean includeShop) {
         int itemId = template.id;
         if (itemId == ConstItem.RUONG_GO) {
             return List.of(new ItemOption(ConstItem.WOOD_CHEST_LEVEL_OPTION, ConstItem.DEFAULT_GIFT_WOOD_CHEST_LEVEL),
                     new ItemOption(30, 0));
         }
-        if (itemId == 1795) {
-            return List.of(new ItemOption(250, 0));
+        if (itemId == ENERGY_JAR_ID) {
+            return energyJarOptions();
         }
         ItemOption crystal = CombineSystem.getBaseCrystalOption(itemId);
         if (crystal != null) {
@@ -881,11 +1024,13 @@ public class ItemService {
         if (itemId >= 1048 && itemId <= 1062) {
             return getBaseAngelEquipmentOptions(template);
         }
-        for (Shop shop : Manager.SHOPS) {
-            for (TabShop tab : shop.tabShops) {
-                for (ItemShop entry : tab.itemShops) {
-                    if (entry.temp.id == itemId && entry.options.stream().anyMatch(ItemService::isConfiguredOption)) {
-                        return entry.options.stream().map(ItemOption::new).toList();
+        if (includeShop) {
+            for (Shop shop : Manager.SHOPS) {
+                for (TabShop tab : shop.tabShops) {
+                    for (ItemShop entry : tab.itemShops) {
+                        if (entry.temp.id == itemId && entry.options.stream().anyMatch(ItemService::isConfiguredOption)) {
+                            return entry.options.stream().map(ItemOption::new).toList();
+                        }
                     }
                 }
             }
@@ -955,7 +1100,21 @@ public class ItemService {
     }
 
     public void restoreMissingItemOptions(Item item) {
-        if (item == null || !item.isNotNullItem() || item.itemOptions.stream().anyMatch(ItemService::isConfiguredOption)) {
+        if (item == null || !item.isNotNullItem()) {
+            return;
+        }
+        if (item.template.id == 746 && item.itemOptions.stream().anyMatch(option ->
+                option != null && option.optionTemplate != null && option.optionTemplate.id == 73)) {
+            return;
+        }
+        if (item.template.id == ENERGY_JAR_ID && item.itemOptions.stream().noneMatch(option ->
+                isConfiguredOption(option) && option.optionTemplate.id == KILIS_OPTION_ID)) {
+            item.itemOptions.removeIf(option -> !isConfiguredOption(option));
+            item.itemOptions.addAll(energyJarOptions());
+            item.info = item.getInfo();
+            return;
+        }
+        if (item.itemOptions.stream().anyMatch(ItemService::isConfiguredOption)) {
             return;
         }
         List<ItemOption> options = getDefaultItemOptions(item.template);
@@ -1001,88 +1160,59 @@ public class ItemService {
     }
 
     public ItemMap randDoTL(Zone zone, int quantity, int x, int y, long id) {
-        short idTempTL;
-        short[] ao = {555, 557, 559};
-        short[] quan = {556, 558, 560};
-        short[] gang = {562, 564, 566};
-        short[] giay = {563, 565, 567};
-        short[] nhan = {561};
-        short[] options = {86, 87};
-        /// Lựa chọn ngẫu nhiên trang bị
-        if (Util.isTrue(10, 100)) {  // Nhẫn (10%)
-            idTempTL = nhan[0];
-        } else if (Util.isTrue(25, 100)) {  // Găng tay (15%)
-            idTempTL = gang[Util.nextInt(3)];
-        } else if (Util.isTrue(45, 100)) {  // Quần (20%)
-            idTempTL = quan[Util.nextInt(3)];
-        } else if (Util.isTrue(75, 100)) {  // Áo (30%)
-            idTempTL = ao[Util.nextInt(3)];
-        } else {  // Giày (25%)
-            idTempTL = giay[Util.nextInt(3)];
-        }
-
-        int tiLe = Util.nextInt(100, 115);
-        List<ItemOption> itemoptions = new ArrayList<>(divineEquipmentStats(idTempTL, tiLe));
-        if (idTempTL != 561 && tiLe > 100 && !itemoptions.isEmpty()) {
-            itemoptions.add(new ItemOption(206, tiLe - 100));
-        }
-
-        if (Util.isTrue(30, 100)) {
-            if (Util.isTrue(70, 100)) {
-                itemoptions.add(new ItemOption(options[Util.nextInt(options.length)], 0));
-            }
-        }
-
-        itemoptions.add(new ItemOption(21, Util.nextInt(15, 17)));
-        ItemMap it = new ItemMap(zone, idTempTL, quantity, x, y, id);
-        it.options.clear();
-        it.options.addAll(itemoptions);
-        return it;
+        short itemId = rollDivineDropTemplateId();
+        List<ItemOption> options = rollDivineDropOptions(itemId, false);
+        ItemMap drop = new ItemMap(zone, itemId, quantity, x, y, id);
+        drop.options.addAll(options);
+        return drop;
     }
 
     public ItemMap randDoTLBoss(Zone zone, int quantity, int x, int y, long id) {
-        short idTempTL;
-        short[] ao = {555, 557, 559};
-        short[] quan = {556, 558, 560};
-        short[] gang = {562, 564, 566};
-        short[] giay = {563, 565, 567};
-        short[] nhan = {561};
-        short[] options = {86, 87};
-        /// Lựa chọn ngẫu nhiên trang bị
-        if (Util.isTrue(10, 100)) {  // Nhẫn (10%)
-            idTempTL = nhan[0];
-        } else if (Util.isTrue(25, 100)) {  // Găng tay (15%)
-            idTempTL = gang[Util.nextInt(3)];
-        } else if (Util.isTrue(45, 100)) {  // Quần (20%)
-            idTempTL = quan[Util.nextInt(3)];
-        } else if (Util.isTrue(75, 100)) {  // Áo (30%)
-            idTempTL = ao[Util.nextInt(3)];
-        } else {  // Giày (25%)
-            idTempTL = giay[Util.nextInt(3)];
+        short itemId = rollDivineDropTemplateId();
+        List<ItemOption> options = rollDivineDropOptions(itemId, true);
+        ItemMap drop = new ItemMap(zone, itemId, quantity, x, y, id);
+        drop.options.addAll(options);
+        return drop;
+    }
+
+    private static short rollDivineDropTemplateId() {
+        if (Util.isTrue(10, 100)) {
+            return 561;
         }
-
-        int tiLe = Util.nextInt(100, 115);
-        List<ItemOption> itemoptions = new ArrayList<>(divineEquipmentStats(idTempTL, tiLe));
-        if (idTempTL != 561 && tiLe > 100 && !itemoptions.isEmpty()) {
-            itemoptions.add(new ItemOption(207, tiLe - 100));
+        short[] ids;
+        if (Util.isTrue(25, 100)) {
+            ids = new short[]{562, 564, 566};
+        } else if (Util.isTrue(45, 100)) {
+            ids = new short[]{556, 558, 560};
+        } else if (Util.isTrue(75, 100)) {
+            ids = new short[]{555, 557, 559};
+        } else {
+            ids = new short[]{563, 565, 567};
         }
+        return ids[Util.nextInt(ids.length)];
+    }
 
-        if (Util.isTrue(30, 100)) {
-            itemoptions.add(new ItemOption(options[Util.nextInt(options.length)], 0));
+    public List<ItemOption> rollDivineDropOptions(int itemId, boolean fromBoss) {
+        int quality = Util.nextInt(100, 115);
+        List<ItemOption> options = new ArrayList<>(divineEquipmentStats(itemId, quality));
+        if (itemId != 561 && quality > 100 && !options.isEmpty()) {
+            options.add(new ItemOption(fromBoss ? 207 : 206, quality - 100));
         }
-
-        // Thêm chỉ số mặc định
-        itemoptions.add(new ItemOption(21, Util.nextInt(15, 17)));
-
-        // Tạo ItemMap và trả về
-        ItemMap it = new ItemMap(zone, idTempTL, quantity, x, y, id);
-        it.options.clear();
-        it.options.addAll(itemoptions);
-        return it;
+        if (Util.isTrue(30, 100) && (fromBoss || Util.isTrue(70, 100))) {
+            options.add(new ItemOption(86 + Util.nextInt(2), 0));
+        }
+        options.add(new ItemOption(21, Util.nextInt(15, 17)));
+        return options;
     }
 
     public Item DoThienSu(int itemId, int gender) {
-        Item dots = createItemSetKichHoat(itemId, 1);
+        Item item = createItemSetKichHoat(itemId, 1);
+        item.itemOptions.addAll(rollAngelEquipmentOptions(itemId, gender));
+        return item;
+    }
+
+    public List<ItemOption> rollAngelEquipmentOptions(int itemId, int gender) {
+        List<ItemOption> options = new ArrayList<>();
         List<Integer> ao = Arrays.asList(1048, 1049, 1050);
         List<Integer> quan = Arrays.asList(1051, 1052, 1053);
         List<Integer> gang = Arrays.asList(1054, 1055, 1056);
@@ -1090,44 +1220,70 @@ public class ItemService {
         List<Integer> nhan = Arrays.asList(1060, 1061, 1062);
         //áo
         if (ao.contains(itemId)) {
-            dots.itemOptions.add(new ItemOption(47, Util.highlightsItem(gender == 2, new Random().nextInt(1201) + ANGEL_ARMOR_MIN))); // áo từ 2800-4000 giáp
+            options.add(new ItemOption(47, Util.highlightsItem(gender == 2, new Random().nextInt(1201) + ANGEL_ARMOR_MIN))); // áo từ 2800-4000 giáp
         }
         //quần
         if (Util.isTrue(80, 100)) {
             if (quan.contains(itemId)) {
-                dots.itemOptions.add(new ItemOption(22, Util.highlightsItem(gender == 0, new Random().nextInt(11) + ANGEL_HP_MIN))); // hp 120k-130k
+                options.add(new ItemOption(22, Util.highlightsItem(gender == 0, new Random().nextInt(11) + ANGEL_HP_MIN))); // hp 120k-130k
             }
         } else {
             if (quan.contains(itemId)) {
-                dots.itemOptions.add(new ItemOption(22, Util.highlightsItem(gender == 0, new Random().nextInt(21) + 130))); // hp 130-150k 15%
+                options.add(new ItemOption(22, Util.highlightsItem(gender == 0, new Random().nextInt(21) + 130))); // hp 130-150k 15%
             }
         }
         //găng
         if (Util.isTrue(80, 100)) {
             if (gang.contains(itemId)) {
-                dots.itemOptions.add(new ItemOption(0, Util.highlightsItem(gender == 2, new Random().nextInt(651) + ANGEL_DAMAGE_MIN))); // 9350-10000
+                options.add(new ItemOption(0, Util.highlightsItem(gender == 2, new Random().nextInt(651) + ANGEL_DAMAGE_MIN))); // 9350-10000
             }
         } else {
             if (gang.contains(itemId)) {
-                dots.itemOptions.add(new ItemOption(0, Util.highlightsItem(gender == 2, new Random().nextInt(1001) + 10500))); // gang 15% 10-11k -xayda 12k1
+                options.add(new ItemOption(0, Util.highlightsItem(gender == 2, new Random().nextInt(1001) + 10500))); // gang 15% 10-11k -xayda 12k1
             }
         }
         //giày
         if (Util.isTrue(80, 100)) {
             if (giay.contains(itemId)) {
-                dots.itemOptions.add(new ItemOption(23, Util.highlightsItem(gender == 1, new Random().nextInt(21) + ANGEL_MP_MIN))); // ki 90-110k
+                options.add(new ItemOption(23, Util.highlightsItem(gender == 1, new Random().nextInt(21) + ANGEL_MP_MIN))); // ki 90-110k
             }
         } else {
             if (giay.contains(itemId)) {
-                dots.itemOptions.add(new ItemOption(23, Util.highlightsItem(gender == 1, new Random().nextInt(21) + 110))); // ki 110-130k
+                options.add(new ItemOption(23, Util.highlightsItem(gender == 1, new Random().nextInt(21) + 110))); // ki 110-130k
             }
         }
         if (nhan.contains(itemId)) {
-            dots.itemOptions.add(new ItemOption(14, Util.highlightsItem(gender == 1, new Random().nextInt(3) + ANGEL_CRIT_MIN))); // nhẫn 18-20%
+            options.add(new ItemOption(14, Util.highlightsItem(gender == 1, new Random().nextInt(3) + ANGEL_CRIT_MIN))); // nhẫn 18-20%
         }
-        dots.itemOptions.add(new ItemOption(21, 30));
-        dots.itemOptions.add(new ItemOption(30, 1));
-        return dots;
+        options.add(new ItemOption(21, 30));
+        options.add(new ItemOption(30, 1));
+        return options;
+    }
+
+    public List<ItemOption> rollWhisCraftedAngelOptions(int itemId, int gender, int luckStoneLevel) {
+        if (luckStoneLevel < 1 || luckStoneLevel > 5) {
+            throw new IllegalArgumentException("Cấp đá may mắn phải từ 1 đến 5.");
+        }
+        List<ItemOption> options = rollAngelEquipmentOptions(itemId, gender);
+        for (ItemOption option : options) {
+            int id = option.optionTemplate.id;
+            if (id != 0 && id != 20) {
+                option.param *= 2;
+            }
+        }
+
+        int luck = 5 * (1 + luckStoneLevel);
+        int roll = Util.nextInt(0, 50);
+        if (roll <= luck) {
+            int bonuses = roll >= luck - 3 ? 3 : roll >= luck - 10 ? 2 : 1;
+            options.add(new ItemOption(15, bonuses));
+            List<Integer> available = new ArrayList<>(List.of(50, 77, 103, 94, 5));
+            for (int i = 0; i < bonuses; i++) {
+                int optionId = available.remove(Util.nextInt(available.size()));
+                options.add(new ItemOption(optionId, Util.nextInt(1, 3)));
+            }
+        }
+        return options;
     }
 
     public void AddOption(ItemMap item, int skhId) {

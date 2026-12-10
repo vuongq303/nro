@@ -3,9 +3,6 @@ package nro.models.combine;
 
 import nro.models.consts.ConstNpc;
 import nro.models.item.Item;
-import nro.models.item.Item.ItemOption;
-import java.util.ArrayList;
-import java.util.Arrays;
 import nro.models.player.Player;
 import nro.models.services.ItemService;
 import nro.models.services.Service;
@@ -60,12 +57,8 @@ public class CheTaoTrangBiThienSu {
                     player.inventory.gold -= 10000000;
 
                     int tilemacdinh = 90;
-                    int tileLucky = 5;
                     if (daNC != null) {
                         tilemacdinh += (daNC.template.id - 1073);
-                    }
-                    if (daMM != null) {
-                        tileLucky += tileLucky * (daMM.template.id - 1078);
                     }
 
                     if (Util.nextInt(0, 100) < tilemacdinh) {
@@ -73,36 +66,13 @@ public class CheTaoTrangBiThienSu {
 
                         Item itemManh = player.combineNew.itemsCombine.stream().filter(item -> item.isNotNullItem() && item.isManhTS() && item.quantity >= 999).findFirst().get();
 
-                        tilemacdinh = 100;
                         short[][] itemIds = {{1048, 1051, 1054, 1057, 1060}, {1049, 1052, 1055, 1058, 1061}, {1050, 1053, 1056, 1059, 1062}}; // thứ tự td - 0,nm - 1, xd - 2
-
-                        Item itemTS = ItemService.gI().DoThienSu(itemIds[itemCtVip.template.gender > 2 ? player.gender : itemCtVip.template.gender][itemManh.typeIdManh()], itemCtVip.template.gender);
-
-                        if (tilemacdinh > 0) {
-                            for (byte w = 0; w < itemTS.itemOptions.size(); w++) {
-                                if (itemTS.itemOptions.get(w).optionTemplate.id != 0 && itemTS.itemOptions.get(w).optionTemplate.id != 20) {
-                                    itemTS.itemOptions.get(w).param += (itemTS.itemOptions.get(w).param * tilemacdinh / 100);
-                                }
-                            }
-                        }
-                        tilemacdinh = Util.nextInt(0, 50);
-
-                        if (tilemacdinh <= tileLucky) {
-                            if (tilemacdinh >= (tileLucky - 3)) {
-                                tileLucky = 3;
-                            } else if (tilemacdinh <= (tileLucky - 4) && tilemacdinh >= (tileLucky - 10)) {
-                                tileLucky = 2;
-                            } else {
-                                tileLucky = 1;
-                            }
-                            itemTS.itemOptions.add(new ItemOption(15, tileLucky));
-                            ArrayList<Integer> listOptionBonus = new ArrayList<>(Arrays.asList(50, 77, 103, 94, 5));
-                            for (int j = 0; j < tileLucky; j++) {
-                                tilemacdinh = Util.nextInt(0, listOptionBonus.size() - 1);
-                                itemTS.itemOptions.add(new ItemOption(listOptionBonus.get(tilemacdinh), Util.nextInt(1, 3)));
-                                listOptionBonus.remove(tilemacdinh);
-                            }
-                        }
+                        int formulaGender = itemCtVip.template.gender;
+                        int gearGender = formulaGender > 2 ? player.gender : formulaGender;
+                        short itemId = itemIds[gearGender][itemManh.typeIdManh()];
+                        ItemService items = ItemService.gI();
+                        Item itemTS = items.createItemSetKichHoat(itemId, 1);
+                        itemTS.itemOptions.addAll(items.rollWhisCraftedAngelOptions(itemId, formulaGender, daMM.template.id - 1078));
 
                         InventoryService.gI().addItemBag(player, itemTS);
                         CombineService.gI().sendEffectSuccessCombine(player);

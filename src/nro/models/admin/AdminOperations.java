@@ -29,7 +29,7 @@ import java.sql.Types;
 import java.util.List;
 import java.util.Set;
 
-final class AdminOperations {
+public final class AdminOperations {
 
     private static final long MAX_POWER = 90_010_000_000L;
     private static final Set<String> STATS = Set.of(
@@ -42,14 +42,29 @@ final class AdminOperations {
     static String give(int id, JsonObject body) throws SQLException {
         int itemId = integer(body, "itemId", Short.MAX_VALUE);
         int quantity = integer(body, "quantity", 100);
-        if (quantity < 1) {
+        String options = body.has("options") ? string(body, "options", 400) : "";
+        String source = body.has("source") ? string(body, "source", 70) : "";
+        return give(id, itemId, quantity, options, source);
+    }
+
+    public static String give(int id, int itemId, int quantity, String options) throws SQLException {
+        return give(id, itemId, quantity, options, "");
+    }
+
+    private static String give(int id, int itemId, int quantity, String options, String source) throws SQLException {
+        if (quantity < 1 || quantity > 100) {
             throw new IllegalArgumentException("Số lượng phải từ 1 đến 100.");
         }
-        String options = body.has("options") ? string(body, "options", 400) : "";
+        if (options.length() > 400) {
+            throw new IllegalArgumentException("Danh sách chỉ số tùy chỉnh quá dài.");
+        }
         int type = AdminItems.requireTemplate(itemId).type;
         String restriction = giftRestriction(itemId, type);
         if (restriction != null) {
             throw new IllegalArgumentException(restriction);
+        }
+        if (!source.isBlank() && isEffectGift(itemId, type)) {
+            throw new IllegalArgumentException("Vật phẩm dùng ngay không có lựa chọn nguồn.");
         }
         synchronized (Client.PLAYER_STATE_LOCK) {
             Player live = livePlayer(id);
@@ -64,7 +79,7 @@ final class AdminOperations {
                     } else {
                         Object bagLock = live == null ? Client.PLAYER_STATE_LOCK : live.inventory.itemsBag;
                         synchronized (bagLock) {
-                            result = giveStoredItem(id, live, itemId, quantity, options);
+                            result = giveStoredItem(id, live, itemId, quantity, options, source);
                         }
                     }
                 }
@@ -89,13 +104,14 @@ final class AdminOperations {
         return type == 9 || type == 10 || type == 34 || itemId == 74 || itemId == 453 || itemId == 517 || itemId == 518;
     }
 
-    private static String giveStoredItem(int id, Player live, int itemId, int quantity, String options) throws SQLException {
+    private static String giveStoredItem(int id, Player live, int itemId, int quantity, String options,
+                                         String source) throws SQLException {
         AdminItems.Grant grant;
         try (Connection connection = LocalManager.getConnection()) {
             connection.setAutoCommit(false);
             try {
                 PlayerRow row = readPlayer(connection, id);
-                grant = AdminItems.plan(live, row.bag(), itemId, quantity, options);
+                grant = AdminItems.plan(live, row.bag(), itemId, quantity, options, source, row.gender());
                 writeField(connection, id, "UPDATE player SET items_bag = ? WHERE id = ?", grant.serializedBag());
                 connection.commit();
             } catch (SQLException | RuntimeException e) {
