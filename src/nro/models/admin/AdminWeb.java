@@ -28,7 +28,7 @@ public final class AdminWeb {
 
     private static final int MAX_BODY_SIZE = 8192;
     private static final String LOOPBACK = "127.0.0.1";
-    private static final Pattern PLAYER_ACTION = Pattern.compile("/api/players/([1-9][0-9]*)/(give|stats|account)");
+    private static final Pattern PLAYER_ACTION = Pattern.compile("/api/players/([1-9][0-9]*)/(give|stats|disciple|account)");
     private static final Pattern ITEM_ICON = Pattern.compile("/item-icons/(0|[1-9][0-9]{0,4})\\.png");
     private static final Map<String, Asset> ASSETS = Map.of(
             "/", new Asset("index.html", "text/html; charset=utf-8"),
@@ -148,6 +148,11 @@ public final class AdminWeb {
                 result.addProperty("rate", Manager.RATE_EXP_SERVER);
             }
             default -> {
+                Matcher action = PLAYER_ACTION.matcher(path);
+                if (action.matches() && "disciple".equals(action.group(2))) {
+                    reply(exchange, 200, AdminDisciple.view(Integer.parseInt(action.group(1))));
+                    return;
+                }
                 reply(exchange, 404, jsonText("error", "Không tìm thấy chức năng."));
                 return;
             }
@@ -181,6 +186,10 @@ public final class AdminWeb {
             result = "Đã áp dụng hệ số x" + rate + " đến khi server khởi động lại.";
         } else {
             int id = Integer.parseInt(match.group(1));
+            if ("disciple".equals(match.group(2))) {
+                reply(exchange, 200, AdminDisciple.update(id, body));
+                return;
+            }
             result = switch (match.group(2)) {
                 case "give" -> AdminOperations.give(id, body);
                 case "stats" -> AdminOperations.stats(id, body);

@@ -1557,10 +1557,14 @@ public class Service {
     }
 
     public void showInfoPet(Player pl) {
+        showInfoPet(pl, true);
+    }
+
+    public void showInfoPet(Player pl, boolean recalculate) {
         if (pl != null && pl.pet != null && pl.pet.nPoint != null) {
             Message msg;
             try {
-                pl.pet.nPoint.calPoint();
+                if (recalculate) pl.pet.nPoint.calPoint();
                 msg = new Message(-109);
                 msg.writer().writeInt(pl.pet.nPoint.hpg);
                 msg.writer().writeInt(pl.pet.nPoint.mpg);
@@ -1607,11 +1611,13 @@ public class Service {
                 msg.writer().writeShort(pl.pet.nPoint.maxStamina); //stamina full
                 msg.writer().writeByte(Math.max(0, Math.min(pl.pet.nPoint.crit, Byte.MAX_VALUE)));
                 msg.writer().writeShort(Math.max(0, Math.min(pl.pet.nPoint.def, Short.MAX_VALUE)));
-                int sizeSkill = pl.pet.playerSkill.skills.size();
-                msg.writer().writeByte(5); //count pet skill
-                for (int i = 0; i < sizeSkill; i++) {
-                    if (pl.pet.playerSkill.skills.get(i).skillId != -1) {
-                        msg.writer().writeShort(pl.pet.playerSkill.skills.get(i).skillId);
+                List<Skill> petSkills = pl.pet.playerSkill.skills;
+                int skillCount = Math.min(petSkills.size(), pl.pet.typePet >= 2 && pl.pet.typePet <= 4 ? 5 : 4);
+                msg.writer().writeByte(skillCount);
+                for (int i = 0; i < skillCount; i++) {
+                    Skill skill = petSkills.get(i);
+                    if (skill.skillId != -1) {
+                        msg.writer().writeShort(skill.skillId);
                     } else {
                         switch (i) {
                             case 1:

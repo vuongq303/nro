@@ -61,6 +61,7 @@ public class NPoint {
 
     private Intrinsic intrinsic;
     private int percentDameIntrinsic;
+    private int worldCupParts;
     public int dameAfter;
 
     /*-----------------------Chỉ số cơ bản------------------------------------*/
@@ -216,9 +217,26 @@ public class NPoint {
      */
     public void calPoint() {
         if (this.player.pet != null) {
-            this.player.pet.nPoint.setPointWhenWearClothes();
+            this.player.pet.nPoint.setPointWhenWearClothes(true);
         }
-        this.setPointWhenWearClothes();
+        this.setPointWhenWearClothes(true);
+    }
+
+    public record VitalLimits(int hp, int mp) {
+    }
+
+    public VitalLimits previewPetVitals(int baseHp, int baseMp) {
+        if (!player.isPet) throw new IllegalStateException("Expected a disciple.");
+        NPoint preview = new NPoint(player);
+        preview.hpg = baseHp;
+        preview.mpg = baseMp;
+        // Equipped stats read these values from the preceding calculation.
+        preview.mpMax = mpMax;
+        preview.isGogeta = isGogeta;
+        preview.isNhatAn = isNhatAn;
+        preview.isNguyetAn = isNguyetAn;
+        preview.setPointWhenWearClothes(false);
+        return new VitalLimits(preview.hpMax, preview.mpMax);
     }
 
     public int getRealTlNeDon() {
@@ -229,7 +247,7 @@ public class NPoint {
         return Math.min(total, 90);
     }
 
-    private void setPointWhenWearClothes() {
+    private void setPointWhenWearClothes(boolean applyToPlayer) {
         resetPoint();
         if (this.player.rewardBlackBall.timeOutOfDateReward[2] > System.currentTimeMillis()) {
             tlHutHp += RewardBlackBall.R3S_1;
@@ -448,7 +466,7 @@ public class NPoint {
                     });
         }
 
-        this.player.setClothes.worldcup = 0;
+        worldCupParts = 0;
         for (Item item : this.player.inventory.itemsBody) {
             if (item.isNotNullItem()) {
                 switch (item.template.id) {
@@ -457,7 +475,7 @@ public class NPoint {
                     case 983:
                     case 883:
                     case 904:
-                        player.setClothes.worldcup++;
+                        worldCupParts++;
                 }
                 if (item.template.id >= 592 && item.template.id <= 594) {
                     teleport = true;
@@ -467,6 +485,7 @@ public class NPoint {
                 }
             }
         }
+        if (applyToPlayer) player.setClothes.worldcup = (byte) worldCupParts;
         setDameTrainArmor();
         setBasePoint();
         setOutfitFusion();
@@ -800,7 +819,7 @@ public class NPoint {
 
         }
         // Xử lý set worldcup
-        if (this.player.setClothes.worldcup == 2) {
+        if (worldCupParts == 2) {
             hpMax += (hpMax * 10 / 100L);
         }
 
@@ -949,8 +968,7 @@ public class NPoint {
         }
 
         // Xử lý set worldcup
-        if (this.player.setClothes.worldcup
-                == 2) {
+        if (worldCupParts == 2) {
             mpMax += (this.mpMax * 10 / 100L);
             // xử lý pet mabu
             if (this.player.isPet && ((Pet) this.player).typePet == 1
@@ -1137,7 +1155,7 @@ public class NPoint {
         }
 
         // Xử lý set worldcup
-        if (this.player.setClothes.worldcup == 2) {
+        if (worldCupParts == 2) {
             dame += (dame * 10 / 100L);
         }
 
@@ -1710,7 +1728,7 @@ public class NPoint {
         return powerLimitAt(limitPower + 1);
     }
 
-    private static long powerLimitAt(int tier) {
+    public static long powerLimitAt(int tier) {
         return switch (tier) {
             case 0 -> 17_999_999_999L;
             case 1 -> 19_999_999_999L;
@@ -1727,7 +1745,11 @@ public class NPoint {
     }
 
     public int getHpMpLimit() {
-        switch (limitPower) {
+        return hpMpLimitAt(limitPower);
+    }
+
+    public static int hpMpLimitAt(int tier) {
+        switch (tier) {
             case 0:
                 return 220000;
             case 1:
@@ -1754,7 +1776,11 @@ public class NPoint {
     }
 
     public int getDameLimit() {
-        switch (limitPower) {
+        return damageLimitAt(limitPower);
+    }
+
+    public static int damageLimitAt(int tier) {
+        switch (tier) {
             case 0:
                 return 11000;
             case 1:
@@ -1781,7 +1807,11 @@ public class NPoint {
     }
 
     public short getDefLimit() {
-        switch (limitPower) {
+        return defenseLimitAt(limitPower);
+    }
+
+    public static short defenseLimitAt(int tier) {
+        switch (tier) {
             case 0:
                 return 550;
             case 1:
@@ -1808,7 +1838,11 @@ public class NPoint {
     }
 
     public byte getCritLimit() {
-        switch (limitPower) {
+        return critLimitAt(limitPower);
+    }
+
+    public static byte critLimitAt(int tier) {
+        switch (tier) {
             case 0:
                 return 1;
             case 1:

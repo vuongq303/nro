@@ -85,6 +85,7 @@
               <div class="detail-actions">
                 <div class="tabs" role="tablist" aria-label="Thao tác nhân vật">
                   <button type="button" id="tab-stats" role="tab" aria-controls="stats-panel" aria-selected="true">Chỉ số</button>
+                  <button type="button" id="tab-disciple" role="tab" aria-controls="disciple-panel" aria-selected="false" tabindex="-1">Đệ tử</button>
                   <button type="button" id="tab-account" role="tab" aria-controls="account-panel" aria-selected="false" tabindex="-1">Tài khoản</button>
                 </div>
                 <button type="button" id="gift-selected" class="button secondary">Tặng vật phẩm</button>
@@ -99,12 +100,39 @@
                     <div><label for="stat-event-point">Điểm sự kiện</label><input id="stat-event-point" name="eventPoint" inputmode="numeric" pattern="[0-9]+"></div>
                     <div><label for="stat-power">Sức mạnh</label><input id="stat-power" name="power" inputmode="numeric" pattern="[0-9]+"></div>
                     <div><label for="stat-potential">Tiềm năng</label><input id="stat-potential" name="potential" inputmode="numeric" pattern="[0-9]+"></div>
-                    <div><label for="stat-pet">Sức mạnh đệ tử</label><input id="stat-pet" name="petPower" inputmode="numeric" pattern="[0-9]+"></div>
                     <div><label for="stat-task">ID nhiệm vụ</label><input id="stat-task" name="taskId" inputmode="numeric" pattern="[0-9]+"></div>
                     <div><label for="stat-task-index">Bước nhiệm vụ</label><input id="stat-task-index" name="taskIndex" inputmode="numeric" pattern="[0-9]+"></div>
                   </div>
                   <p class="small-text">Đổi ID nhiệm vụ sẽ đưa tiến độ về bước 0 nếu bạn chưa chọn bước khác.</p>
                   <button type="submit" class="button primary">Lưu thay đổi</button>
+                </form>
+              </section>
+              <section id="disciple-panel" class="tab-panel" role="tabpanel" aria-labelledby="tab-disciple" hidden>
+                <div class="disciple-heading">
+                  <div>
+                    <h3 id="disciple-name">Đệ tử</h3>
+                    <p id="disciple-type" class="small-text" hidden></p>
+                  </div>
+                  <button id="disciple-reload" type="button" class="button secondary" hidden>Tải lại</button>
+                </div>
+                <p id="disciple-load-message" class="form-message" role="status" hidden></p>
+                <form id="disciple-form" class="action-form" novalidate hidden>
+                  <fieldset class="disciple-group">
+                    <legend>Chỉ số</legend>
+                    <dl class="disciple-summary" aria-label="Chỉ số đang áp dụng">
+                      <div><dt>HP tối đa</dt><dd id="disciple-hp-max">—</dd></div>
+                      <div><dt>KI tối đa</dt><dd id="disciple-mp-max">—</dd></div>
+                      <div><dt>Sức đánh</dt><dd id="disciple-damage">—</dd></div>
+                      <div><dt>Giáp</dt><dd id="disciple-defense">—</dd></div>
+                      <div><dt>Chí mạng</dt><dd id="disciple-crit">—</dd></div>
+                    </dl>
+                    <div id="disciple-stats" class="form-grid"></div>
+                  </fieldset>
+                  <fieldset class="disciple-group">
+                    <legend>Chiêu của đệ tử</legend>
+                    <div id="disciple-skills" class="disciple-skills"></div>
+                  </fieldset>
+                  <button type="submit" class="button primary">Lưu đệ tử</button>
                 </form>
               </section>
               <section id="account-panel" class="tab-panel" role="tabpanel" aria-labelledby="tab-account" hidden>

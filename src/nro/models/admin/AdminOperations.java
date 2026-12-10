@@ -284,6 +284,7 @@ final class AdminOperations {
                         if (pet.size() < 2) {
                             throw new IllegalArgumentException("Nhân vật chưa có đệ tử.");
                         }
+                        AdminDiscipleStats.validateLegacyPower(pet, live == null ? null : live.pet, petPower);
                         JsonArray petPoints = array(pet.get(1).getAsString());
                         set(petPoints, 1, petPower);
                         pet.set(1, new JsonPrimitive(petPoints.toString()));

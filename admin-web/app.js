@@ -4,6 +4,7 @@ const byId = id => document.getElementById(id);
 const giveForm = byId("give-form");
 const spawnForm = byId("spawn-form");
 const statsForm = byId("stats-form");
+const discipleForm = byId("disciple-form");
 const accountForm = byId("account-form");
 const announceForm = byId("announce-form");
 const rateForm = byId("rate-form");
@@ -12,6 +13,10 @@ const announceDialog = byId("announce-dialog");
 const rateDialog = byId("rate-dialog");
 const statFields = Array.from(statsForm.querySelectorAll("input"));
 const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+const discipleFields = {
+  power: "Sức mạnh", hp: "HP hiện tại", mp: "KI hiện tại", baseHp: "HP gốc", baseMp: "KI gốc",
+  baseDamage: "Sức đánh gốc", baseDefense: "Giáp gốc", baseCrit: "Chí mạng gốc"
+};
 const numberFormat = new Intl.NumberFormat("vi-VN");
 const views = {
   players: { title: "Quản lý nhân vật", heading: "players-title" },
@@ -31,6 +36,8 @@ const state = {
   itemRequest: 0,
   recipientRequest: 0,
   rateRequest: 0,
+  discipleRequest: 0,
+  disciple: null,
   overviewBusy: false,
   playerRows: new Map(),
   selected: null,
@@ -225,10 +232,6 @@ function renderDetails(keepEdits) {
   byId("unban-player").disabled = !player.banned;
   for (const field of statFields) {
     const value = String(player[field.name] ?? "");
-    if (field.name === "petPower") {
-      field.disabled = player.petPower == null;
-      field.placeholder = field.disabled ? "Chưa có đệ tử" : "";
-    }
     if (!keepEdits || field.value === state.statsBaseline[field.name]) field.value = value;
     state.statsBaseline[field.name] = value;
   }
@@ -238,6 +241,11 @@ function select(player) {
   if (state.selected?.id === player.id) return;
   state.selected = player;
   state.statsBaseline = {};
+  ++state.discipleRequest;
+  state.disciple = null;
+  discipleForm.hidden = true;
+  byId("disciple-reload").hidden = true;
+  setMessage("disciple-load-message");
   byId("detail-empty").hidden = true;
   byId("details").hidden = false;
   activateTab(tabs[0]);
@@ -258,6 +266,7 @@ function activateTab(tab) {
     byId(item.getAttribute("aria-controls")).hidden = !active;
   }
   setMessage("action-message");
+  if (tab.id === "tab-disciple" && !state.disciple) loadDisciple();
 }
 
 for (const [index, tab] of tabs.entries()) {
@@ -275,6 +284,123 @@ for (const [index, tab] of tabs.entries()) {
     activateTab(next);
     next.focus();
   });
+}
+
+async function loadDisciple() {
+  const player = state.selected;
+  const lifetime = state.lifetime;
+  if (!player || !lifetime) return;
+  const request = ++state.discipleRequest;
+  const isCurrent = () => state.lifetime === lifetime && state.selected?.id === player.id && state.discipleRequest === request;
+  discipleForm.hidden = true;
+  byId("disciple-reload").hidden = true;
+  setMessage("action-message");
+  setMessage("disciple-load-message", "Đang tải đệ tử…", "success");
+  try {
+    const details = await api(playerPath(player, "disciple"));
+    if (isCurrent()) renderDisciple(details);
+  } catch (error) {
+    if (isCurrent() && error.name !== "AbortError") {
+      setMessage("disciple-load-message", failure(error));
+      byId("disciple-reload").hidden = false;
+    }
+  }
+}
+
+function renderDisciple(details) {
+  state.disciple = details;
+  discipleForm.hidden = !details.hasDisciple;
+  byId("disciple-reload").hidden = false;
+  byId("disciple-name").textContent = details.name || "Đệ tử";
+  const type = byId("disciple-type");
+  const races = ["Trái Đất", "Namek", "Xayda"];
+  const forms = ["Đệ tử thường", "Mabư", "Uub", "Kid Beer", "Kid Jiren"];
+  const tier = details.tier ?? details.limits?.tier;
+  type.textContent = [forms[details.type], races[details.gender], tier == null ? "" : "Bậc giới hạn " + tier]
+    .filter(Boolean).join(" · ");
+  type.hidden = !details.hasDisciple || !type.textContent;
+  setMessage("disciple-load-message", details.hasDisciple ? "" : "Nhân vật chưa có đệ tử.", "success");
+  if (!details.hasDisciple) return;
+
+  for (const [suffix, field] of [["hp-max", "hpMax"], ["mp-max", "mpMax"], ["damage", "damage"], ["defense", "defense"], ["crit", "crit"]]) {
+    byId("disciple-" + suffix).textContent = count(details.stats[field]);
+  }
+  const statList = byId("disciple-stats");
+  statList.replaceChildren();
+  for (const [key, label] of Object.entries(discipleFields)) {
+    const group = document.createElement("div");
+    const heading = document.createElement("label");
+    const input = document.createElement("input");
+    input.id = "disciple-stat-" + key;
+    input.name = key;
+    input.inputMode = "numeric";
+    input.pattern = "[0-9]+";
+    input.value = String(details.stats[key] ?? "");
+    heading.htmlFor = input.id;
+    heading.textContent = label;
+    group.append(heading, input);
+    if (details.limits[key] != null) {
+      const hint = document.createElement("p");
+      hint.className = "small-text";
+      hint.id = input.id + "-limit";
+      hint.textContent = (key === "hp" || key === "mp" ? "Tối đa hiện tại " : "Tối đa ") + count(details.limits[key]);
+      input.setAttribute("aria-describedby", hint.id);
+      group.append(hint);
+    }
+    statList.append(group);
+  }
+  const skillList = byId("disciple-skills");
+  skillList.replaceChildren(...details.skills.map(discipleSkillRow));
+}
+
+function discipleSkillRow(skill) {
+  const row = document.createElement("div");
+  row.className = "disciple-skill";
+  const choices = skill.choices || [];
+  const editable = skill.unlocked && skill.editable !== false && choices.length > 0;
+  const select = document.createElement("select");
+  select.id = "disciple-skill-" + skill.slot;
+  select.dataset.slot = String(skill.slot);
+  select.disabled = !editable;
+  const options = choices.map(choice => new Option(choice.name, String(choice.id)));
+  if (!options.some(option => option.value === String(skill.id))) {
+    options.unshift(new Option(skill.name || "Chưa học", String(skill.id)));
+  }
+  select.replaceChildren(...options);
+  select.value = String(skill.id);
+  const level = document.createElement("input");
+  level.id = "disciple-level-" + skill.slot;
+  level.type = "number";
+  level.inputMode = "numeric";
+  level.step = "1";
+  level.required = true;
+  const setLimits = () => {
+    const choice = choices.find(item => String(item.id) === select.value);
+    level.disabled = !editable || !choice;
+    level.min = String(choice?.minLevel ?? skill.minLevel ?? 1);
+    level.max = String(choice?.maxLevel ?? skill.maxLevel ?? 1);
+    level.value = select.value === String(skill.id) ? String(skill.level) : level.min;
+  };
+  select.addEventListener("change", setLimits);
+  setLimits();
+  const skillGroup = document.createElement("div");
+  const skillLabel = document.createElement("label");
+  skillLabel.htmlFor = select.id;
+  skillLabel.textContent = "Chiêu " + skill.slot;
+  skillGroup.append(skillLabel, select);
+  if (!skill.unlocked && skill.requiredPower != null) {
+    const hint = document.createElement("p");
+    hint.className = "small-text";
+    hint.textContent = "Mở ở " + count(skill.requiredPower) + " sức mạnh";
+    skillGroup.append(hint);
+  }
+  const levelGroup = document.createElement("div");
+  const levelLabel = document.createElement("label");
+  levelLabel.htmlFor = level.id;
+  levelLabel.textContent = "Cấp";
+  levelGroup.append(levelLabel, level);
+  row.append(skillGroup, levelGroup);
+  return row;
 }
 
 function showView(view) {
@@ -718,7 +844,7 @@ async function submit(form, path, body, messageId, done) {
     const message = data.message || "Thao tác thành công.";
     if (messageStillRelevant()) {
       setMessage(messageId, message, "success");
-      done?.(message);
+      done?.(message, data);
     } else {
       toast(message);
     }
@@ -898,6 +1024,56 @@ statsForm.addEventListener("submit", event => {
   });
 });
 
+byId("disciple-reload").addEventListener("click", loadDisciple);
+discipleForm.addEventListener("submit", event => {
+  event.preventDefault();
+  const player = state.selected;
+  const details = state.disciple;
+  if (!player || !details?.hasDisciple) return;
+  const stats = {};
+  for (const key of Object.keys(discipleFields)) {
+    const value = byId("disciple-stat-" + key).value.trim();
+    if (!value || value === String(details.stats[key] ?? "")) continue;
+    if (!/^\d+$/.test(value)) {
+      setMessage("action-message", discipleFields[key] + " phải là số nguyên không âm.");
+      return;
+    }
+    if (key !== "hp" && key !== "mp" && details.limits[key] != null && BigInt(value) > BigInt(details.limits[key])) {
+      setMessage("action-message", discipleFields[key] + " tối đa " + count(details.limits[key]) + " ở bậc hiện tại.");
+      return;
+    }
+    stats[key] = value;
+  }
+  const skills = [];
+  for (const skill of details.skills) {
+    const select = byId("disciple-skill-" + skill.slot);
+    const level = byId("disciple-level-" + skill.slot);
+    if (select.disabled || level.disabled) continue;
+    const id = Number(select.value);
+    const point = Number(level.value);
+    if (id === skill.id && point === skill.level) continue;
+    if (!Number.isInteger(point) || point < Number(level.min) || point > Number(level.max)) {
+      setMessage("action-message", "Chiêu " + skill.slot + " phải từ cấp " + level.min + " đến " + level.max + ".");
+      return;
+    }
+    skills.push({ slot: skill.slot, id, level: point });
+  }
+  const changes = {};
+  if (Object.keys(stats).length) changes.stats = stats;
+  if (skills.length) changes.skills = skills;
+  if (!Object.keys(changes).length) {
+    setMessage("action-message", "Bạn chưa thay đổi chỉ số hoặc chiêu của đệ tử.");
+    return;
+  }
+  submit(discipleForm, playerPath(player, "disciple"), changes, "action-message", (_, updated) => {
+    if (updated.disconnected) {
+      state.selected = { ...state.selected, online: false };
+      renderDetails(true);
+    }
+    renderDisciple(updated);
+  });
+});
+
 const accountLabels = {
   kick: "Ngắt kết nối",
   ban: "Khóa tài khoản",
@@ -996,6 +1172,7 @@ function startPolling() {
   state.lifetime = new AbortController();
   refresh();
   if (!byId("gifts-view").hidden) loadCatalog(state.catalogPage);
+  if (!byId("disciple-panel").hidden && !state.disciple) loadDisciple();
   state.refreshTimer = setInterval(refresh, 5000);
 }
 
