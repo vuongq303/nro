@@ -29,12 +29,18 @@ public final class AdminWeb {
     private static final int MAX_BODY_SIZE = 8192;
     private static final String LOOPBACK = "127.0.0.1";
     private static final Pattern PLAYER_ACTION = Pattern.compile("/api/players/([1-9][0-9]*)/(give|stats|disciple|account)");
+    private static final Pattern PLAYER_TASKS = Pattern.compile("/api/players/([1-9][0-9]*)/tasks");
     private static final Pattern ITEM_ICON = Pattern.compile("/item-icons/(0|[1-9][0-9]{0,4})\\.png");
     private static final Map<String, Asset> ASSETS = Map.of(
             "/", new Asset("index.html", "text/html; charset=utf-8"),
             "/index.html", new Asset("index.html", "text/html; charset=utf-8"),
             "/styles.css", new Asset("styles.css", "text/css; charset=utf-8"),
-            "/app.js", new Asset("app.js", "text/javascript; charset=utf-8"));
+            "/app.js", new Asset("app.js", "text/javascript; charset=utf-8"),
+            "/guide-quests.json", new Asset("guide-quests.json", "application/json; charset=utf-8"),
+            "/guide-equipment.json", new Asset("guide-equipment.json", "application/json; charset=utf-8"),
+            "/guide-disciple.json", new Asset("guide-disciple.json", "application/json; charset=utf-8"),
+            "/guide-world.json", new Asset("guide-world.json", "application/json; charset=utf-8"),
+            "/guide-systems.json", new Asset("guide-systems.json", "application/json; charset=utf-8"));
 
     private static HttpServer server;
 
@@ -141,6 +147,7 @@ public final class AdminWeb {
                 }
             }
             case "/api/items" -> result = AdminQueries.items(search(exchange), itemPage(exchange));
+            case "/api/tasks" -> result = AdminTaskCatalog.list(taskGender(exchange));
             case "/api/bosses" -> result = AdminBosses.list();
             case "/api/maps" -> result = AdminBossMaps.list();
             case "/api/rate" -> {
@@ -151,6 +158,11 @@ public final class AdminWeb {
                 Matcher action = PLAYER_ACTION.matcher(path);
                 if (action.matches() && "disciple".equals(action.group(2))) {
                     reply(exchange, 200, AdminDisciple.view(Integer.parseInt(action.group(1))));
+                    return;
+                }
+                Matcher tasks = PLAYER_TASKS.matcher(path);
+                if (tasks.matches()) {
+                    reply(exchange, 200, AdminTaskCatalog.forPlayer(Integer.parseInt(tasks.group(1))));
                     return;
                 }
                 reply(exchange, 404, jsonText("error", "Không tìm thấy chức năng."));
@@ -230,6 +242,15 @@ public final class AdminWeb {
         } catch (NumberFormatException ignored) {
         }
         throw new IllegalArgumentException("Số trang phải là số nguyên dương.");
+    }
+
+    private static byte taskGender(HttpExchange exchange) {
+        return switch (queryParameter(exchange, "gender")) {
+            case "", "0" -> 0;
+            case "1" -> 1;
+            case "2" -> 2;
+            default -> throw new IllegalArgumentException("Hành tinh phải là Trái Đất, Namếc hoặc Xayda.");
+        };
     }
 
     private static String queryParameter(HttpExchange exchange, String name) {

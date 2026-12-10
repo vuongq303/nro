@@ -1,0 +1,269 @@
+{
+  "label": "Nhiệm vụ",
+  "entries": [
+    {
+      "id": "nhiem-vu-tan-thu",
+      "title": "Nhiệm vụ đầu tiên và tập luyện",
+      "summary": "Từ vách núi về nhà, lấy rađa và thu hoạch đậu thần trước khi đi đánh 5 Mộc Nhân.",
+      "keywords": ["nhiệm vụ 0", "nhiệm vụ 1", "tân thủ", "rương đồ", "Mộc Nhân", "Gôhan", "Moori", "Paragus"],
+      "steps": [
+        "Ở vách núi khởi đầu (map 39, 40 hoặc 41), đi về phía mũi tên bên phải đến tọa độ X từ 635 trở lên rồi qua lối vào nhà (map 21, 22 hoặc 23).",
+        "Nói chuyện với ông Gôhan ở Trái Đất, ông Moori ở Namếc hoặc ông Paragus ở Xayda. Mở rương và lấy rađa trong rương để bước này được tính.",
+        "Chọn thu hoạch ở cây đậu thần, sau đó nói chuyện với ông lần nữa để nhận nhiệm vụ tập luyện.",
+        "Hạ 5 Mộc Nhân ở Làng Aru (0), Làng Mori (7) hoặc Làng Kakarot (14) theo hành tinh, rồi về nhà báo cáo."
+      ],
+      "notes": ["Bước lấy đồ được xác nhận khi chuyển vật phẩm từ rương sang hành trang hoặc trang bị."],
+      "sources": [
+        {"label": "Mốc qua vách núi và vào nhà", "path": "src/nro/models/services/TaskService.java", "line": 312},
+        {"label": "Lấy đồ từ rương", "path": "src/nro/models/services_func/UseItem.java", "line": 103},
+        {"label": "Thu hoạch đậu", "path": "src/nro/models/npc_list/DauThan.java", "line": 28},
+        {"label": "Mộc Nhân và báo cáo", "path": "src/nro/models/services/TaskService.java", "line": 638}
+      ]
+    },
+    {
+      "id": "dui-ga-sao-bang",
+      "title": "Tìm 10 đùi gà và em bé trong phi thuyền",
+      "summary": "Hoàn thành nhiệm vụ tìm thức ăn rồi tiêu tiềm năng để mở bước khám phá vật thể lạ.",
+      "keywords": ["nhiệm vụ 2", "nhiệm vụ 3", "sao băng", "em bé", "đùi gà", "tiềm năng"],
+      "steps": [
+        "Ở nhiệm vụ tìm thức ăn, hạ Khủng long ở Đồi hoa cúc (1), Lợn lòi ở Đồi nấm tím (8) hoặc Quỷ đất ở Đồi hoang (15). Nhặt 10 đùi gà (vật phẩm 73) rồi mang về cho ông.",
+        "Ở nhiệm vụ sao băng, dùng tiềm năng nâng một chỉ số gốc trước khi đi tìm vật thể lạ.",
+        "Từ làng đi vào vách núi phía bên kia (map 42, 43 hoặc 44). Nhặt em bé (vật phẩm 78) ở gần bên trái, tại X = 70. Quay về gặp ông để giao em bé."
+      ],
+      "notes": ["Em bé xuất hiện cho nhân vật đang đúng bước Đi khám phá vật thể lạ. Vách núi này dùng map 42–44, khác ba map 39–41 lúc mới tạo nhân vật."],
+      "sources": [
+        {"label": "Quái rơi vật phẩm nhiệm vụ", "path": "src/nro/models/mob/Mob.java", "line": 1079},
+        {"label": "Vị trí của em bé", "path": "src/nro/models/map/Map.java", "line": 279},
+        {"label": "Hiển thị vật phẩm theo đúng bước", "path": "src/nro/models/map/Zone.java", "line": 286},
+        {"label": "Dùng tiềm năng", "path": "src/nro/models/services/TaskService.java", "line": 299},
+        {"label": "Nộp đùi gà và em bé", "path": "src/nro/models/services/TaskService.java", "line": 668}
+      ]
+    },
+    {
+      "id": "thu-thach-ba-hanh-tinh",
+      "title": "Thử thách ở ba hành tinh và giải cứu",
+      "summary": "Hạ ba loài quái mẹ theo thứ tự riêng của hành tinh, rồi luyện tới 16.000 sức mạnh để làm nhiệm vụ giải cứu.",
+      "keywords": ["nhiệm vụ 4", "nhiệm vụ 5", "nhiệm vụ 6", "nhiệm vụ 7", "tàu vũ trụ", "Khủng long mẹ", "Lợn lòi mẹ", "Quỷ đất mẹ"],
+      "steps": [
+        "Trái Đất (nhiệm vụ 4) hạ Khủng long mẹ, Lợn lòi mẹ rồi Quỷ đất mẹ. Namếc (5) hạ Lợn lòi mẹ, Khủng long mẹ rồi Quỷ đất mẹ. Xayda (6) hạ Quỷ đất mẹ, Khủng long mẹ rồi Lợn lòi mẹ.",
+        "Hạ 3 con mỗi loài. Các điểm dễ tìm là Thung lũng tre (2), Thị trấn Moori (9) và Làng Plant (16). Dùng trạm tàu vũ trụ 24, 25 và 26 để đổi hành tinh, sau đó về nhà báo cáo.",
+        "Khi đạt 16.000 sức mạnh, hạ 20 Thằn lằn bay ở Rừng nấm (3), Phi long ở Thung lũng Maima (11) hoặc Quỷ bay ở Rừng nguyên sinh (17) theo hành tinh.",
+        "Nói chuyện với Bunma, Dende hoặc Appule ở làng tương ứng để nhận 75 Gói 10 viên Capsule (vật phẩm 193), rồi về nhà báo cáo."
+      ],
+      "notes": ["Sau nhiệm vụ sao băng, game tự chọn một trong ba nhánh 4–6. Cả ba nhánh đều chuyển sang nhiệm vụ giải cứu (7)."],
+      "sources": [
+        {"label": "Rẽ nhánh theo hành tinh", "path": "src/nro/models/services/TaskService.java", "line": 105},
+        {"label": "Loài quái được tính", "path": "src/nro/models/services/TaskService.java", "line": 476},
+        {"label": "Nhận Capsule ở làng", "path": "src/nro/models/services/TaskService.java", "line": 744},
+        {"label": "Trạm tàu và map giải cứu", "path": "src/nro/models/services/TaskService.java", "line": 1145}
+      ]
+    },
+    {
+      "id": "ngoc-bay-sao-bai-su",
+      "title": "Tìm ngọc 7 sao, bái sư và thử sức",
+      "summary": "Tìm ngọc rồng để về báo ông, rồi gặp sư phụ theo hành tinh và học chiêu thứ hai.",
+      "keywords": ["nhiệm vụ 8", "nhiệm vụ 9", "nhiệm vụ 10", "ngọc rồng 7 sao", "Quy Lão Kame", "Trưởng lão Guru", "Vua Vegeta", "bái sư"],
+      "steps": [
+        "Khi đang làm nhiệm vụ tìm ngọc, đạt 40.000 sức mạnh và về làng nếu bước sức mạnh chưa cập nhật. Qua bước tìm ngọc rồi, hạ Thằn lằn mẹ ở Rừng xương (4), Phi long mẹ ở Vực Maima (12) hoặc Quỷ bay mẹ ở Rừng thông Xayda (18).",
+        "Nhặt viên Ngọc Rồng 7 sao (vật phẩm 20) và quay về gặp ông để tiếp tục nhiệm vụ bái sư.",
+        "Đến Đảo Kamê (5) gặp Quy Lão Kame, Đảo Guru (13) gặp Trưởng lão Guru hoặc Vách núi đen (20) gặp Vua Vegeta.",
+        "Đạt 200.000 sức mạnh, hạ 10 Ốc mượn hồn, Ốc sên hoặc Heo Xayda mẹ theo thử sức của hành tinh. Báo cáo sư phụ để nhận sách chiêu tương ứng, vật phẩm 94, 101 hoặc 108."
+      ],
+      "notes": ["Ba quái mẹ trên đều có nhánh rơi Ngọc Rồng 7 sao khi người kết liễu đang làm đúng bước tìm ngọc."],
+      "sources": [
+        {"label": "Điều kiện sức mạnh", "path": "src/nro/models/services/TaskService.java", "line": 267},
+        {"label": "Nhánh rơi ngọc nhiệm vụ", "path": "src/nro/models/mob/Mob.java", "line": 1089},
+        {"label": "NPC và map bái sư", "path": "src/nro/models/services/TaskService.java", "line": 1157},
+        {"label": "Sách thưởng sau thử sức", "path": "src/nro/models/services/TaskService.java", "line": 782}
+      ]
+    },
+    {
+      "id": "nhiem-vu-bang-hoi-chinh-tuyen",
+      "title": "Xin phép, gia nhập bang và săn quái cùng bang",
+      "summary": "Sau các mốc sức mạnh, xin phép vào bang và hoàn thành hai đợt nhiệm vụ đánh quái.",
+      "keywords": ["nhiệm vụ 11", "nhiệm vụ 12", "nhiệm vụ 13", "nhiệm vụ 14", "nhiệm vụ 15", "nhiệm vụ 16", "bang hội", "heo rừng", "Bulon", "Tambourine"],
+      "steps": [
+        "Theo các mốc hiển thị 500.000, 550.000 và 600.000 sức mạnh. Nói chuyện theo bước với ông ở nhà và sư phụ để xin phép vào bang.",
+        "Tạo hoặc gia nhập bang có ít nhất 2 thành viên, rồi báo cáo sư phụ. Bước gia nhập được kiểm tra khi thành viên vào bang.",
+        "Trong nhiệm vụ 14, hạ lần lượt 30 Heo rừng ở Rừng Bamboo (27), 30 Heo da xanh ở Núi hoa vàng (31) và 30 Heo Xayda ở Rừng cọ (35). Báo cáo sư phụ.",
+        "Trong nhiệm vụ 15, hạ lần lượt 30 Bulon ở Đảo Bulông (30), 30 Ukulele ở Đông Nam Guru (34) và 30 Quỷ mập ở Bờ vực đen (38). Báo cáo sư phụ.",
+        "Nhiệm vụ 16 lần lượt hạ Tambourine ở Đông Karin (6), Drum ở Thung lũng Namếc (10) và Akkuman ở Thành phố Vegeta (19), rồi báo cáo sư phụ."
+      ],
+      "notes": [
+        "Bước 500.000 có thể tự qua từ lần cộng sức mạnh ở mốc 40.000 nếu nhân vật đang ở đúng bước. Hai bước sau kiểm tra 550.000 và 600.000.",
+        "Ở nhiệm vụ 14–15, người kết liễu cần thuộc bang. Mỗi quái được tính hai lượt cho người kết liễu nếu có ít nhất hai người cùng bang ở cùng khu, tính cả người đó. Hội thoại cũ có thể nhắc số thành viên cao hơn điều kiện hiện tại."
+      ],
+      "sources": [
+        {"label": "Mốc sức mạnh thực tế", "path": "src/nro/models/services/TaskService.java", "line": 284},
+        {"label": "Kiểm tra số thành viên bang", "path": "src/nro/models/services/ClanService.java", "line": 975},
+        {"label": "Tính lượt đánh quái theo khu", "path": "src/nro/models/services/TaskService.java", "line": 513},
+        {"label": "Tambourine, Drum và Akkuman", "path": "src/nro/models/services/TaskService.java", "line": 587}
+      ]
+    },
+    {
+      "id": "cui-quan-fide",
+      "title": "Giúp Cui và dẹp quân của Fide",
+      "summary": "Gặp Cui ở Thành phố Vegeta, hoàn thành năm đợt diệt quái rồi săn Kuku, Mập Đầu Đinh và Rambo.",
+      "keywords": ["nhiệm vụ 17", "nhiệm vụ 18", "nhiệm vụ 19", "Cui", "Kuku", "Rambo", "Thung lũng Nappa"],
+      "steps": [
+        "Đến Thành phố Vegeta (19) và nói chuyện với Cui để hoàn thành nhiệm vụ giúp đỡ Cui.",
+        "Hạ lần lượt 500 Nappa ở Thung lũng Nappa (68), 400 Soldier ở Vực cấm (69), 300 Appule ở Núi Appule (70), 200 Raspberry ở Căn cứ Raspberry (71) và 100 Thằn lằn xanh ở Thung lũng Raspberry (72). Báo cáo sư phụ.",
+        "Tiêu diệt Kuku, Mập Đầu Đinh rồi Rambo. Các điểm xuất hiện lần lượt thuộc nhóm map 68–72, 63–67 và 74–77. Sau đó trở lại gặp sư phụ.",
+        "Khi đang ở bước của một trong ba boss, Cui tại map 19 có lựa chọn đưa đến chỗ boss đang sống với giá 50 triệu vàng nếu khu còn chỗ."
+      ],
+      "notes": ["Cui có đường đi đến Nappa. Những vùng Xayda này lần lượt mở theo tiến độ nhiệm vụ."],
+      "sources": [
+        {"label": "Cui tìm boss và chi phí", "path": "src/nro/models/npc_list/Cui.java", "line": 26},
+        {"label": "Quái được tính vào nhiệm vụ", "path": "src/nro/models/services/TaskService.java", "line": 593},
+        {"label": "Vùng xuất hiện của ba boss", "path": "src/nro/models/boss/BossesData.java", "line": 34},
+        {"label": "Điều kiện vào các map Xayda", "path": "src/nro/models/map/service/ChangeMapService.java", "line": 947}
+      ]
+    },
+    {
+      "id": "tieu-doi-sat-thu-fide",
+      "title": "Tiểu Đội Sát Thủ và Fide Đại Ca",
+      "summary": "Mốc 600 triệu mở phần Tiểu Đội Sát Thủ. Mốc 2 tỷ mở cuộc chạm trán Fide.",
+      "keywords": ["nhiệm vụ 20", "nhiệm vụ 21", "tiểu đội sát thủ", "Fide", "Số 4", "Tiểu Đội Trưởng", "Núi khỉ vàng"],
+      "steps": [
+        "Nhiệm vụ 20 yêu cầu 600 triệu sức mạnh. Hạ Số 4, Số 3, Số 2, Số 1 rồi Tiểu Đội Trưởng và báo cáo sư phụ.",
+        "Tìm đội tại Núi khỉ đỏ (79), Hang quỷ chim (81), Núi khỉ đen (82) hoặc Hang khỉ đen (83). Chọn đúng phiên bản của đội ở Xayda cho nhiệm vụ này.",
+        "Nhiệm vụ 21 yêu cầu 2 tỷ sức mạnh. Tới Núi khỉ vàng (80) và kết liễu Fide Đại Ca cấp 1, 2 và 3 theo thứ tự, rồi báo cáo sư phụ."
+      ],
+      "notes": ["Game kiểm tra mã boss, cấp của Fide và bước nhiệm vụ của người kết liễu. Nếu đã vượt mốc sức mạnh từ trước, kiếm thêm sức mạnh để game chạy kiểm tra lại."],
+      "sources": [
+        {"label": "Hai mốc sức mạnh", "path": "src/nro/models/services/TaskService.java", "line": 278},
+        {"label": "Mã boss và cấp Fide được tính", "path": "src/nro/models/services/TaskService.java", "line": 394},
+        {"label": "Map xuất hiện của tiểu đội", "path": "src/nro/models/boss/BossesData.java", "line": 105},
+        {"label": "Map và các cấp Fide", "path": "src/nro/models/boss/BossesData.java", "line": 340}
+      ]
+    },
+    {
+      "id": "ca-lich-di-tuong-lai",
+      "title": "Chú bé đến từ tương lai",
+      "summary": "Tìm Ca Lích ở Trái Đất, gặp Quy Lão rồi qua tương lai nhận nhiệm vụ từ Bunma.",
+      "keywords": ["nhiệm vụ 22", "Ca Lích", "Calick", "Bunma tương lai", "Xên con cấp 1", "Nhà Bunma"],
+      "steps": [
+        "Báo cáo với ông ở nhà. Tìm và nói chuyện với Ca Lích ở Rừng Bamboo (27), Rừng dương xỉ (28) hoặc Nam Kamê (29).",
+        "Đến Đảo Kamê (5) gặp Quy Lão Kame để hoàn thành bước đưa thuốc trợ tim, sau đó quay lại Ca Lích chọn Đi đến tương lai.",
+        "Gặp Bunma tương lai tại Nhà Bunma (102), hạ 1.000 Xên con cấp 1 ở Thành phố phía đông (92), rồi về báo cáo."
+      ],
+      "notes": ["Ca Lích đổi vị trí giữa các map. Khi gặp đúng bước tìm người lạ, nói chuyện lần đầu để hoàn thành bước rồi tiếp tục theo thứ tự của nhiệm vụ."],
+      "sources": [
+        {"label": "NPC và quái bám theo bước", "path": "src/nro/models/services/TaskService.java", "line": 231},
+        {"label": "Vùng Ca Lích di chuyển", "path": "src/nro/models/map/service/MapService.java", "line": 332},
+        {"label": "Menu đi tương lai", "path": "src/nro/models/npc_list/Calick.java", "line": 46},
+        {"label": "Kiểm tra Xên con cấp 1", "path": "src/nro/models/services/TaskService.java", "line": 603}
+      ]
+    },
+    {
+      "id": "robot-sat-thu-xen-bo-hung",
+      "title": "Robot Sát Thủ và ba dạng Xên Bọ Hung",
+      "summary": "Qua các điểm hẹn của Android và nhóm Píc Póc, sau đó gặp Xên Bọ Hung ở Ginder.",
+      "keywords": ["nhiệm vụ 23", "nhiệm vụ 24", "nhiệm vụ 25", "nhiệm vụ 26", "Robot sát thủ", "Android 19", "Dr. Kore", "Píc", "Póc", "Kinh Kong", "Ginder"],
+      "steps": [
+        "Để làm nhiệm vụ 23, vào Thành phố phía nam (93) để kích hoạt điểm hẹn. Hạ Android 19 rồi Dr. Kore (Android 20) ở vùng map 93, 94 hoặc 96. Hạ 900 Xên con cấp 3 ở Đảo Balê (94) và báo cáo Bunma tương lai.",
+        "Để làm nhiệm vụ 24, về Sân sau siêu thị (104), hạ Android 15, 14 rồi 13, sau đó báo cáo Bunma tương lai.",
+        "Để làm nhiệm vụ 25, vào Thành phố phía bắc (97) để hoàn thành bước tìm Píc Póc. Săn Póc, Píc rồi Kinh Kong ở map 97–99, hạ 800 Xên con cấp 5 tại map 97 rồi báo cáo.",
+        "Để làm nhiệm vụ 26, đến Thị trấn Ginder (100), hạ Xên Bọ Hung cấp 1, cấp 2 rồi dạng hoàn thiện. Hạ 700 Xên con cấp 8 ở cùng map và báo cáo Bunma tương lai."
+      ],
+      "notes": ["Nếu gợi ý điểm hẹn đầu của nhiệm vụ 23 trỏ tới Thành phố phía bắc, hãy vào Thành phố phía nam (93). Đây là map server thực sự kiểm tra ở bước đó."],
+      "sources": [
+        {"label": "Map thực sự kích hoạt các bước", "path": "src/nro/models/services/TaskService.java", "line": 330},
+        {"label": "Android, Píc Póc và các dạng Xên", "path": "src/nro/models/services/TaskService.java", "line": 424},
+        {"label": "Cụm map của Android 19 và Dr. Kore", "path": "src/nro/models/boss/BossesData.java", "line": 415},
+        {"label": "Cụm map của Píc Póc và Kinh Kong", "path": "src/nro/models/boss/BossesData.java", "line": 535}
+      ]
+    },
+    {
+      "id": "cuoc-dao-choi-cua-xen",
+      "title": "Capsule kì bí và Võ đài Xên Bọ Hung",
+      "summary": "Gặp Thần Mèo, thu thập 50 Capsule kì bí rồi hạ Xên con và Siêu Bọ Hung tại võ đài.",
+      "keywords": ["nhiệm vụ 27", "cuộc dạo chơi của Xên", "10K", "35K", "Capsule kì bí", "Máy dò", "Siêu Bọ Hung", "Thần Mèo"],
+      "steps": [
+        "Khi đang ở bước đầu, gặp Thần Mèo tại Tháp Karin (46) để chuyển sang Thu thập Capsule kì bí.",
+        "Mua Máy dò Capsule kì bí (vật phẩm 379) ở shop Bunma tương lai tại Nhà Bunma (102) nếu shop đang bán. Sử dụng máy dò rồi đánh các Xên con có mã 58–65 ở tương lai, tương ứng Xên con cấp 1–8.",
+        "Nhặt đủ 50 Capsule kì bí (vật phẩm 380). Khi máy dò hoạt động, mỗi quái thuộc nhóm này có 20% cơ hội rơi vật phẩm. Máy có hiệu lực 30 phút.",
+        "Vào Võ đài Xên Bọ Hung (103), hạ 7 Xên con của boss rồi hạ Siêu Bọ Hung ở dạng thứ hai. Trở lại Nhà Bunma báo cáo."
+      ],
+      "notes": ["Bước đầu có tên 10K, nhưng đường tăng sức đánh kiểm tra 35.000 sức đánh gốc trong khi tăng bằng tiềm năng hiện dừng ở trần 26.000. Nói chuyện với Thần Mèo là cách game cho qua bước này. Lời thoại cũ của Thần Mèo có thể nhắc 500 Capsule, bộ đếm nhiệm vụ là 50 theo dữ liệu hiện dùng."],
+      "sources": [
+        {"label": "Thần Mèo tiếp nhận nhiệm vụ", "path": "src/nro/models/npc_list/Karin.java", "line": 28},
+        {"label": "Hoàn thành bước khi gặp Thần Mèo", "path": "src/nro/models/services/TaskService.java", "line": 244},
+        {"label": "Ngưỡng sức đánh của nhiệm vụ", "path": "src/nro/models/services/TaskService.java", "line": 369},
+        {"label": "Trần sức đánh gốc", "path": "src/nro/models/player/NPoint.java", "line": 1782},
+        {"label": "Điều kiện rơi Capsule kì bí", "path": "src/nro/models/mob/Mob.java", "line": 619},
+        {"label": "Thời hạn hiệu lực máy dò", "path": "src/nro/models/item/ItemTime.java", "line": 20},
+        {"label": "Dạng Siêu Bọ Hung được tính", "path": "src/nro/models/services/TaskService.java", "line": 466}
+      ]
+    },
+    {
+      "id": "mabu-chinh-tuyen",
+      "title": "Cuộc đối đầu với Mabư",
+      "summary": "Gặp Ôsin lúc mở phụ bản Mabư 12h và lần lượt hạ boss ở các tầng để kết thúc tuyến nhiệm vụ.",
+      "keywords": ["nhiệm vụ 28", "nhiệm vụ 29", "Mabư", "12 giờ", "Ôsin", "Drabura", "Pui Pui", "Yacôn"],
+      "steps": [
+        "Trong khung 12:00–13:00 giờ Việt Nam, gặp Ôsin ở Đại hội võ thuật (52). Nói chuyện và chọn đi theo để vào Cổng phi thuyền (114).",
+        "Hạ lần lượt 10 Drabura, 10 Pui Pui, 10 Pui Pui lần hai, 10 Yacôn, 10 Drabura lần hai và 10 Mabư theo từng bước đang hiện. Theo menu Ôsin để xuống tầng khi đã đủ điểm Mabư.",
+        "Quay lại báo cáo Ôsin để kết thúc. Dòng nhiệm vụ tiếp theo xác nhận đã xong tuyến chính."
+      ],
+      "notes": ["Đây là tuyến Mabư 12h. Máy chủ có một lượt Mabư khác lúc 14h với mã boss riêng. Lời thoại dẫn đường có thể nhắc số lượng cũ 25 hoặc 50, hãy theo bộ đếm đang hiện của nhiệm vụ."],
+      "sources": [
+        {"label": "Khung giờ Mabư theo giờ Việt Nam", "path": "src/nro/models/utils/TimeUtil.java", "line": 199},
+        {"label": "Cửa vào Mabư tại Ôsin", "path": "src/nro/models/npc_list/Osin.java", "line": 149},
+        {"label": "Điều kiện xuống tầng", "path": "src/nro/models/npc_list/Osin.java", "line": 78},
+        {"label": "Mã boss tính tiến độ", "path": "src/nro/models/services/TaskService.java", "line": 454}
+      ]
+    },
+    {
+      "id": "nhiem-vu-bo-mong",
+      "title": "Nhiệm vụ hằng ngày và thành tích của Bò Mộng",
+      "summary": "Bò Mộng giao nhiệm vụ hằng ngày và mở bảng thành tích tại Rừng Karin hoặc Siêu Thị.",
+      "keywords": ["Bò Mộng", "Bò Mộng hằng ngày", "thành tích", "Rừng Karin", "Siêu Thị", "điểm danh"],
+      "steps": [
+        "Gặp Bò Mộng ở Rừng Karin (47) hoặc Siêu Thị (84). Chọn Nhiệm vụ hàng ngày rồi chọn Dễ, Bình thường hoặc Khó để nhận mục tiêu ngẫu nhiên.",
+        "Thực hiện mục tiêu và quay lại Bò Mộng chọn Trả nhiệm vụ. Chừa tối thiểu hai ô hành trang trống để nhận vàng và Ngọc bí ở mức tương ứng.",
+        "Chọn Nhiệm vụ thành tích để xem bộ đếm riêng và nhận ngọc ở các mốc đã hoàn thành. Khi nhận thành tích, chừa ít nhất một ô hành trang trống."
+      ],
+      "notes": ["Giới hạn nhiệm vụ hằng ngày là 10 lượt nhận và được làm mới qua ngày. Lượt đã dùng khi nhận vẫn được tính nếu bạn hủy nhiệm vụ."],
+      "sources": [
+        {"label": "Map và menu Bò Mộng", "path": "src/nro/models/npc_list/BoMong.java", "line": 29},
+        {"label": "Giới hạn và làm mới lượt", "path": "src/nro/models/task/SideTask.java", "line": 53},
+        {"label": "Phần thưởng và ô trống", "path": "src/nro/models/services/TaskService.java", "line": 1275},
+        {"label": "Nhận thưởng thành tích", "path": "src/nro/models/services/AchievementService.java", "line": 51}
+      ]
+    },
+    {
+      "id": "nhiem-vu-bang-hang-ngay",
+      "title": "Nhiệm vụ Bang hằng ngày và Capsule bang",
+      "summary": "Thành viên nhận nhiệm vụ ngẫu nhiên tại Lãnh địa Bang Hội để đóng góp Capsule và điểm bang.",
+      "keywords": ["nhiệm vụ bang", "Dr. Brief", "Lãnh địa Bang Hội", "Capsule bang", "nhiệm vụ hằng ngày"],
+      "steps": [
+        "Đến Lãnh địa Bang Hội (153), gặp Dr. Brief và chọn Nhiệm vụ Bang. Menu xuất hiện cho người đã thuộc bang.",
+        "Làm mục tiêu được giao rồi quay lại chọn Nhận thưởng. Tùy độ khó, bang nhận 10, 20, 30, 40 hoặc 50 Capsule, đồng thời người làm được cộng điểm thành viên và điểm bang.",
+        "Theo dõi số lượt trong menu. Nhận thưởng hoặc hủy một nhiệm vụ đang làm sẽ trừ một lượt trong hạn mức 5 lượt mỗi ngày."
+      ],
+      "notes": ["Hai tuyến đánh quái trong nhiệm vụ chính 14–15 có bộ đếm riêng với Nhiệm vụ Bang hằng ngày."],
+      "sources": [
+        {"label": "Menu ở Lãnh địa Bang Hội", "path": "src/nro/models/npc_list/DrDrief.java", "line": 40},
+        {"label": "Đi đến Lãnh địa từ Đảo Kamê", "path": "src/nro/models/npc_list/QuyLaoKame.java", "line": 297},
+        {"label": "Hủy, trả và tính phần thưởng", "path": "src/nro/models/services/TaskService.java", "line": 1494},
+        {"label": "Hạn mức ngày", "path": "src/nro/models/consts/ConstTask.java", "line": 22}
+      ]
+    },
+    {
+      "id": "nhiem-vu-danh-hieu",
+      "title": "Danh hiệu từ các mốc hoạt động",
+      "summary": "Các mục tiêu danh hiệu theo dõi hoạt động của nhân vật và cấp danh hiệu khi đủ số lượt.",
+      "keywords": ["danh hiệu", "huy hiệu", "Nông dân chăm chỉ", "thành tích"],
+      "steps": [
+        "Tham gia hoạt động thỏa mục tiêu danh hiệu. Ví dụ, trả nhiệm vụ Bò Mộng cộng tiến độ Nông dân chăm chỉ.",
+        "Khi đạt đủ tiến độ, server có thể tự thêm danh hiệu tương ứng với thời hạn 30 ngày nếu nhân vật chưa sở hữu danh hiệu đó."
+      ],
+      "notes": ["Tiến độ danh hiệu và bảng Nhiệm vụ thành tích của Bò Mộng là hai hệ riêng."],
+      "sources": [
+        {"label": "Mục tiêu và cấp danh hiệu", "path": "src/nro/models/task/BadgesTaskService.java", "line": 17},
+        {"label": "Tiến độ danh hiệu khi trả nhiệm vụ", "path": "src/nro/models/services/TaskService.java", "line": 1281}
+      ]
+    }
+  ]
+}

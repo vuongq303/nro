@@ -1,0 +1,309 @@
+{
+  "label": "Hệ thống và cách chơi",
+  "entries": [
+    {
+      "id": "tao-nhan-vat",
+      "title": "Tạo nhân vật và chọn hành tinh",
+      "summary": "Trái Đất, Namếc và Xayda có chỉ số ban đầu, chiêu khởi đầu và bộ kỹ năng khác nhau.",
+      "keywords": ["tạo nhân vật", "Trái Đất", "Namếc", "Namek", "Xayda", "Saiyan", "Dragon", "Demon", "Galick"],
+      "steps": [
+        "Khi vào màn hình tạo nhân vật, chọn hành tinh, kiểu tóc và tên. Dùng tên chưa có người dùng, dài từ 5 đến 10 ký tự, gồm chữ cái và số.",
+        "Trái Đất bắt đầu ở Vách núi Aru (39), có 200 HP gốc, 100 KI gốc, 10 sức đánh gốc và Đấm Dragon cấp 1.",
+        "Namếc bắt đầu ở Vách núi Moori (40), có 100 HP gốc, 200 KI gốc, 10 sức đánh gốc và Đấm Demon cấp 1.",
+        "Xayda bắt đầu ở Vực Plant (41), có 100 HP gốc, 100 KI gốc, 15 sức đánh gốc và Đấm Galick cấp 1."
+      ],
+      "notes": [
+        "Mỗi nhân vật bắt đầu với 2.000 sức mạnh và 2.000 tiềm năng. Quần áo khởi đầu cộng thêm chỉ số ngoài phần chỉ số gốc.",
+        "Khi chọn món đồ hoặc sách, kiểm tra yêu cầu hành tinh và sức mạnh trên vật phẩm."
+      ],
+      "sources": [
+        {"label": "Quy tắc đặt tên", "path": "src/nro/models/server/Controller.java", "line": 865},
+        {"label": "Vị trí và chỉ số khởi đầu", "path": "src/nro/models/database/PlayerDAO.java", "line": 51},
+        {"label": "Chiêu thức theo hành tinh", "path": "src/nro/models/database/PlayerDAO.java", "line": 257},
+        {"label": "Điều kiện mặc trang bị", "path": "src/nro/models/services/InventoryService.java", "line": 314}
+      ]
+    },
+    {
+      "id": "hoc-ky-nang",
+      "title": "Học và nâng cấp kỹ năng thường",
+      "summary": "Học tại sư phụ theo hành tinh hoặc dùng sách đúng hành tinh và đúng cấp trong hành trang.",
+      "keywords": ["học kỹ năng", "sách kỹ năng", "Quy Lão Kame", "Guru", "Vua Vegeta", "cấp tốc", "tiềm năng", "phím tắt"],
+      "steps": [
+        "Chọn Học kỹ năng tại Quy Lão Kame ở Đảo Kamê (5) cho Trái Đất, Trưởng lão Guru ở Đảo Guru (13) cho Namếc hoặc Vua Vegeta ở Vách núi đen (20) cho Xayda.",
+        "Chọn kỹ năng trong danh sách. Học cấp 1 trước, sau đó lên từng cấp đến cấp 7. Kiểm tra sức mạnh yêu cầu và số tiềm năng sẽ trừ trước khi đồng ý.",
+        "Thời gian học theo cấp 1–7 lần lượt là 15 phút, 30 phút, 1 giờ, 1 ngày, 3 ngày, 7 ngày và 15 ngày. Quay lại gặp sư phụ để xem tiến độ. Mục Học cấp tốc dùng ngọc xanh.",
+        "Nếu có sách kỹ năng phù hợp trong hành trang, chọn Sử dụng. Game kiểm tra hành tinh và cấp hiện tại, rồi dùng một cuốn để nâng đúng cấp."
+      ],
+      "notes": [
+        "Quy Lão xử lý hoàn tất khi mở hội thoại. Trong mã hiện tại, Guru và Vua Vegeta vẫn có thể hiển thị mục Học cấp tốc khi đồng hồ đã hết.",
+        "Sau khi học, đặt chiêu vào ô phím tắt và chọn mục tiêu phù hợp."
+      ],
+      "sources": [
+        {"label": "Học với Quy Lão và nhận chiêu hết giờ", "path": "src/nro/models/npc_list/QuyLaoKame.java", "line": 175},
+        {"label": "Học với Trưởng lão Guru", "path": "src/nro/models/npc_list/TruongLaoGuru.java", "line": 61},
+        {"label": "Học với Vua Vegeta", "path": "src/nro/models/npc_list/VuaVegeta.java", "line": 60},
+        {"label": "Chi phí và cấp kỹ năng", "path": "src/nro/models/shop/ShopService.java", "line": 596},
+        {"label": "Tính giờ và trừ tiềm năng", "path": "src/nro/models/npc/NpcFactory.java", "line": 529},
+        {"label": "Dùng sách trong hành trang", "path": "src/nro/models/services_func/UseItem.java", "line": 1725}
+      ]
+    },
+    {
+      "id": "danh-quai-va-hoi-phuc",
+      "title": "Đánh quái, hồi HP/KI và thu hoạch đậu",
+      "summary": "Chiêu dùng KI và có thời gian hồi riêng. Đậu thần là cách hồi cả HP lẫn KI, đồng thời có thể hồi đệ tử đang cùng khu.",
+      "keywords": ["HP", "KI", "hồi chiêu", "đậu thần", "cây đậu", "thể lực", "tái tạo năng lượng", "thái dương hạ san", "trị thương"],
+      "steps": [
+        "Chọn quái còn sống, đến đủ gần rồi dùng đòn đánh hoặc chưởng. Chiêu có thể bị chặn khi nhân vật đang chịu hiệu ứng khống chế, thiếu KI hoặc chưa hồi xong.",
+        "Về nhà theo hành tinh, chạm Cây đậu thần và chọn Thu hoạch để lấy đậu. Dùng đậu từ hành trang khi cần hồi HP và KI. Mã xử lý giới hạn một lần dùng mỗi giây.",
+        "Nếu muốn trồng đậu cấp cao hơn, chọn Nâng cấp cây và kiểm tra chi phí vàng. Cây có các lựa chọn dùng ngọc để kết hạt nhanh hoặc hoàn thành nâng cấp nhanh. Cấp tối đa của cây là 10.",
+        "Xayda có Tái tạo năng lượng để hồi khi đứng gồng. Di chuyển hoặc dùng chiêu khác ngắt quá trình gồng."
+      ],
+      "notes": [
+        "Chọn vị trí an toàn trước khi gồng. Lượt hồi xử lý theo nhịp của máy chủ, cùng điều kiện còn sống và đủ điều kiện sử dụng.",
+        "Đệ tử còn sống ở cùng khu có thể được hồi HP, KI và thêm thể lực khi sư phụ dùng đậu."
+      ],
+      "sources": [
+        {"label": "Kiểm tra dùng chiêu", "path": "src/nro/models/services/SkillService.java", "line": 76},
+        {"label": "KI và hồi chiêu", "path": "src/nro/models/services/SkillService.java", "line": 1051},
+        {"label": "Thu hoạch và nâng cấp cây", "path": "src/nro/models/npc/MagicTree.java", "line": 129},
+        {"label": "Dùng đậu và hồi đệ tử", "path": "src/nro/models/services_func/UseItem.java", "line": 1857},
+        {"label": "Bắt đầu gồng Tái tạo năng lượng", "path": "src/nro/models/services/SkillService.java", "line": 717},
+        {"label": "Di chuyển ngắt gồng", "path": "src/nro/models/services/PlayerService.java", "line": 154}
+      ]
+    },
+    {
+      "id": "suc-manh-va-tiem-nang",
+      "title": "Tăng sức mạnh, cộng chỉ số và mở giới hạn",
+      "summary": "Sức mạnh dùng để đạt các mốc tiến trình. Tiềm năng dùng để mua điểm chỉ số và học kỹ năng.",
+      "keywords": ["sức mạnh", "tiềm năng", "nâng gốc", "giới hạn", "Quốc Vương", "Tổ sư Kaio", "50 triệu", "90 tỷ"],
+      "steps": [
+        "Đánh quái phù hợp để nhận sức mạnh và tiềm năng. Mở bảng thông tin nhân vật, dành tiềm năng để tăng HP, KI, sức đánh, giáp hoặc chí mạng gốc.",
+        "Khi sức mạnh chạm giới hạn hiện tại, gặp Quốc Vương ở Vách núi Moori (43) nếu đang ở bậc 0–4, hoặc Tổ sư Kaio ở Thánh địa Kaio (50) nếu đang ở bậc 5–8. Mỗi lượt mở thêm một bậc. Bậc 9 là bậc cuối.",
+        "Chọn Bản thân. Mục Nâng giới hạn theo thời gian mất 2 giờ 24 phút. Mục Nâng ngay tốn 50 triệu vàng cho mỗi bậc. Cả hai đều yêu cầu đã chạm ngưỡng sức mạnh của bậc đang có.",
+        "Các ngưỡng từ bậc 0 đến bậc 9 lần lượt là 17.999.999.999, 19.999.999.999, 24.999.999.999, 29.999.999.999, 39.999.999.999, 50.010.000.000, 60.010.000.000, 70.010.000.000, 80.010.000.000 và 90.010.000.000."
+      ],
+      "notes": [
+        "Mỗi bậc cũng có giới hạn riêng cho chỉ số gốc. Khi sức mạnh của nhân vật chạm trần, phần thưởng vẫn có thể cộng tiềm năng.",
+        "Với đệ tử, chọn mục Đệ tử và dùng Nâng ngay."
+      ],
+      "sources": [
+        {"label": "Nhận sức mạnh và tiềm năng", "path": "src/nro/models/services/Service.java", "line": 946},
+        {"label": "Các bậc và trần sức mạnh", "path": "src/nro/models/player/NPoint.java", "line": 1723},
+        {"label": "Cộng chỉ số gốc", "path": "src/nro/models/player/NPoint.java", "line": 1886},
+        {"label": "Quốc Vương mở các bậc đầu", "path": "src/nro/models/npc_list/QuocVuong.java", "line": 41},
+        {"label": "Tổ sư Kaio mở bậc cao", "path": "src/nro/models/npc_list/ToSuKaio.java", "line": 74},
+        {"label": "Giá nâng ngay và kiểm tra điều kiện", "path": "src/nro/models/services/OpenPowerService.java", "line": 54},
+        {"label": "Thời gian mở giới hạn", "path": "src/nro/models/item/ItemTime.java", "line": 19}
+      ]
+    },
+    {
+      "id": "luyen-tap-offline-va-bua",
+      "title": "Luyện tập với NPC, luyện offline và dùng bùa",
+      "summary": "Có thể luyện khi thoát game ở khu luyện tập hoặc đăng ký tự động với NPC.",
+      "keywords": ["luyện tập", "offline", "Thần mèo Karin", "Thượng Đế", "Thần Vũ Trụ", "Tổ sư Kaio", "Bà Hạt Mít", "bùa trí tuệ"],
+      "steps": [
+        "Gặp NPC luyện tập như Thần mèo Karin ở Tháp Karin (46), Thượng Đế ở Thần điện (45), Thần Vũ Trụ ở Hành tinh Kaio (48) hoặc Tổ sư Kaio ở Thánh địa Kaio (50). Chọn tập luyện hoặc thách đấu khi có mục phù hợp.",
+        "Thoát game ở một khu luyện tập có hỗ trợ, rồi đăng nhập lại sau hơn 60 giây. Máy chủ tính tối đa 24 giờ cho một lần nhận.",
+        "Nếu muốn tập tự động từ nơi khác, chọn Đăng ký tập tự động ở NPC luyện tập. Khi offline hơn 30 phút, máy chủ thực hiện lượt tập nếu có hơn 1 ngọc xanh và trừ 1 ngọc.",
+        "Gặp Bà Hạt Mít tại Vách núi Aru, Moori hoặc Kakarot (42–44), chọn Cửa hàng Bùa và xem loại 1 giờ, 8 giờ hoặc 1 tháng."
+      ],
+      "notes": [
+        "Ở Tổ sư Kaio, nội dung đăng ký ghi 1 vàng nhưng phí được trừ khi luyện offline tự động là 1 ngọc xanh.",
+        "Các khu được tính là khu luyện tập nằm trong dải 45–50, trừ Rừng Karin (47)."
+      ],
+      "sources": [
+        {"label": "Các NPC và mức luyện tập", "path": "src/nro/models/services_dungeon/TrainingService.java", "line": 77},
+        {"label": "Thời gian và phí luyện offline", "path": "src/nro/models/services_dungeon/TrainingService.java", "line": 144},
+        {"label": "Bản đồ luyện tập", "path": "src/nro/models/map/service/MapService.java", "line": 579},
+        {"label": "Menu đăng ký ở Tổ sư Kaio", "path": "src/nro/models/npc_list/ToSuKaio.java", "line": 122},
+        {"label": "Ba cửa hàng bùa", "path": "src/nro/models/npc_list/BaHatMit.java", "line": 428}
+      ]
+    },
+    {
+      "id": "noi-tai",
+      "title": "Mở hoặc đổi nội tại",
+      "summary": "Nội tại là kỹ năng bị động. Nội tại và trị số được chọn ngẫu nhiên theo hành tinh của nhân vật.",
+      "keywords": ["nội tại", "kỹ năng bị động", "mở VIP", "10 tỷ", "100 ngọc"],
+      "steps": [
+        "Đạt ít nhất 10 tỷ sức mạnh. Mở mục Nội tại và chọn Xem tất cả Nội tại để xem nhóm kỹ năng của hành tinh mình.",
+        "Chọn Mở Nội Tại để trả vàng. Giá lần đầu là 10 triệu vàng, rồi lần lượt tăng đến tối đa 1,28 tỷ vàng mỗi lần.",
+        "Chọn Mở VIP để dùng 100 ngọc xanh và đặt lại giá mở bằng vàng về mức đầu."
+      ],
+      "notes": [
+        "Mở VIP cũng chọn nội tại ngẫu nhiên. Kiểm tra hiệu ứng mới sau khi xác nhận."
+      ],
+      "sources": [
+        {"label": "Các mốc giá vàng", "path": "src/nro/models/services/IntrinsicService.java", "line": 23},
+        {"label": "Menu và kết quả nội tại ngẫu nhiên", "path": "src/nro/models/services/IntrinsicService.java", "line": 84},
+        {"label": "Điều kiện sức mạnh và giá mở", "path": "src/nro/models/services/IntrinsicService.java", "line": 126}
+      ]
+    },
+    {
+      "id": "tuyet-ky-whis",
+      "title": "Học tuyệt kỹ với Whis",
+      "summary": "Whis dạy chiêu riêng theo hành tinh cho nhân vật từ 60 tỷ sức mạnh và nhận Bí kiếp tuyệt kỹ.",
+      "keywords": ["Whis", "tuyệt kỹ", "Super Kamejoko", "Ma phong ba", "Cađíc liên hoàn chưởng", "1229", "Hành tinh Bill", "60 tỷ"],
+      "steps": [
+        "Từ Thánh địa Kaio (50), gặp Ôsin và chọn Đến hành tinh Bill (154). Người chơi thông thường phải đến bước đầu nhiệm vụ 27 để vào hành tinh Bill.",
+        "Gặp Whis và chọn Học tuyệt kỹ. Trái Đất học Super Kamejoko, Namếc học Ma phong ba, Xayda học Cađíc liên hoàn chưởng.",
+        "Chuẩn bị 9.999 Bí kiếp tuyệt kỹ ID 1229, 10 triệu vàng và 99 ngọc xanh để học cấp 1. Đánh quái ở Hành tinh ngục tù (155) để kiếm bí kiếp.",
+        "Để nâng cấp, luyện chiêu đến mức thành thạo 1.000, mang ít nhất 999 bí kiếp, 10 triệu vàng và 99 ngọc. Cấp tối đa là 9."
+      ],
+      "notes": [
+        "Cấp 1 có tỷ lệ thành công 100% theo mã hiện tại. Nâng cấp có tỷ lệ 1/30. Khi nâng thất bại, Whis trừ 99 bí kiếp cùng toàn bộ vàng và ngọc của lượt đó."
+      ],
+      "sources": [
+        {"label": "Đường đi từ Ôsin", "path": "src/nro/models/npc_list/Osin.java", "line": 121},
+        {"label": "Điều kiện vào hành tinh Bill", "path": "src/nro/models/map/service/ChangeMapService.java", "line": 1020},
+        {"label": "Bí kiếp rơi từ quái ngục tù", "path": "src/nro/models/mob/Mob.java", "line": 1045},
+        {"label": "Điều kiện học và nâng tuyệt kỹ", "path": "src/nro/models/npc_list/Whis.java", "line": 146},
+        {"label": "Tỷ lệ và lượng nguyên liệu tiêu hao", "path": "src/nro/models/npc_list/Whis.java", "line": 190}
+      ]
+    },
+    {
+      "id": "tien-te-va-hanh-trang",
+      "title": "Vàng, ngọc xanh, hồng ngọc và thỏi vàng",
+      "summary": "Vàng, ngọc xanh, hồng ngọc và điểm đổi quà có số dư riêng. Thỏi vàng là vật phẩm trong hành trang.",
+      "keywords": ["vàng", "ngọc xanh", "hồng ngọc", "ruby", "thỏi vàng", "457", "phiếu đổi", "hành trang", "rương đồ"],
+      "steps": [
+        "Nhặt vàng, ngọc xanh hoặc hồng ngọc để tăng số dư tương ứng. Khi mua hàng, kiểm tra loại tiền niêm yết. Mỗi loại được lưu và thanh toán riêng.",
+        "Nếu cần chuyển Thỏi vàng ID 457 thành số dư vàng, mở cửa hàng NPC và bán số lượng cần dùng. Kiểm tra số vàng nhận được và giới hạn trong túi trước khi xác nhận.",
+        "Dùng Rương đồ ở nhà để cất vật phẩm. Bản máy chủ này đặt tối đa 80 ô hành trang và 100 ô rương. Vật phẩm mở rộng đủ điều kiện sẽ thêm ô."
+      ],
+      "notes": [
+        "Giới hạn số dư vàng là 200 tỷ. Thỏi vàng có thể dùng làm phí đăng vật phẩm ở cửa hàng ký gửi."
+      ],
+      "sources": [
+        {"label": "Giới hạn tiền và số ô", "path": "src/nro/models/player/Inventory.java", "line": 20},
+        {"label": "Nhặt tiền và mở rộng hành trang", "path": "src/nro/models/services/InventoryService.java", "line": 766},
+        {"label": "Mỗi loại tiền khi mua ở shop", "path": "src/nro/models/shop/ShopService.java", "line": 533},
+        {"label": "Menu bán thỏi vàng", "path": "src/nro/models/shop/ShopService.java", "line": 1032}
+      ]
+    },
+    {
+      "id": "ban-be-va-chat",
+      "title": "Kết bạn, nhắn riêng và danh sách kẻ thù",
+      "summary": "Dùng menu người chơi để kết bạn, gửi tin riêng hoặc quản lý danh sách xã hội.",
+      "keywords": ["bạn bè", "kết bạn", "chat", "nhắn riêng", "kẻ thù", "Yardrat"],
+      "steps": [
+        "Chọn một người chơi đang online, mở menu tương tác, chọn Kết bạn và xác nhận. Mở danh sách Bạn bè để xem trạng thái hoặc xóa một người khỏi danh sách.",
+        "Chọn Nhắn riêng với người đang online. Máy chủ áp dụng khoảng cách 5 giây giữa hai lần gửi tin riêng.",
+        "Mở danh sách Kẻ thù để xem những người đã được ghi nhận. Có thể chọn Xóa nếu muốn bỏ một người khỏi danh sách."
+      ],
+      "notes": [
+        "Từ khi đã có 5 bạn bè, hộp thoại hiển thị phí 5 ngọc. Luồng xác nhận hiện tại thêm bạn và gửi thông báo, chưa trừ khoản ngọc được hiển thị."
+      ],
+      "sources": [
+        {"label": "Menu kết bạn và xóa bạn", "path": "src/nro/models/services/FriendAndEnemyService.java", "line": 186},
+        {"label": "Kẻ thù, nhắn riêng và hoàn tất kết bạn", "path": "src/nro/models/services/FriendAndEnemyService.java", "line": 229}
+      ]
+    },
+    {
+      "id": "bang-hoi",
+      "title": "Tạo bang, gia nhập bang và xin đậu",
+      "summary": "Vào bang qua lời mời hoặc gửi đơn. Bang có thể chat riêng, xin đậu và vào các hoạt động dành cho thành viên.",
+      "keywords": ["bang hội", "tạo bang", "xin vào bang", "cờ bang", "bang chủ", "phó bang", "xin đậu", "khu vực bang"],
+      "steps": [
+        "Mở mục Bang hội để tìm bang theo tên hoặc chọn Tạo bang khi chưa có bang. Khi tạo, chọn biểu tượng và đặt tên tối đa 30 ký tự. Giá vàng hoặc ngọc tùy biểu tượng.",
+        "Gửi đơn để bang chủ xem xét hoặc nhận lời mời của bang chủ/phó bang. Luồng lời mời yêu cầu người được mời đến ít nhất bước đầu nhiệm vụ 10, bang còn chỗ và người đó chưa thuộc bang khác.",
+        "Trong bang, mở chat hoặc chọn Xin đậu. Để cho đậu, để sẵn đậu thần trong Rương đồ, rồi chọn yêu cầu của đồng đội.",
+        "Gặp Quy Lão Kame để vào Khu vực bang (153) hoặc xem mục Kho báu dưới biển khi đã có bang."
+      ],
+      "notes": [
+        "Đang giữ Ngọc Rồng Sao Đen sẽ chặn gia nhập. Quyền duyệt đơn, mời người và điều chỉnh chức vụ tùy vai trò trong bang."
+      ],
+      "sources": [
+        {"label": "Chat và cho đậu trong bang", "path": "src/nro/models/services/ClanService.java", "line": 153},
+        {"label": "Quyền mời và điều kiện người được mời", "path": "src/nro/models/services/ClanService.java", "line": 279},
+        {"label": "Bang chủ duyệt đơn", "path": "src/nro/models/services/ClanService.java", "line": 353},
+        {"label": "Biểu tượng, tên và giá lập bang", "path": "src/nro/models/services/ClanService.java", "line": 537},
+        {"label": "Quy Lão đưa về khu vực bang", "path": "src/nro/models/npc_list/QuyLaoKame.java", "line": 295}
+      ]
+    },
+    {
+      "id": "giao-dich-truc-tiep",
+      "title": "Giao dịch trực tiếp với người chơi",
+      "summary": "Hai người ở cùng khu mở giao dịch, rà soát vật phẩm và vàng, rồi cùng khóa và xác nhận.",
+      "keywords": ["giao dịch", "trao đổi", "khóa giao dịch", "10 triệu vàng", "kích hoạt thành viên", "bảo vệ tài khoản"],
+      "steps": [
+        "Đứng cùng khu với đối phương, chọn Giao dịch rồi chờ họ chấp nhận. Dùng tài khoản đã kích hoạt thành viên và kiểm tra chế độ bảo vệ tài khoản nếu menu từ chối giao dịch.",
+        "Đặt vàng hoặc vật phẩm có thể giao dịch vào cửa sổ. Vàng mỗi bên đặt tối đa 10 triệu trong một lượt.",
+        "Soát lại món đồ và số lượng của cả hai bên. Bấm Khóa rồi xác nhận khi mọi thứ đúng. Có thể chọn Hủy trước khi hoàn thành."
+      ],
+      "notes": [
+        "Vật phẩm có dòng không thể giao dịch, cải trang, đậu thần, sách kỹ năng và một số nhóm khác bị chặn tại cửa sổ trao đổi."
+      ],
+      "sources": [
+        {"label": "Mời, khóa và xác nhận hai bên", "path": "src/nro/models/services_func/TransactionService.java", "line": 53},
+        {"label": "Giới hạn vàng trong một lượt", "path": "src/nro/models/services_func/Trade.java", "line": 28},
+        {"label": "Vật phẩm không thể giao dịch", "path": "src/nro/models/services_func/Trade.java", "line": 220}
+      ]
+    },
+    {
+      "id": "cua-hang-ky-gui",
+      "title": "Mua bán qua Cửa hàng ký gửi",
+      "summary": "Tại Siêu Thị, NPC ký gửi cho phép tài khoản đã kích hoạt đăng bán hoặc mua vật phẩm của người khác.",
+      "keywords": ["ký gửi", "kí gửi", "chợ", "Siêu Thị", "17 tỷ", "thỏi vàng", "nhận tiền"],
+      "steps": [
+        "Đến NPC Cửa hàng ký gửi ở Siêu Thị (84), chọn Mua bán Ký gửi và mở danh sách. Người mua cần ít nhất 17 tỷ sức mạnh.",
+        "Để đăng bán, chọn vật phẩm đủ điều kiện trong hành trang, nhập số lượng và giá bằng vàng hoặc ngọc xanh. Mỗi lần đăng trừ 1 Thỏi vàng ID 457.",
+        "Sau khi món đồ được mua, quay lại mục của mình và chọn Nhận tiền. Máy chủ trừ 10% giá bán. Nếu chưa bán, có thể chọn Hủy bán để lấy lại món đồ."
+      ],
+      "notes": [
+        "Hướng dẫn cũ của NPC ghi phí đăng là 5 ngọc. Luồng đăng bán hiện tại dùng Thỏi vàng. Kiểm tra dòng cấm ký gửi trước khi đăng vì máy chủ thu phí trước khi kiểm tra dòng đó.",
+        "Chừa ô hành trang để nhận món đã mua hoặc lấy lại món vừa hủy."
+      ],
+      "sources": [
+        {"label": "NPC và điều kiện mở cửa hàng", "path": "src/nro/models/npc_list/KyGui.java", "line": 15},
+        {"label": "Điều kiện mua và loại tiền thanh toán", "path": "src/nro/models/shop_ky_gui/ConsignShopService.java", "line": 115},
+        {"label": "Hủy bán và nhận tiền sau khi trừ phí", "path": "src/nro/models/shop_ky_gui/ConsignShopService.java", "line": 270},
+        {"label": "Phí Thỏi vàng và kiểm tra vật phẩm", "path": "src/nro/models/shop_ky_gui/ConsignShopService.java", "line": 378}
+      ]
+    },
+    {
+      "id": "luyen-tap-va-thach-dau",
+      "title": "Luyện tập PvP và thách đấu cược vàng",
+      "summary": "Menu tương tác hỗ trợ hai kiểu so tài cùng khu. Luyện tập không cần cược. Thách đấu có tiền cược.",
+      "keywords": ["PvP", "PK", "luyện tập", "thách đấu", "cược vàng", "1 triệu", "10 triệu", "100 triệu"],
+      "steps": [
+        "Chọn người chơi cùng khu và chọn Luyện tập nếu chỉ muốn thử chiêu. Hai người cần chấp nhận lời mời và chưa có trận khác.",
+        "Chọn Thách đấu nếu muốn cược. Có ba mức 1 triệu, 10 triệu và 100 triệu vàng. Hai bên phải có đủ tiền, và người được mời cần kích hoạt tài khoản.",
+        "Ở lại khu trong khi trận đang diễn ra. Rời khu hoặc thoát game có thể bị xử thua."
+      ],
+      "notes": [
+        "Mã thách đấu hiện trừ tiền cược cả hai người khi bắt đầu. Khi một bên thua do kiệt sức hoặc bỏ chạy, máy chủ còn trừ người thua một lần nữa và chuyển cho người thắng 80% của một mức cược. Chọn Luyện tập nếu chỉ muốn đấu thử."
+      ],
+      "sources": [
+        {"label": "Mức cược và menu đấu", "path": "src/nro/models/matches/PVPService.java", "line": 15},
+        {"label": "Đủ vàng và trạng thái tài khoản", "path": "src/nro/models/matches/PVPService.java", "line": 101},
+        {"label": "Luồng luyện tập", "path": "src/nro/models/matches/PVPService.java", "line": 215},
+        {"label": "Trừ tiền cược và tính thưởng", "path": "src/nro/models/matches/ThachDau.java", "line": 17},
+        {"label": "Thoát khu khi đang đấu", "path": "src/nro/models/map/service/ChangeMapService.java", "line": 778}
+      ]
+    },
+    {
+      "id": "dai-hoi-vo-thuat-va-sieu-hang",
+      "title": "Đại hội võ thuật, Siêu Hạng và giải lần thứ 23",
+      "summary": "NPC Ghi danh ở Đại hội võ thuật mở giải theo giờ và đưa người chơi vào hai đấu trường riêng.",
+      "keywords": ["đại hội võ thuật", "ĐHVT", "Siêu Hạng", "Trọng tài", "Ghi danh", "top", "xếp hạng", "Rương Gỗ"],
+      "steps": [
+        "Gặp Ghi danh tại Đại hội võ thuật (52). Chọn Thông tin Chi tiết để xem lịch và chọn Đăng kí khi giải thường mở đúng hạng sức mạnh của mình.",
+        "Chọn Giải Siêu Hạng để vào đấu trường 113. Gặp Trọng tài, xem bảng xếp hạng rồi chọn Thi đấu hoặc Ưu tiên đấu ngay. Chọn một đối thủ xếp trên. Với người thuộc top 9, chênh lệch tối đa hai hạng.",
+        "Siêu Hạng cho bạn đấu với bản sao do máy chủ điều khiển của người được chọn. Kiểm tra số vé hoặc ngọc trước lượt đấu.",
+        "Chọn Đại hội võ thuật lần thứ 23 để sang bản đồ 129. Ghi danh cho chọn thanh toán bằng vàng hoặc ngọc xanh và nhận Rương Gỗ theo mức thắng."
+      ],
+      "notes": [
+        "Thưởng ngọc Siêu Hạng theo ngày là 100 ở hạng 1, 20 ở hạng 2–10, 5 ở hạng 11–100 và 1 ở hạng 101–1.000.",
+        "Mỗi ngày phí giải lần thứ 23 bắt đầu từ 50.000 vàng hoặc 2 ngọc. Sau mỗi lượt trả phí, mức vàng tăng gấp đôi và mức ngọc tăng thêm 2."
+      ],
+      "sources": [
+        {"label": "Lịch, đăng ký và đường vào hai đấu trường", "path": "src/nro/models/matches/dai_hoi_vo_thuat/WorldMartialArtsTournamentService.java", "line": 17},
+        {"label": "Menu Trọng tài Siêu Hạng", "path": "src/nro/models/npc_list/TrongTai.java", "line": 16},
+        {"label": "Điều kiện chọn đối thủ xếp hạng", "path": "src/nro/models/matches/dai_hoi_vo_thuat/SuperRankService.java", "line": 33},
+        {"label": "Tạo bản sao đối thủ", "path": "src/nro/models/matches/dai_hoi_vo_thuat/SuperRank.java", "line": 44},
+        {"label": "Thưởng ngọc theo hạng", "path": "src/nro/models/matches/dai_hoi_vo_thuat/SuperRankService.java", "line": 203},
+        {"label": "Phí và menu giải lần thứ 23", "path": "src/nro/models/npc_list/GhiDanh.java", "line": 45}
+      ]
+    }
+  ]
+}

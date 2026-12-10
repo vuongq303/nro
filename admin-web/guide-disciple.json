@@ -1,0 +1,265 @@
+{
+  "label": "Đệ tử và sức mạnh",
+  "entries": [
+    {
+      "id": "cac-loai-de-tu",
+      "title": "Năm loại đệ tử và chỉ số ban đầu",
+      "summary": "Loại đệ tử quyết định chỉ số khi mới nhận, số ô trang bị và khả năng mở chiêu thứ năm.",
+      "keywords": ["đệ tử thường", "Mabư", "Uub", "Kid Beer", "Kid Beerus", "Kid Jiren", "typePet", "chỉ số gốc"],
+      "steps": [
+        "Mã loại 0 là đệ tử thường. Bắt đầu với 2.000 sức mạnh, HP và KI gốc mỗi loại từ 800 đến 2.100, sức đánh gốc từ 20 đến 45.",
+        "Mã loại 1 là Mabư. Bắt đầu với 1.500.000 sức mạnh, HP và KI gốc mỗi loại từ 800 đến 2.100, sức đánh gốc từ 50 đến 120.",
+        "Mã loại 2 là Uub, mã 3 là Kid Beer, mã 4 là Kid Jiren. Cả ba bắt đầu với 40 tỷ sức mạnh, 400.000 HP gốc, 400.000 KI gốc và 20.000 sức đánh gốc.",
+        "Mọi loại khởi đầu có 1.000 thể lực, giáp gốc từ 9 đến 50 và chí mạng gốc từ 0 đến 2. Đệ tử thường và Mabư được tạo với 7 ô trang bị. Ba loại còn lại được tạo với 9 ô."
+      ],
+      "notes": [
+        "Đệ tử thường và Mabư mở tối đa 4 chiêu theo cơ chế học tự động. Uub, Kid Beer và Kid Jiren có thể mở chiêu 5.",
+        "Uub và Kid Jiren có cơ chế Hakai khi bảo vệ sư phụ. Mã nguồn kiểm tra xác suất 1/5 khi gặp mục tiêu người chơi hợp lệ dưới 1 tỷ HP và mục tiêu chưa có điều kiện kháng tương ứng.",
+        "Mã chân dung trong bảng đệ tử là 304/305/303 theo hành tinh cho đệ tử thường, 297 cho Mabư, 946 cho Uub, 1422 cho Kid Beer và 876 cho Kid Jiren."
+      ],
+      "sources": [
+        {"label": "Chỉ số ban đầu theo loại", "path": "src/nro/models/services/PetService.java", "line": 229},
+        {"label": "Mã loại và số ô trang bị", "path": "src/nro/models/services/PetService.java", "line": 296},
+        {"label": "Điều kiện Hakai", "path": "src/nro/models/player/Pet.java", "line": 354},
+        {"label": "Mã chân dung đệ tử", "path": "src/nro/models/player/Pet.java", "line": 798}
+      ]
+    },
+    {
+      "id": "nhan-de-tu-thuong",
+      "title": "Nhận đệ tử thường từ Super Broly",
+      "summary": "Người kết liễu Super Broly được nhận đệ tử thường nếu nhân vật chưa có đệ tử.",
+      "keywords": ["Super Broly", "nhận đệ tử", "đệ tử đầu tiên", "mã loại 0"],
+      "steps": [
+        "Tìm Super Broly đang xuất hiện và kết liễu boss bằng nhân vật chưa có đệ tử.",
+        "Chờ đệ tử mới xuất hiện, rồi mở bảng Đệ tử để kiểm tra sức mạnh và chiêu 1.",
+        "Chọn Đi theo, Bảo vệ, Tấn công hoặc Về nhà tùy việc bạn đang làm. Có thể dùng chat \"di theo\", \"bao ve\", \"tan cong\" hoặc \"ve nha\"."
+      ],
+      "notes": [
+        "Phần thưởng của boss kiểm tra người kết liễu và điều kiện chưa có đệ tử. Đệ tử thường được tạo với chiêu 1 ở cấp 1 và chủng tộc được chọn ngẫu nhiên."
+      ],
+      "sources": [
+        {"label": "Phần thưởng Super Broly", "path": "src/nro/models/boss/Broly/SuperBroly.java", "line": 55},
+        {"label": "Tạo đệ tử thường", "path": "src/nro/models/services/PetService.java", "line": 41},
+        {"label": "Lệnh điều khiển đệ tử", "path": "src/nro/models/server/Command.java", "line": 274}
+      ]
+    },
+    {
+      "id": "ap-trung-mabu",
+      "title": "Ấp Quả Trứng để đổi sang Mabư",
+      "summary": "Dùng Quả Trứng ID 568 để bắt đầu ấp. Khi trứng nở, bạn chọn chủng tộc cho Mabư và thay đệ tử hiện tại.",
+      "keywords": ["Mabư", "Ma Bư", "Quả Trứng", "568", "Hirudegarn", "ấp trứng", "Nở"],
+      "steps": [
+        "Chuẩn bị một đệ tử đang sở hữu và Quả Trứng ID 568. Phần thưởng của Hirudegarn có lượt thử rơi Quả Trứng với xác suất 20%.",
+        "Dùng trứng trong hành trang, rồi về nhà theo hành tinh của nhân vật để gặp NPC Quả Trứng.",
+        "Đợi 10 ngày hoặc chọn Ấp nhanh và trả 1 tỷ vàng tại NPC trứng.",
+        "Khi menu Nở xuất hiện, chọn Nở rồi chọn Mabư Trái Đất, Namếc hoặc Xayda."
+      ],
+      "notes": [
+        "Gỡ trang bị cần giữ khỏi đệ tử trước khi xác nhận. Game tạo Mabư với sức mạnh, chỉ số, kỹ năng và trang bị khởi đầu. Bậc giới hạn sức mạnh của đệ cũ được giữ khi đổi bằng trứng."
+      ],
+      "sources": [
+        {"label": "Hirudegarn rơi trứng", "path": "src/nro/models/mob_bigboss/Hirudegarn.java", "line": 92},
+        {"label": "Dùng Quả Trứng", "path": "src/nro/models/services_func/UseItem.java", "line": 865},
+        {"label": "Thời gian ấp trứng", "path": "src/nro/models/npc/MabuEgg.java", "line": 13},
+        {"label": "Menu ấp nhanh và chọn chủng tộc", "path": "src/nro/models/npc_list/QuaTrung.java", "line": 41},
+        {"label": "Giữ bậc giới hạn khi đổi sang Mabư", "path": "src/nro/models/services/PetService.java", "line": 191}
+      ]
+    },
+    {
+      "id": "tien-hoa-uub-beer-jiren",
+      "title": "Tiến hóa Mabư thành Uub, Kid Beer hoặc Kid Jiren",
+      "summary": "Bình hút năng lượng ID 1795 có đủ 3.000 Kilis và Mabư có ít nhất 40 tỷ sức mạnh là hai điều kiện để đổi.",
+      "keywords": ["Uub", "Kid Beer", "Kid Jiren", "Mabư", "1795", "250", "Kilis", "Ôsin", "Osin", "Hirudegarn", "tiến hóa", "Cadic"],
+      "steps": [
+        "Lấy Bình hút năng lượng ID 1795. Phần thưởng của Hirudegarn có lượt thử rơi bình với xác suất 20%, bắt đầu từ 0 Kilis.",
+        "Mang bình theo và gặp Ôsin tại Đại hội võ thuật (bản đồ 52). Chọn Bình hút năng lượng rồi đồng ý để đến Sa mạc hoang vu (bản đồ 165).",
+        "Đánh quái ở vùng Cadic khi bình nằm trong hành trang để tích 3.000 Kilis, lưu ở chỉ số 250 của bình. Có thể mua Bùa hỗ trợ tại Ôsin ở bản đồ 165 với 5 ngọc cho một lượt 10 phút.",
+        "Khi Mabư đạt ít nhất 40 tỷ sức mạnh, dùng bình đã đủ 3.000 Kilis. Game chọn ngẫu nhiên Uub, Kid Beer hoặc Kid Jiren rồi tiêu hao bình."
+      ],
+      "notes": [
+        "Mỗi lần máy chủ xử lý đòn đánh quái ở vùng Cadic, lượt thử thêm 1 Kilis có xác suất 1/333. Khi có Bùa hỗ trợ, mã máy chủ dùng 10/333.",
+        "Kết quả tiến hóa dùng đệ tử mới thuộc chủng tộc của sư phụ, với chỉ số khởi đầu của loại đã chọn. Gỡ trang bị cần giữ khỏi Mabư trước khi mở bình."
+      ],
+      "sources": [
+        {"label": "Hirudegarn rơi Bình hút năng lượng", "path": "src/nro/models/mob_bigboss/Hirudegarn.java", "line": 97},
+        {"label": "Ôsin mở đường đến bản đồ 165", "path": "src/nro/models/npc_list/Osin.java", "line": 150},
+        {"label": "Mua Bùa hỗ trợ Kilis", "path": "src/nro/models/npc_list/Osin.java", "line": 248},
+        {"label": "Cách tích điểm Kilis", "path": "src/nro/models/mob/Mob.java", "line": 201},
+        {"label": "Điều kiện đổi ngẫu nhiên đệ tử", "path": "src/nro/models/services_func/UseItem.java", "line": 1261},
+        {"label": "Chủng tộc khi tạo ba loại đệ tử", "path": "src/nro/models/services/PetService.java", "line": 83}
+      ]
+    },
+    {
+      "id": "doi-chung-toc-va-dat-ten",
+      "title": "Đổi chủng tộc, đặt tên và biến hình đệ tử",
+      "summary": "Vật phẩm Đổi đệ tử tạo đệ tử thường mới theo vòng chủng tộc. Thẻ Đặt tên đổi tên của đệ tử hiện tại.",
+      "keywords": ["401", "400", "Đổi đệ tử", "đổi giới tính", "đổi hành tinh", "chủng tộc", "Santa", "tên con là", "bien hinh"],
+      "steps": [
+        "Muốn đổi chủng tộc, dùng vật phẩm Đổi đệ tử ID 401 khi đã có đệ tử. Vòng đổi là Trái Đất → Namếc → Xayda → Trái Đất.",
+        "Gỡ trang bị cần giữ trước khi dùng vật phẩm 401. Game tạo đệ tử thường với chỉ số mới và giữ bậc giới hạn sức mạnh hiện tại.",
+        "Muốn chỉ đổi tên, mua thẻ Đặt tên đệ tử ID 400 tại Santa, rồi chat \"ten con la tencuaban\". Dùng tên tối đa 10 ký tự, tránh ký tự đặc biệt."
+      ],
+      "notes": [
+        "Lệnh chat \"bien hinh\" đổi ngoại hình của Mabư và Kid Jiren. Trong mã hiện tại, Uub gặp hai nhánh lật trạng thái liên tiếp và Kid Beer chưa có nhánh riêng."
+      ],
+      "sources": [
+        {"label": "Vòng đổi chủng tộc", "path": "src/nro/models/services_func/UseItem.java", "line": 1248},
+        {"label": "Thay đệ tử và giữ bậc giới hạn", "path": "src/nro/models/services/PetService.java", "line": 125},
+        {"label": "Yêu cầu thẻ Đặt tên đệ tử", "path": "src/nro/models/services/PetService.java", "line": 202},
+        {"label": "Chat đặt tên hoặc biến hình", "path": "src/nro/models/server/Command.java", "line": 270},
+        {"label": "Các nhánh biến hình", "path": "src/nro/models/player/Pet.java", "line": 1101}
+      ]
+    },
+    {
+      "id": "mo-chieu-de-tu",
+      "title": "Các mốc sức mạnh mở chiêu đệ tử",
+      "summary": "Chiêu mới được mở theo thứ tự bằng sức mạnh của đệ tử. Chiêu 5 phụ thuộc loại đệ tử và hành tinh.",
+      "keywords": ["chiêu 1", "chiêu 2", "chiêu 3", "chiêu 4", "chiêu 5", "150 triệu", "1,5 tỷ", "20 tỷ", "40 tỷ", "60 tỷ", "Super Kame", "Ma Phong Ba", "Liên Hoàn Chưởng"],
+      "steps": [
+        "Chiêu 1 có sẵn ở cấp 1 khi nhận đệ tử. Game chọn ngẫu nhiên Đấm Dragon (mã chiêu 0), Đấm Demon (2) hoặc Đấm Galick (4).",
+        "Chiêu 2 mở ở 150 triệu sức mạnh. Kamejoko (1), Masenko (3) và Antomic (5) có tỷ lệ lần lượt 33%, 33%, 34%.",
+        "Chiêu 3 mở ở 1,5 tỷ sức mạnh. Thái Dương Hạ San (6), Tái Tạo Năng Lượng (8) và Kaioken (9) có tỷ lệ lần lượt 30%, 40%, 30%.",
+        "Chiêu 4 mở ở 20 tỷ sức mạnh. Biến Khỉ (13), Đẻ Trứng (12) và Khiên Năng Lượng (19) có tỷ lệ lần lượt 10%, 70%, 20%.",
+        "Chiêu 5 mở ở 40 tỷ sức mạnh cho Uub, Kid Beer và Kid Jiren. Trái Đất học Super Kame (24), Namếc học Ma Phong Ba (26), Xayda học Liên Hoàn Chưởng (25)."
+      ],
+      "notes": [
+        "Khi nhận Uub, Kid Beer hoặc Kid Jiren ở sẵn 40 tỷ sức mạnh, game vẫn mở từng chiêu theo thứ tự khi đệ tử cập nhật.",
+        "Điều kiện tự học trong máy chủ dừng ở chiêu 5. Một số nhánh văn bản cũ còn ghi mốc 60 tỷ."
+      ],
+      "sources": [
+        {"label": "Khởi tạo chiêu 1", "path": "src/nro/models/services/PetService.java", "line": 322},
+        {"label": "Mốc sức mạnh từng chiêu", "path": "src/nro/models/player/Pet.java", "line": 970},
+        {"label": "Tỷ lệ chiêu 2, 3 và 4", "path": "src/nro/models/player/Pet.java", "line": 997},
+        {"label": "Chiêu 5 theo chủng tộc", "path": "src/nro/models/player/Pet.java", "line": 1077},
+        {"label": "Mã kỹ năng trong máy chủ", "path": "src/nro/models/skill/Skill.java", "line": 16},
+        {"label": "Nội dung hiển thị chiêu chưa học", "path": "src/nro/models/services/Service.java", "line": 1616}
+      ]
+    },
+    {
+      "id": "nang-va-doi-chieu-de-tu",
+      "title": "Nâng cấp, đổi chiêu và trang bị cho đệ tử",
+      "summary": "Sách Nâng kỹ năng tăng một cấp cho chiêu đã mở. Vật phẩm Đổi chiêu chọn lại kỹ năng trong nhóm của ô đó.",
+      "keywords": ["sách nâng chiêu", "cấp 7", "402", "403", "404", "759", "1758", "1759", "1760", "sach tuyet ky", "trang bị"],
+      "steps": [
+        "Dùng sách Nâng kỹ năng ID 402, 403, 404 hoặc 759 cho chiêu 1, 2, 3 hoặc 4 tương ứng. Dùng khi đệ tử đã mở chiêu. Mỗi lần thành công tăng một cấp, tối đa cấp 7.",
+        "Dùng vật phẩm sự kiện ID 1758, 1759 hoặc 1760 để đổi chiêu 2, 3 hoặc 4 tương ứng. Kiểm tra chiêu đã mở trước khi dùng vì máy chủ trừ vật phẩm khi vào nhánh đổi.",
+        "Khi đệ tử đạt 1.500.000 sức mạnh, chọn mặc món trang bị cho đệ tử từ hành trang. Món đồ vẫn kiểm tra chủng tộc và sức mạnh yêu cầu.",
+        "Đệ tử Uub, Kid Beer hoặc Kid Jiren có thể nhận Sách tuyệt kỹ. Để sách trong hành trang rồi chat \"sach tuyet ky\"."
+      ],
+      "notes": [
+        "Chiêu 2 chọn lại đến khi khác chiêu hiện tại. Chiêu 3 và 4 có thể quay về đúng chiêu cũ. Kỹ năng quay lại ở cấp 1.",
+        "Sách tuyệt kỹ là trang bị. Các sách ID 402–404 và 759 chỉ dành cho bốn chiêu đầu."
+      ],
+      "sources": [
+        {"label": "Vật phẩm nâng chiêu", "path": "src/nro/models/services_func/UseItem.java", "line": 1903},
+        {"label": "Giới hạn cấp sách nâng chiêu", "path": "src/nro/models/utils/SkillUtil.java", "line": 176},
+        {"label": "Vật phẩm đổi chiêu", "path": "src/nro/models/services_func/UseItem.java", "line": 881},
+        {"label": "Trang bị cho đệ tử", "path": "src/nro/models/services/InventoryService.java", "line": 449},
+        {"label": "Kiểm tra điều kiện trang bị", "path": "src/nro/models/services/InventoryService.java", "line": 314},
+        {"label": "Lệnh dùng Sách tuyệt kỹ", "path": "src/nro/models/server/Command.java", "line": 286}
+      ]
+    },
+    {
+      "id": "hop-the-voi-de-tu",
+      "title": "Hợp thể với đệ tử và Bông tai Porata",
+      "summary": "Lưỡng Long Nhất Thể duy trì 10 phút. Bông tai Porata có ba phiên bản và dùng lại để tách hợp thể.",
+      "keywords": ["hợp thể", "Lưỡng Long Nhất Thể", "Porata", "454", "921", "1819", "tách hợp thể", "hợp thể vĩnh viễn"],
+      "steps": [
+        "Đảm bảo đệ tử còn sống. Mở bảng Đệ tử rồi chọn Hợp thể để dùng Lưỡng Long Nhất Thể trong 10 phút.",
+        "Dùng Bông tai Porata ID 454, 921 hoặc 1819 trong hành trang để vào trạng thái hợp thể Porata tương ứng. Dùng lại bông tai để tách.",
+        "Sau khi tách, chờ ít nhất 5 giây trước khi hợp thể lần nữa."
+      ],
+      "notes": [
+        "Khi hợp thể, HP tối đa, KI tối đa và sức đánh của đệ tử được đưa vào phép tính chỉ số của sư phụ. Các công thức cộng trang bị và hiệu ứng vẫn áp dụng.",
+        "Với Porata, Uub, Kid Beer và Kid Jiren có thêm 20% HP trong phép tính của đệ tử. Phần cộng KI dùng 20% KI tối đa từ lần tính trước. Uub và Kid Jiren có một lượt cộng 20% sức đánh. Kid Beer đi qua hai lượt cộng 20% sức đánh liên tiếp trong phiên bản này."
+      ],
+      "sources": [
+        {"label": "Chế độ hợp thể của đệ tử", "path": "src/nro/models/player/Pet.java", "line": 70},
+        {"label": "Bông tai Porata theo ID", "path": "src/nro/models/services_func/UseItem.java", "line": 808},
+        {"label": "Bật hoặc tắt hợp thể bằng bông tai", "path": "src/nro/models/services_func/UseItem.java", "line": 1781},
+        {"label": "Thời lượng Lưỡng Long Nhất Thể", "path": "src/nro/models/player/Fusion.java", "line": 15},
+        {"label": "Chờ 5 giây sau khi tách", "path": "src/nro/models/player/Pet.java", "line": 56},
+        {"label": "Phần cộng HP khi hợp thể", "path": "src/nro/models/player/NPoint.java", "line": 848},
+        {"label": "Phần cộng KI và sức đánh khi hợp thể", "path": "src/nro/models/player/NPoint.java", "line": 978}
+      ]
+    },
+    {
+      "id": "kiem-va-dung-tiem-nang",
+      "title": "Kiếm tiềm năng và tăng chỉ số gốc",
+      "summary": "Đánh quái cho sức mạnh và tiềm năng. Tiềm năng dùng để tăng chỉ số gốc cho bản thân hoặc đệ tử.",
+      "keywords": ["tiềm năng", "sức mạnh", "đánh quái", "x exp", "bùa trí tuệ", "giáp gốc", "chí mạng gốc", "chênh cấp", "hết tiềm năng"],
+      "steps": [
+        "Chọn quái gần cấp của nhân vật. Khi nhân vật cao hơn quái quá 5 cấp, phần tiềm năng cơ bản từ đòn đánh tụt xuống 1 trước các hệ số.",
+        "Mở bảng Tiềm năng, chọn chỉ số của nhân vật hoặc mở bảng Thông tin đệ tử để tăng chỉ số của đệ tử.",
+        "Mỗi lượt HP gốc hoặc KI gốc tăng 20. Mỗi lượt sức đánh gốc, giáp gốc hoặc chí mạng gốc tăng 1. Game trừ tiềm năng của đối tượng được tăng và xét trần theo bậc đã mở.",
+        "Khi đệ tử đánh quái, đệ tử nhận sức mạnh và tiềm năng. Sư phụ nhận thêm một phần thưởng, lấy một nửa trước khi áp dụng phép giảm theo sức mạnh của sư phụ."
+      ],
+      "notes": [
+        "Khi nhân vật chạm trần sức mạnh, tiềm năng vẫn tiếp tục tăng. Hãy mở bậc mới để tiếp tục nhận sức mạnh từ đòn đánh.",
+        "Trang bị, bùa, một số hiệu ứng và hệ số máy chủ thay đổi lượng thưởng. Từ các mốc sức mạnh 40, 50, 60, 80 và 90 tỷ, mã máy chủ lần lượt chia phần thưởng đã tính cho 30, 40, 50, 90 và 100. Từ 60 tỷ còn có một bước giảm 80% trước phần chia.",
+        "Đệ tử cũng tự dùng tiềm năng để tăng ngẫu nhiên một chỉ số trong lúc cập nhật. Tiềm năng của đệ tử có thể giảm ngay cả khi bạn chưa bấm tăng."
+      ],
+      "sources": [
+        {"label": "Tiềm năng theo đòn đánh và chênh cấp", "path": "src/nro/models/mob/Mob.java", "line": 229},
+        {"label": "Cộng sức mạnh, tiềm năng và chia cho sư phụ", "path": "src/nro/models/services/Service.java", "line": 946},
+        {"label": "Hệ số thưởng và các mốc giảm", "path": "src/nro/models/player/NPoint.java", "line": 1598},
+        {"label": "Tăng chỉ số bằng tiềm năng", "path": "src/nro/models/player/NPoint.java", "line": 1886},
+        {"label": "Đệ tử tự tăng điểm", "path": "src/nro/models/player/Pet.java", "line": 758}
+      ]
+    },
+    {
+      "id": "mo-gioi-han-suc-manh",
+      "title": "Mở giới hạn sức mạnh cho nhân vật hoặc đệ tử",
+      "summary": "Đạt trần sức mạnh của bậc hiện tại, gặp đúng NPC và chọn đối tượng muốn nâng. Mỗi lần nâng mở thêm một bậc.",
+      "keywords": ["mở giới hạn", "Quốc Vương", "Tổ sư Kaio", "Vách núi Moori", "Thánh địa Kaio", "50 triệu vàng", "50 tỷ 10 triệu", "đệ tử", "chạm trần"],
+      "steps": [
+        "Từ bậc 0 đến bậc 4, gặp Quốc Vương ở Vách núi Moori (bản đồ 43). Từ bậc 5 đến bậc 8, gặp Tổ sư Kaio ở Thánh địa Kaio (bản đồ 50).",
+        "Chọn Bản thân hoặc Đệ tử. Đọc dòng Sức mạnh yêu cầu và đưa chính đối tượng đó lên đúng mốc hiện tại.",
+        "Với Bản thân, chọn Nâng giới hạn sức mạnh để đợi 2 giờ 24 phút, hoặc chọn Nâng ngay và trả 50 triệu vàng. Với Đệ tử, chọn Nâng ngay và trả 50 triệu vàng từ sư phụ.",
+        "Sau khi nâng, xem trần mới trong thông báo. Bậc 9 là bậc cuối."
+      ],
+      "notes": [
+        "Ngưỡng mở dùng số chính xác. Bậc 5 yêu cầu 50.010.000.000 sức mạnh, nên 50.000.000.000 vẫn thiếu.",
+        "Với lựa chọn chờ, thời gian mở giới hạn còn lại được lưu khi thoát và tải lại ở lần đăng nhập sau.",
+        "Đệ tử có thể mang chỉ số khởi đầu cao hơn trần được cộng bằng tiềm năng của bậc hiện tại. Việc mở bậc nâng trần cho các lần cộng tiếp theo."
+      ],
+      "sources": [
+        {"label": "Menu mở giới hạn ở Quốc Vương", "path": "src/nro/models/npc_list/QuocVuong.java", "line": 18},
+        {"label": "Menu mở giới hạn ở Tổ sư Kaio", "path": "src/nro/models/npc_list/ToSuKaio.java", "line": 68},
+        {"label": "Phí nâng ngay và điều kiện từng bậc", "path": "src/nro/models/services/OpenPowerService.java", "line": 16},
+        {"label": "Thời gian chờ mở giới hạn", "path": "src/nro/models/item/ItemTime.java", "line": 19},
+        {"label": "Lưu thời gian mở giới hạn còn lại", "path": "src/nro/models/database/PlayerDAO.java", "line": 695},
+        {"label": "Nạp lại thời gian chờ", "path": "src/nro/models/database/MrBlue.java", "line": 656}
+      ]
+    },
+    {
+      "id": "bang-tran-suc-manh",
+      "title": "Bảng trần sức mạnh và chỉ số gốc từng bậc",
+      "summary": "Mỗi dòng ghi trần sức mạnh và năm chỉ số gốc. HP và KI có cùng trần, áp dụng riêng cho từng chỉ số.",
+      "keywords": ["bảng trần", "limitPower", "sức đánh gốc", "giáp gốc", "chí mạng gốc", "575000", "90010000000", "17.999.999.999", "bậc 9"],
+      "steps": [
+        "Bậc 0 — 17.999.999.999 sức mạnh, 220.000 HP/KI, 11.000 sức đánh, 550 giáp, 1 chí mạng.",
+        "Bậc 1 — 19.999.999.999 sức mạnh, 240.000 HP/KI, 12.000 sức đánh, 600 giáp, 2 chí mạng.",
+        "Bậc 2 — 24.999.999.999 sức mạnh, 300.000 HP/KI, 15.000 sức đánh, 700 giáp, 3 chí mạng.",
+        "Bậc 3 — 29.999.999.999 sức mạnh, 350.000 HP/KI, 18.000 sức đánh, 800 giáp, 4 chí mạng.",
+        "Bậc 4 — 39.999.999.999 sức mạnh, 400.000 HP/KI, 20.000 sức đánh, 1.000 giáp, 5 chí mạng.",
+        "Bậc 5 — 50.010.000.000 sức mạnh, 450.000 HP/KI, 22.000 sức đánh, 1.200 giáp, 6 chí mạng.",
+        "Bậc 6 — 60.010.000.000 sức mạnh, 500.000 HP/KI, 24.000 sức đánh, 1.400 giáp, 7 chí mạng.",
+        "Bậc 7 — 70.010.000.000 sức mạnh, 525.000 HP/KI, 24.500 sức đánh, 1.500 giáp, 8 chí mạng.",
+        "Bậc 8 — 80.010.000.000 sức mạnh, 550.000 HP/KI, 25.000 sức đánh, 1.600 giáp, 9 chí mạng.",
+        "Bậc 9 — 90.010.000.000 sức mạnh, 575.000 HP/KI, 26.000 sức đánh, 1.800 giáp, 10 chí mạng."
+      ],
+      "notes": [
+        "HP, KI, sức đánh và giáp ở đây là chỉ số gốc. Chỉ số đang dùng trong trận tính thêm trang bị và hiệu ứng.",
+        "Mốc sức mạnh của nhân vật giới hạn phần sức mạnh nhận khi đánh quái. Đệ tử có nhánh cộng sức mạnh riêng trong game. Bảng quản trị đệ tử dùng trần bậc hiện tại cho các giá trị mà quản trị viên chỉnh."
+      ],
+      "sources": [
+        {"label": "Mười mốc sức mạnh", "path": "src/nro/models/player/NPoint.java", "line": 1731},
+        {"label": "Trần HP, KI và sức đánh gốc", "path": "src/nro/models/player/NPoint.java", "line": 1751},
+        {"label": "Trần giáp và chí mạng gốc", "path": "src/nro/models/player/NPoint.java", "line": 1813},
+        {"label": "Nhánh cộng sức mạnh và tiềm năng", "path": "src/nro/models/services/Service.java", "line": 946},
+        {"label": "Giới hạn khi chỉnh đệ tử trong trang quản trị", "path": "src/nro/models/admin/AdminDiscipleStats.java", "line": 36}
+      ]
+    }
+  ]
+}

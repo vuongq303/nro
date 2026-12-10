@@ -1,0 +1,1105 @@
+{
+  "label": "Thế giới, boss và hoạt động",
+  "entries": [
+    {
+      "id": "ban-do-ba-hanh-tinh",
+      "title": "Bản đồ ba hành tinh và đường về nhà",
+      "summary": "Ba vùng khởi đầu có nhà riêng theo chủng tộc, trạm tàu vũ trụ và tuyến bản đồ nối sang các vùng luyện tập.",
+      "keywords": [
+        "Trái Đất",
+        "Namec",
+        "Namếc",
+        "Xayda",
+        "Aru",
+        "Moori",
+        "Kakarot",
+        "trạm tàu",
+        "về nhà"
+      ],
+      "steps": [
+        "Ở Trái Đất, nhận diện Làng Aru (0), Đồi hoa cúc (1), Thung lũng tre (2), Đảo Kame (5) và Nhà Gôhan (21).",
+        "Ở Namec, nhận diện Làng Mori (7), Thung lũng Namec (10), Đảo Guru (13) và Nhà Moori (22).",
+        "Ở Xayda, nhận diện Làng Kakarot (14), Làng Plant (16), Thành phố Vegeta (19), Vách núi đen (20) và Nhà Broly (23).",
+        "Khi cần quay lại khu khởi đầu, dùng nút Về nhà. Ba trạm tàu của Trái Đất, Namec và Xayda lần lượt là bản đồ 24, 25 và 26."
+      ],
+      "notes": [
+        "Nhà Broly là tên bản đồ nhà của nhân vật Xayda. Muốn săn boss Broly, xem các bản đồ xuất hiện ở mục riêng."
+      ],
+      "sources": [
+        {
+          "label": "Mã và tên bản đồ ban đầu",
+          "path": "src/nro/models/consts/ConstMap.java",
+          "line": 18
+        },
+        {
+          "label": "Thứ tự ba trạm tàu",
+          "path": "src/nro/models/map/service/ChangeMapService.java",
+          "line": 909
+        },
+        {
+          "label": "Lệnh Về nhà",
+          "path": "src/nro/models/server/Controller.java",
+          "line": 640
+        }
+      ]
+    },
+    {
+      "id": "khu-vuc-karin-than-dien",
+      "title": "Karin, Thần Điện và Thánh địa Kaiô",
+      "summary": "Tuyến Karin nối các NPC luyện tập, hoạt động hằng ngày và những lối mở nội dung bang hội.",
+      "keywords": [
+        "Rừng Karin",
+        "Tháp Karin",
+        "Thần Mèo",
+        "Thượng Đế",
+        "Thần Vũ Trụ",
+        "Kaio",
+        "luyện tập"
+      ],
+      "steps": [
+        "Gặp Bò Mộng ở Rừng Karin (47). Lên Tháp Karin (46) để gặp Thần Mèo.",
+        "Mở menu Thần Mèo để tập luyện hoặc thách đấu. Nội dung chuyển theo cấp luyện tập của nhân vật.",
+        "Lên Thần Điện (45) để gặp Thượng Đế. Nếu đang ở chỗ Thần Vũ Trụ, menu di chuyển có đường đến Thần Điện, Thánh địa Kaiô (50) và Con đường rắn độc."
+      ],
+      "notes": [
+        "Đại hội võ thuật nằm ở bản đồ 52. Bản đồ Đấu trường có mã 51."
+      ],
+      "sources": [
+        {
+          "label": "Các bản đồ quanh Karin",
+          "path": "src/nro/models/consts/ConstMap.java",
+          "line": 63
+        },
+        {
+          "label": "Menu luyện tập của Karin",
+          "path": "src/nro/models/npc_list/Karin.java",
+          "line": 49
+        },
+        {
+          "label": "Các điểm đến từ Thần Vũ Trụ",
+          "path": "src/nro/models/npc_list/ThanVuTru.java",
+          "line": 113
+        }
+      ]
+    },
+    {
+      "id": "calich-di-tuong-lai",
+      "title": "Calích và lối đến Tương lai",
+      "summary": "Calích đưa nhân vật sang tuyến Tương lai sau khi nhiệm vụ chính đạt mốc yêu cầu.",
+      "keywords": [
+        "Calích",
+        "Calick",
+        "Tương Lai",
+        "Nhà Bunma",
+        "mốc nhiệm vụ 20",
+        "Thành phố phía đông"
+      ],
+      "steps": [
+        "Tìm Calích ở bản đồ hiện tại của NPC. Nhiệm vụ chính cần đạt mốc 20 theo kiểm tra của máy chủ.",
+        "Chọn Đi đến Tương lai. Nếu NPC đã chuyển bản đồ, tìm lại Calích rồi mở menu.",
+        "Khi ở Nhà Bunma (102), nói chuyện với Calích và chọn Quay về quá khứ để rời tuyến này."
+      ],
+      "notes": [
+        "Vùng Tương lai được nhận diện bằng các bản đồ 92–103. Võ đài Xên Bọ Hung là bản đồ 103."
+      ],
+      "sources": [
+        {
+          "label": "Điều kiện nhiệm vụ và menu Calích",
+          "path": "src/nro/models/npc_list/Calick.java",
+          "line": 47
+        },
+        {
+          "label": "Đi và về giữa hai thời kỳ",
+          "path": "src/nro/models/npc_list/Calick.java",
+          "line": 74
+        },
+        {
+          "label": "Phạm vi Tương lai",
+          "path": "src/nro/models/map/service/MapService.java",
+          "line": 482
+        },
+        {
+          "label": "Tên bản đồ 102 và 103",
+          "path": "src/nro/models/consts/ConstMap.java",
+          "line": 117
+        }
+      ]
+    },
+    {
+      "id": "hanh-tinh-cold",
+      "title": "Hành tinh Cold và hiệu ứng lạnh",
+      "summary": "Vùng Cánh đồng tuyết đến Hang băng làm giảm HP và sức đánh của nhân vật khi vào.",
+      "keywords": [
+        "Cold",
+        "bản đồ tuyết",
+        "chống lạnh",
+        "Hang băng",
+        "Cooler",
+        "Rừng băng"
+      ],
+      "steps": [
+        "Tuyến bản đồ 105–110 đi qua Cánh đồng tuyết, Rừng tuyết, Núi tuyết, Dòng sông băng, Rừng băng và Hang băng.",
+        "Kiểm tra lại HP và sức đánh sau khi vào khu lạnh. Thông báo chuyển vùng nêu mức giảm 50%.",
+        "Nếu săn Cooler, mục tiêu xuất hiện ở Hang băng (110). Sau khi rời vùng lạnh, chỉ số được tính lại."
+      ],
+      "notes": [
+        "Đừng dùng sát thương ở vùng thường để dự đoán số đòn cần đánh tại Cold."
+      ],
+      "sources": [
+        {
+          "label": "Các bản đồ tuyết và băng",
+          "path": "src/nro/models/consts/ConstMap.java",
+          "line": 120
+        },
+        {
+          "label": "Phạm vi hiệu ứng lạnh",
+          "path": "src/nro/models/map/service/MapService.java",
+          "line": 477
+        },
+        {
+          "label": "Thông báo thay đổi chỉ số",
+          "path": "src/nro/models/map/service/ChangeMapService.java",
+          "line": 424
+        },
+        {
+          "label": "Cooler ở map 110",
+          "path": "src/nro/models/boss/BossesData.java",
+          "line": 2222
+        }
+      ]
+    },
+    {
+      "id": "hanh-tinh-yardart",
+      "title": "Hành tinh Yardart và bí kiếp đổi võ phục",
+      "summary": "Tuyến Yardart gồm ba bản đồ. Mang bí kiếp đến Goku SSJ2 để đổi võ phục.",
+      "keywords": [
+        "Yardart",
+        "Yardrat",
+        "Goku SSJ2",
+        "bí kiếp",
+        "võ phục",
+        "Tập sự",
+        "Tân binh",
+        "Chiến binh"
+      ],
+      "steps": [
+        "Gặp Goku SSJ ở Núi khỉ vàng (80), chọn Chuồn để sang Hành tinh Yardart (131). Muốn quay lại, gặp Goku SSJ tại Yardart và chọn Về chỗ cũ.",
+        "Xác định tuyến hành tinh Yardart ở ba bản đồ 131, 132 và 133.",
+        "Khi thu thập đủ 9.999 bí kiếp, gặp Goku SSJ2 và chọn đổi võ phục. Giữ chỗ trống trong hành trang để nhận đồ.",
+        "Tham gia các trận ở khu này theo tiến trình gốc của Yardart."
+      ],
+      "notes": [
+        "Các mẫu Tập sự, Tân binh, Chiến binh và Đội trưởng thuộc chuỗi thử thách Yardart."
+      ],
+      "sources": [
+        {
+          "label": "Ba bản đồ Yardart",
+          "path": "src/nro/models/consts/ConstMap.java",
+          "line": 141
+        },
+        {
+          "label": "Menu và vật phẩm đổi ở Goku SSJ2",
+          "path": "src/nro/models/npc_list/GokuSSJ2.java",
+          "line": 25
+        },
+        {
+          "label": "Nhóm boss Yardart",
+          "path": "src/nro/models/boss/AdminBossCatalog.java",
+          "line": 163
+        },
+        {
+          "label": "Tàu từ Núi khỉ vàng sang Yardart",
+          "path": "src/nro/models/npc_list/GokuSSJ.java",
+          "line": 39
+        }
+      ]
+    },
+    {
+      "id": "diem-danh-bo-mong",
+      "title": "Điểm danh mỗi ngày với Bò Mộng",
+      "summary": "Điểm danh trực tiếp ở Bò Mộng để nhận ngọc và thỏi vàng một lần theo ngày của máy chủ.",
+      "keywords": [
+        "điểm danh",
+        "Bò Mộng",
+        "ngọc miễn phí",
+        "thỏi vàng",
+        "quà ngày",
+        "Rừng Karin",
+        "Siêu Thị"
+      ],
+      "steps": [
+        "Gặp Bò Mộng tại Rừng Karin (47) hoặc Siêu Thị (84). Chọn Điểm danh.",
+        "Bản mã hiện tại cộng 10.000 ngọc và trao 100 thỏi vàng, mã vật phẩm 457.",
+        "Kiểm tra số dư và túi đồ sau thông báo thành công."
+      ],
+      "notes": [
+        "Nếu đã điểm danh cùng ngày, NPC sẽ yêu cầu quay lại ngày tiếp theo."
+      ],
+      "sources": [
+        {
+          "label": "Vị trí và menu Bò Mộng",
+          "path": "src/nro/models/npc_list/BoMong.java",
+          "line": 29
+        },
+        {
+          "label": "Quà và kiểm tra điểm danh trong ngày",
+          "path": "src/nro/models/npc_list/BoMong.java",
+          "line": 70
+        }
+      ]
+    },
+    {
+      "id": "san-boss-nhan-thuong",
+      "title": "Cách săn boss và nhặt thưởng",
+      "summary": "Theo dõi địa điểm trong thông báo boss và đến đúng khu. Phần thưởng tùy boss hoặc từng giai đoạn của trận.",
+      "keywords": [
+        "boss",
+        "săn boss",
+        "đúng khu",
+        "nhặt đồ",
+        "điểm sự kiện",
+        "boss gốc",
+        "bản đồ"
+      ],
+      "steps": [
+        "Khi boss thông báo xuất hiện, chú ý tên bản đồ và khu, rồi di chuyển đến đúng khu.",
+        "Đọc lời thoại mở trận. Nhiều boss chuyển sang trạng thái có thể đánh sau lời thoại.",
+        "Theo dõi biến hình hoặc các boss phụ nếu máu boss đầy lại sau khi bị hạ. Nhặt phần thưởng ở vị trí rơi và để ý người có quyền nhặt."
+      ],
+      "notes": [
+        "Nhiều lệnh rơi đồ gắn quyền nhặt ban đầu với người kết liễu. Cơ hội nhận trang bị hoặc đệ tử tùy thuộc bảng thưởng của từng boss."
+      ],
+      "sources": [
+        {
+          "label": "Thông báo khu vực boss xuất hiện",
+          "path": "src/nro/models/boss/Boss.java",
+          "line": 597
+        },
+        {
+          "label": "Boss chuyển trạng thái khi kết thúc thoại",
+          "path": "src/nro/models/boss/Boss.java",
+          "line": 373
+        },
+        {
+          "label": "Ví dụ phần thưởng rơi theo người hạ Kuku",
+          "path": "src/nro/models/boss/Nappa/Kuku.java",
+          "line": 30
+        },
+        {
+          "label": "Quyền nhặt vật phẩm trong bản đồ",
+          "path": "src/nro/models/map/service/ItemMapService.java",
+          "line": 54
+        }
+      ]
+    },
+    {
+      "id": "broly-va-super-broly",
+      "title": "Broly và Super Broly",
+      "summary": "Broly thường xuất hiện theo chu kỳ. Trận Super Broly nối tiếp có thể cho đệ tử thường.",
+      "keywords": [
+        "Broly",
+        "Super Broly",
+        "đệ tử thường",
+        "biến hình",
+        "chặn sát thương",
+        "tái tạo năng lượng"
+      ],
+      "steps": [
+        "Tìm Broly ở các bản đồ 5, 13, 20 hoặc 27–38. Kịch bản chọn khu từ số 2 trở lên.",
+        "Đánh Broly thường và chờ diễn biến sau khi nó rời bản đồ. Kịch bản tạo Super Broly tại khu và tọa độ của Broly vừa rời đi.",
+        "Muốn nhận đệ tử, hãy kết liễu Super Broly khi nhân vật chưa có đệ tử. Phần thưởng tạo đệ tử thường cho người kết liễu đáp ứng điều kiện."
+      ],
+      "notes": [
+        "Broly thường vào bản đồ với 500–100.000 HP. Super Broly vào với 1.500.000–16.070.777 HP.",
+        "Đòn phổ thông có giới hạn sát thương khoảng 1% HP tối đa mỗi đòn. Sát thương xuyên và Tự sát có quy tắc riêng.",
+        "Super Broly có thể rời map sau khoảng 5 phút không có người trong khu."
+      ],
+      "sources": [
+        {
+          "label": "Bản đồ và loại kỹ năng Broly",
+          "path": "src/nro/models/boss/Broly/Broly.java",
+          "line": 27
+        },
+        {
+          "label": "HP và khu xuất hiện",
+          "path": "src/nro/models/boss/Broly/Broly.java",
+          "line": 59
+        },
+        {
+          "label": "Giới hạn sát thương Broly",
+          "path": "src/nro/models/boss/Broly/Broly.java",
+          "line": 117
+        },
+        {
+          "label": "Tạo Super Broly cùng khu",
+          "path": "src/nro/models/boss/Broly/Broly.java",
+          "line": 192
+        },
+        {
+          "label": "Phần thưởng và HP Super Broly",
+          "path": "src/nro/models/boss/Broly/SuperBroly.java",
+          "line": 55
+        },
+        {
+          "label": "Tự rời khu và giới hạn sát thương",
+          "path": "src/nro/models/boss/Broly/SuperBroly.java",
+          "line": 87
+        }
+      ]
+    },
+    {
+      "id": "nappa-kuku-rambo-map-dau-dinh",
+      "title": "Kuku, Mập Đầu Đinh và Rambo",
+      "summary": "Ba boss nhóm Nappa có dải bản đồ riêng và phần thưởng cùng kiểu.",
+      "keywords": [
+        "Nappa",
+        "Kuku",
+        "Mập Đầu Đinh",
+        "Rambo",
+        "Trại lính Fide",
+        "điểm sự kiện"
+      ],
+      "steps": [
+        "Tìm Mập Đầu Đinh tại các bản đồ 63–67, Kuku tại 68–72, Rambo tại 74–77.",
+        "Kuku có 500.000 HP gốc, Mập Đầu Đinh có 1 triệu và Rambo có 1,5 triệu.",
+        "Sau khi kết liễu, nhặt vàng rơi. Kịch bản cộng 5 điểm sự kiện và có 80% cơ hội rơi một viên ngọc rồng từ 5 đến 7 sao."
+      ],
+      "notes": [
+        "Thưởng vàng được ghi bằng vật phẩm mã 190 với lượng khoảng 20.000–30.000. Cả ba có gọi kiểm tra nhiệm vụ hạ boss."
+      ],
+      "sources": [
+        {
+          "label": "Dãy map và máu ba boss",
+          "path": "src/nro/models/boss/BossesData.java",
+          "line": 34
+        },
+        {
+          "label": "Kuku và phần thưởng",
+          "path": "src/nro/models/boss/Nappa/Kuku.java",
+          "line": 30
+        },
+        {
+          "label": "Mập Đầu Đinh và phần thưởng",
+          "path": "src/nro/models/boss/Nappa/MapDauDinh.java",
+          "line": 28
+        },
+        {
+          "label": "Rambo và phần thưởng",
+          "path": "src/nro/models/boss/Nappa/Rambo.java",
+          "line": 30
+        },
+        {
+          "label": "Mã các viên ngọc rồng",
+          "path": "src/nro/models/services/shenron/SummonDragon.java",
+          "line": 38
+        }
+      ]
+    },
+    {
+      "id": "fide-dai-ca-va-cooler",
+      "title": "Fide đại ca và Cooler",
+      "summary": "Fide đại ca và Cooler là hai trận riêng, mỗi trận có các dạng biến hình trong cùng kịch bản.",
+      "keywords": [
+        "Fide đại ca",
+        "Fide 1",
+        "Fide 2",
+        "Fide 3",
+        "Cooler",
+        "Núi khỉ vàng",
+        "Hang băng"
+      ],
+      "steps": [
+        "Tìm Fide đại ca tại Núi khỉ vàng (80). Đánh lần lượt ba dạng với HP gốc 10, 20 và 30 triệu.",
+        "Khi Fide chuyển dạng, chờ lời thoại xong rồi mới tiếp tục đánh. Kịch bản thưởng Fide cộng 5 điểm sự kiện, rơi vàng và có cơ hội rơi ngọc rồng 5–7 sao.",
+        "Ở Hang băng (110), tìm Cooler và theo dõi lần chuyển dạng. Kiểm tra lại chỉ số khi vừa vào vùng lạnh."
+      ],
+      "notes": [
+        "Cooler cộng 5 điểm sự kiện, rơi vàng và dùng bảng vật phẩm xác suất riêng. Một nhánh có xác suất 5% thử tạo trang bị Thần Linh."
+      ],
+      "sources": [
+        {
+          "label": "Ba dạng Fide",
+          "path": "src/nro/models/boss/BossesData.java",
+          "line": 340
+        },
+        {
+          "label": "Thưởng của Fide",
+          "path": "src/nro/models/boss/Frieza/Fide.java",
+          "line": 25
+        },
+        {
+          "label": "Dạng Cooler và map 110",
+          "path": "src/nro/models/boss/BossesData.java",
+          "line": 2222
+        },
+        {
+          "label": "Kịch bản nhiều dạng và thưởng Cooler",
+          "path": "src/nro/models/boss/Cold/Cooler.java",
+          "line": 25
+        }
+      ]
+    },
+    {
+      "id": "fide-vang",
+      "title": "Fide Vàng và Tia tử thần",
+      "summary": "Fide Vàng có kịch bản riêng ở Đồng Karin và có thể gọi Tia tử thần trong trận.",
+      "keywords": [
+        "Fide Vàng",
+        "Golden Frieza",
+        "Đồng Karin",
+        "Tia tử thần",
+        "cải trang 629"
+      ],
+      "steps": [
+        "Tìm Fide Vàng ở Đồng Karin (6), theo tín hiệu xuất hiện của boss trên máy chủ.",
+        "Quan sát các lần gọi Tia tử thần và đổi nhịp tấn công của boss. Rời khỏi vùng nguy hiểm khi thấy hiệu ứng mới.",
+        "Khi kết liễu, nhặt cải trang Fide Vàng mã 629 do kịch bản rơi ra."
+      ],
+      "notes": [
+        "Máu gốc của mẫu boss là 1 tỷ. Đây là trận khác với Fide đại ca ba dạng."
+      ],
+      "sources": [
+        {
+          "label": "Mẫu Fide Vàng tại Đồng Karin",
+          "path": "src/nro/models/boss/BossesData.java",
+          "line": 2496
+        },
+        {
+          "label": "Phần thưởng, hoạt động và cơ chế triệu hồi",
+          "path": "src/nro/models/boss/Golden_fireza/GoldenFrieza.java",
+          "line": 41
+        },
+        {
+          "label": "Tia tử thần thuộc cuộc chạm trán Fide Vàng",
+          "path": "src/nro/models/boss/AdminBossCatalog.java",
+          "line": 62
+        }
+      ]
+    },
+    {
+      "id": "xen-hoan-thien-va-xen-con",
+      "title": "Xên Bọ Hung, Siêu Bọ Hung và bảy Xên con",
+      "summary": "Võ đài Xên là nơi diễn ra trận Siêu Bọ Hung. Khi đến ngưỡng kết liễu ở giai đoạn có Xên con, boss hồi HP và tạm ngừng nhận sát thương.",
+      "keywords": [
+        "Xên Bọ Hung",
+        "Siêu Bọ Hung",
+        "Xên hoàn thiện",
+        "Xên con",
+        "Võ đài Xên",
+        "map 103"
+      ],
+      "steps": [
+        "Đến Võ đài Xên Bọ Hung (103) để tìm trận Siêu Bọ Hung gốc.",
+        "Khi boss gọi bảy Xên con và ngừng nhận sát thương, chuyển sang đánh các Xên con trong cùng khu.",
+        "Quay lại Xên sau khi cơ chế Xên con kết thúc. Theo dõi dạng biến hình và khiên trước khi dồn sát thương."
+      ],
+      "notes": [
+        "Siêu Bọ Hung chia sát thương nhận vào và giảm thêm khi có khiên. Khi chờ bảy Xên con, boss nhận 0 sát thương.",
+        "Siêu Bọ Hung có bảng thưởng riêng gồm vàng và các nhánh vật phẩm theo trận."
+      ],
+      "sources": [
+        {
+          "label": "Võ đài 103 và Xên con trong kịch bản",
+          "path": "src/nro/models/boss/AdminBossCatalog.java",
+          "line": 89
+        },
+        {
+          "label": "Gọi bảy Xên con và hồi máu",
+          "path": "src/nro/models/boss/Cell/SieuBoHung.java",
+          "line": 63
+        },
+        {
+          "label": "Điều kiện nhận sát thương và gọi Xên con",
+          "path": "src/nro/models/boss/Cell/SieuBoHung.java",
+          "line": 171
+        },
+        {
+          "label": "Phần thưởng Siêu Bọ Hung",
+          "path": "src/nro/models/boss/Cell/SieuBoHung.java",
+          "line": 96
+        }
+      ]
+    },
+    {
+      "id": "black-goku-cumber-baby",
+      "title": "Black Goku, Cumber và Baby",
+      "summary": "Ba boss nhiều dạng thuộc các vùng cuối tuyến, với khu xuất hiện và bảng thưởng khác nhau.",
+      "keywords": [
+        "Black Goku",
+        "Super Black Goku",
+        "Cumber",
+        "Super Cumber",
+        "Baby",
+        "Tương lai",
+        "Ngục tù"
+      ],
+      "steps": [
+        "Tìm Black Goku theo thông báo tại các bản đồ 92–94, 96–100 hoặc Nhà Bunma (102).",
+        "Tìm Cumber tại Hành tinh Ngục Tù (155). Cả Black Goku và Cumber đều có biến thể tiếp theo trong cùng kịch bản.",
+        "Xem thông báo để tìm Baby. Trận có ba dạng, hãy kiểm tra lại tên và HP khi dạng mới xuất hiện."
+      ],
+      "notes": [
+        "Các lớp boss này thêm thưởng theo xác suất và điều kiện riêng. Không xem vật phẩm rơi từ một trận là phần thưởng cố định cho cả ba."
+      ],
+      "sources": [
+        {
+          "label": "Black Goku và dạng sau",
+          "path": "src/nro/models/boss/BossesData.java",
+          "line": 875
+        },
+        {
+          "label": "Cumber ở map 155",
+          "path": "src/nro/models/boss/BossesData.java",
+          "line": 933
+        },
+        {
+          "label": "Nhóm biến hình Baby trong danh mục",
+          "path": "src/nro/models/boss/AdminBossCatalog.java",
+          "line": 107
+        },
+        {
+          "label": "Ba bảng thưởng được triển khai riêng",
+          "path": "src/nro/models/boss/Black_Goku/BlackGoku.java",
+          "line": 30
+        },
+        {
+          "label": "Thưởng Cumber",
+          "path": "src/nro/models/boss/cumber/Cumber.java",
+          "line": 31
+        },
+        {
+          "label": "Thưởng Baby",
+          "path": "src/nro/models/boss/Baby/Baby.java",
+          "line": 24
+        }
+      ]
+    },
+    {
+      "id": "tieu-doi-sat-thu",
+      "title": "Tiểu đội Sát Thủ",
+      "summary": "Quan sát toàn khu khi Tiểu đội trưởng gọi đồng đội vào trận.",
+      "keywords": [
+        "Tiểu đội Sát Thủ",
+        "Tiểu đội trưởng",
+        "Số 1",
+        "Số 2",
+        "Số 3",
+        "Số 4",
+        "Tiểu đội Namek"
+      ],
+      "steps": [
+        "Tìm Tiểu đội trưởng tại các bản đồ 79, 81, 82 hoặc 83 theo thông báo boss.",
+        "Để trận bắt đầu với Tiểu đội trưởng và bốn đồng đội, gồm Số 1, Số 2, Số 3 và Số 4. Có biến thể Tiểu đội Namek với nhóm thành viên riêng.",
+        "Đọc thoại giữa các thành viên để theo dõi ai đang giao chiến."
+      ],
+      "notes": [
+        "Tiểu đội trưởng thường có 50 triệu HP gốc. Các thành viên có chỉ số và kỹ năng riêng."
+      ],
+      "sources": [
+        {
+          "label": "Mẫu Tiểu đội trưởng và bốn thành viên",
+          "path": "src/nro/models/boss/BossesData.java",
+          "line": 198
+        },
+        {
+          "label": "Phân biệt hai nhóm thường và Namek",
+          "path": "src/nro/models/boss/AdminBossCatalog.java",
+          "line": 42
+        }
+      ]
+    },
+    {
+      "id": "doanh-trai-doc-nhan",
+      "title": "Doanh Trại Độc Nhãn",
+      "summary": "Phụ bản bang hội mở miễn phí qua Lính Canh và có giai đoạn tìm ngọc sau khi đánh thắng.",
+      "keywords": [
+        "Doanh Trại",
+        "Độc Nhãn",
+        "Lính Canh",
+        "Ninja Áo Tím",
+        "bang hội",
+        "ngọc 4 sao",
+        "map 53–62"
+      ],
+      "steps": [
+        "Mở thành viên, vào bang đủ ít nhất 5 người và đủ mốc thời gian gia nhập theo menu Lính Canh. Khi mở lượt mới, cần ít nhất một đồng đội cùng bang đứng gần Lính Canh trong cùng khu.",
+        "Nói chuyện với Lính Canh để vào miễn phí hoặc tham gia lượt bang đang đánh. Các bản đồ của phụ bản là 53–62, với thời gian đánh 30 phút.",
+        "Đánh quái và các boss trong trại, gồm Trung Úy, Ninja Áo Tím và Robot Vệ Sĩ. Sau khi thắng, gặp Độc Nhãn ở bản đồ 57 để kích hoạt 5 phút tìm ngọc."
+      ],
+      "notes": [
+        "Bang có lượt mở miễn phí theo ngày trong kịch bản này. Độc Nhãn báo có một viên 4 sao và các viên 7 sao ẩn trong trại."
+      ],
+      "sources": [
+        {
+          "label": "Điều kiện và menu Lính Canh",
+          "path": "src/nro/models/npc_list/LinhCanh.java",
+          "line": 20
+        },
+        {
+          "label": "Ngưỡng bang và đồng hồ",
+          "path": "src/nro/models/map/phoban/RedRibbonHQ.java",
+          "line": 30
+        },
+        {
+          "label": "Các boss Doanh Trại",
+          "path": "src/nro/models/map/phoban/RedRibbonHQ.java",
+          "line": 147
+        },
+        {
+          "label": "Độc Nhãn mở giai đoạn tìm ngọc",
+          "path": "src/nro/models/npc_list/DocNhan.java",
+          "line": 21
+        },
+        {
+          "label": "Dải bản đồ Doanh Trại",
+          "path": "src/nro/models/map/service/MapService.java",
+          "line": 491
+        }
+      ]
+    },
+    {
+      "id": "ban-do-kho-bau",
+      "title": "Bản Đồ Kho Báu",
+      "summary": "Quy Lão Kame mở hang kho báu theo cấp và tiêu hao một tấm bản đồ của người mở.",
+      "keywords": [
+        "Bản Đồ Kho Báu",
+        "BDKB",
+        "Quy Lão Kame",
+        "hang kho báu",
+        "611",
+        "Hải tặc tí hon",
+        "map 135–138"
+      ],
+      "steps": [
+        "Gặp Quy Lão Kame, vào bang và đạt ít nhất 2 tỷ sức mạnh để mở hoặc đi cùng bang.",
+        "Nếu bang chưa có hang đang mở, mang Bản đồ kho báu mã 611 trong túi và chọn cấp từ 1 đến 110. Lượt mở tiêu hao một tấm.",
+        "Dọn quái và boss trong tuyến 135–138, tránh bẫy ở map 135. Khi nhận cảnh báo hang sập, rời khu theo đếm ngược."
+      ],
+      "notes": [
+        "Máy chủ theo dõi tối đa ba lượt tham gia mỗi ngày của nhân vật. Thời gian tối đa của hang là 30 phút. Quái và bẫy tăng chỉ số theo cấp đã chọn."
+      ],
+      "sources": [
+        {
+          "label": "Menu mở hoặc vào cùng bang",
+          "path": "src/nro/models/npc_list/QuyLaoKame.java",
+          "line": 309
+        },
+        {
+          "label": "Cấp độ và tiêu hao bản đồ",
+          "path": "src/nro/models/services_dungeon/TreasureUnderSeaService.java",
+          "line": 43
+        },
+        {
+          "label": "Bộ đếm lượt tham gia",
+          "path": "src/nro/models/map/service/ChangeMapService.java",
+          "line": 832
+        },
+        {
+          "label": "Ngưỡng sức mạnh và thời gian",
+          "path": "src/nro/models/map/phoban/BanDoKhoBau.java",
+          "line": 27
+        },
+        {
+          "label": "Bẫy và đếm ngược sập hang",
+          "path": "src/nro/models/map/phoban/BanDoKhoBau.java",
+          "line": 64
+        }
+      ]
+    },
+    {
+      "id": "con-duong-ran-doc",
+      "title": "Con Đường Rắn Độc",
+      "summary": "Phụ bản bang hội chọn cấp, đánh theo tuyến con đường rắn và hoàn thành bằng các bước nói chuyện, di chuyển cuối trận.",
+      "keywords": [
+        "Con Đường Rắn Độc",
+        "CDRD",
+        "Thần Vũ Trụ",
+        "Thượng Đế",
+        "Karin",
+        "Saibamen",
+        "Nadic",
+        "Cadich"
+      ],
+      "steps": [
+        "Gặp Thần Vũ Trụ, mở mục di chuyển và chọn Con đường rắn độc. Nhân vật cần mở thành viên và phải có bang.",
+        "Đủ mốc hai ngày gia nhập theo dịch vụ mở cửa, chọn cấp 1–110 hoặc đi cùng bang đang đánh. Nhân vật đã xong lượt phải đợi theo bộ đếm 7 ngày trước lượt mới.",
+        "Vào ở bản đồ 143, hạ quái và các boss Saibamen, Nadic, Cadich. Sau khi dọn xong, theo chỉ dẫn gặp NPC, rồi gặp Thần Mèo và bay xuống chân tháp Karin."
+      ],
+      "notes": [
+        "Phụ bản có đồng hồ 30 phút. Các bản đồ được nhận diện là 141–144. Hãy tiếp tục bước NPC sau khi dọn quái để hoàn tất hành trình."
+      ],
+      "sources": [
+        {
+          "label": "Menu của Thần Vũ Trụ",
+          "path": "src/nro/models/npc_list/ThanVuTru.java",
+          "line": 113
+        },
+        {
+          "label": "Điều kiện thực tế và thời hạn lượt",
+          "path": "src/nro/models/services_dungeon/SnakeWayService.java",
+          "line": 45
+        },
+        {
+          "label": "Đồng hồ phụ bản",
+          "path": "src/nro/models/map/phoban/SnakeWay.java",
+          "line": 29
+        },
+        {
+          "label": "Các boss dọc đường",
+          "path": "src/nro/models/map/phoban/SnakeWay.java",
+          "line": 167
+        },
+        {
+          "label": "Các bước nói chuyện với Karin",
+          "path": "src/nro/models/npc_list/Karin.java",
+          "line": 39
+        }
+      ]
+    },
+    {
+      "id": "khi-gas-huy-diet",
+      "title": "Khí Gas Hủy Diệt (Destron Gas)",
+      "summary": "Mr. Popo mở phụ bản bang hội, nơi dọn quái để đi đến Dr. Lychee và Hatchiyack.",
+      "keywords": [
+        "Khí Gas Hủy Diệt",
+        "Destron Gas",
+        "Mr. Popo",
+        "Dr. Lychee",
+        "Hatchiyack",
+        "bang chủ",
+        "Làng Aru"
+      ],
+      "steps": [
+        "Đến Làng Aru (0) gặp Mr. Popo. Cần mở thành viên và đủ mốc hai ngày gia nhập bang theo kiểm tra của menu.",
+        "Bang chủ chọn cấp từ 1 đến 110. Thành viên đủ điều kiện có thể xin đi cùng khi bang đã mở lượt.",
+        "Dọn quái để gọi Dr. Lychee, rồi hoàn thành trận Hatchiyack. Nhặt thưởng từ boss trước khi thoát phụ bản."
+      ],
+      "notes": [
+        "Bang có tối đa ba lần mở mỗi ngày. Mỗi lượt kéo dài tối đa 30 phút và có đồng hồ đếm ngược rời khu khi kết thúc.",
+        "Các bản đồ Khí Gas nằm trong dải 147–152, trừ map 150."
+      ],
+      "sources": [
+        {
+          "label": "Lối vào qua Mr. Popo",
+          "path": "src/nro/models/npc_list/MrPoPo.java",
+          "line": 21
+        },
+        {
+          "label": "Điều kiện thành viên và bang chủ",
+          "path": "src/nro/models/npc_list/MrPoPo.java",
+          "line": 50
+        },
+        {
+          "label": "Cấp và số lần mở trong ngày",
+          "path": "src/nro/models/services_dungeon/DestronGasService.java",
+          "line": 43
+        },
+        {
+          "label": "Đồng hồ và gọi Dr. Lychee",
+          "path": "src/nro/models/map/phoban/DestronGas.java",
+          "line": 64
+        },
+        {
+          "label": "Thưởng Hatchiyack",
+          "path": "src/nro/models/boss/khi_gas/Hatchiyack.java",
+          "line": 89
+        }
+      ]
+    },
+    {
+      "id": "thu-thach-sieu-than-thuy",
+      "title": "Thử thách Siêu Thần Thủy",
+      "summary": "Vật phẩm mở thử thách ở Tây Karin. Dọn quái để gọi Ma vương Pôcôlô, rồi quay về Thần Mèo nhận thuốc.",
+      "keywords": [
+        "Siêu Thần Thủy",
+        "Tây Karin",
+        "Pôcôlô",
+        "Karin",
+        "vật phẩm 726",
+        "map 146"
+      ],
+      "steps": [
+        "Dùng vật phẩm mã 726 và xác nhận vào thử thách Tây Karin (146). Hiệu lực thử thách kéo dài 15 phút.",
+        "Hạ toàn bộ quái để Ma vương Pôcôlô xuất hiện. Chỉ số của quái và boss tính theo HP và sức đánh của nhân vật.",
+        "Thắng xong, xác nhận để về Tháp Karin (46). Nói chuyện với Thần Mèo trong ngày và để một ô trống để nhận thuốc."
+      ],
+      "notes": [
+        "Máy chủ chọn thuốc mã 727 nếu sức mạnh dưới 1 tỷ, hoặc 728 ở mốc từ 1 tỷ. Nếu túi đầy, hãy dọn chỗ rồi nhận lại."
+      ],
+      "sources": [
+        {
+          "label": "Menu vào và đường về",
+          "path": "src/nro/models/npc/NpcFactory.java",
+          "line": 410
+        },
+        {
+          "label": "Mã map Tây Karin",
+          "path": "src/nro/models/map/service/MapService.java",
+          "line": 495
+        },
+        {
+          "label": "Đồng hồ 15 phút",
+          "path": "src/nro/models/services_dungeon/SuperDivineWaterService.java",
+          "line": 40
+        },
+        {
+          "label": "Điều kiện sinh Pôcôlô và kết thúc",
+          "path": "src/nro/models/services_dungeon/SuperDivineWaterService.java",
+          "line": 99
+        },
+        {
+          "label": "Nhận thuốc ở Thần Mèo",
+          "path": "src/nro/models/npc_list/Karin.java",
+          "line": 64
+        }
+      ]
+    },
+    {
+      "id": "goi-rong-than-trai-dat",
+      "title": "Thu thập ngọc và gọi rồng thần Trái Đất",
+      "summary": "Có ba bộ ngọc có thể gọi rồng, và viên có số sao ít nhất trong bộ quyết định cấp lời ước.",
+      "keywords": [
+        "Shenron",
+        "Rồng thần",
+        "Ngọc rồng",
+        "điều ước",
+        "1 sao",
+        "2 sao",
+        "3 sao"
+      ],
+      "steps": [
+        "Thu thập đủ ngọc 1–7 sao cho bộ 1 sao, 2–7 sao cho bộ 2 sao, hoặc 3–7 sao cho bộ 3 sao.",
+        "Mở sử dụng từ viên 1, 2 hoặc 3 sao và xác nhận Gọi rồng thần khi có đủ bộ.",
+        "Chọn lời ước trên menu khi rồng xuất hiện. Bộ ngọc bị trừ ngay lúc gọi, nên xem lựa chọn trước khi xác nhận nếu chưa biết phần thưởng."
+      ],
+      "notes": [
+        "Viên 4–7 sao là thành phần của bộ ngọc và không mở menu triệu hồi riêng. Rồng rời đi nếu hết thời hạn chọn lời ước."
+      ],
+      "sources": [
+        {
+          "label": "Mã và hướng dẫn ghép bộ ngọc",
+          "path": "src/nro/models/services/shenron/SummonDragon.java",
+          "line": 38
+        },
+        {
+          "label": "Xác nhận gọi Shenron",
+          "path": "src/nro/models/npc/NpcFactory.java",
+          "line": 397
+        }
+      ]
+    },
+    {
+      "id": "su-kien-hung-vuong",
+      "title": "Sự kiện Hùng Vương",
+      "summary": "Vua Hùng nhận dâng lễ, quản lý dưa hấu và đổi quà. Nồi Bánh là NPC chế biến bánh dày và bánh chưng.",
+      "keywords": [
+        "Hùng Vương",
+        "Vua Hùng",
+        "dưa hấu",
+        "bánh dày",
+        "bánh chưng",
+        "Nồi Bánh",
+        "Thủy Tinh"
+      ],
+      "steps": [
+        "Gặp Vua Hùng khi NPC có mặt. Mở menu trồng dưa trong 15 phút đầu mỗi chu kỳ giờ. Chu kỳ tính từ lúc sự kiện được khởi tạo.",
+        "Cây cần 6 giờ để lớn. Quay lại Vua Hùng dùng mục Đổi dưa hấu khi cây sẵn sàng.",
+        "Gặp Nồi Bánh để chọn bánh dày hoặc bánh chưng, mang đúng nguyên liệu. Sau đó dùng menu dâng bánh hoặc sính lễ ở Vua Hùng.",
+        "Khi sự kiện Hùng Vương được khởi tạo, theo dõi thông báo của server để tìm boss Thủy Tinh."
+      ],
+      "notes": [
+        "Có giới hạn số người trồng. Việc có sẵn NPC và thời điểm sự kiện cần đối chiếu với máy chủ đang chơi."
+      ],
+      "sources": [
+        {
+          "label": "Chu kỳ trồng và thời gian dưa lớn",
+          "path": "src/nro/models/event/VuaHung.java",
+          "line": 31
+        },
+        {
+          "label": "Menu đổi và dâng lễ",
+          "path": "src/nro/models/event/VuaHung.java",
+          "line": 55
+        },
+        {
+          "label": "Công thức Nồi Bánh",
+          "path": "src/nro/models/event/NoiBanh.java",
+          "line": 40
+        },
+        {
+          "label": "Khởi tạo boss Thủy Tinh",
+          "path": "src/nro/models/event_list/HungVuong.java",
+          "line": 9
+        }
+      ]
+    },
+    {
+      "id": "trang-thai-su-kien-mua",
+      "title": "Đọc trạng thái sự kiện theo mùa",
+      "summary": "Máy chủ có mã cho nhiều sự kiện, nhưng danh sách được khởi tạo ở bản mã này khác với danh sách lớp đã có trong kho.",
+      "keywords": [
+        "Tết",
+        "Halloween",
+        "Noel",
+        "Trung Thu",
+        "20/10",
+        "Giỗ Tổ",
+        "Top nạp",
+        "trạng thái sự kiện"
+      ],
+      "steps": [
+        "Kiểm tra thông báo trong game và các NPC đang xuất hiện trước khi đi tìm vật phẩm mùa.",
+        "Ở bản mã đã kiểm tra, hàm khởi tạo gọi sự kiện mặc định, Hùng Vương và Top nạp. Các lệnh khởi tạo Tết, Halloween, Noel, Trung Thu và Quốc tế Phụ nữ đang ở dòng chú thích.",
+        "Nếu NPC mùa đang có mặt trên máy chủ của bạn, dùng menu NPC để xem yêu cầu và thưởng đang áp dụng ở máy chủ đó."
+      ],
+      "notes": [
+        "Việc có lớp boss sự kiện hoặc cờ cấu hình chưa xác nhận máy chủ đã khởi chạy hoạt động đó."
+      ],
+      "sources": [
+        {
+          "label": "Máy chủ gọi trình khởi tạo sự kiện",
+          "path": "src/nro/models/server/ServerManager.java",
+          "line": 122
+        },
+        {
+          "label": "Các lệnh khởi tạo thực thi",
+          "path": "src/nro/models/event/EventManager.java",
+          "line": 37
+        }
+      ]
+    },
+    {
+      "id": "gio-mo-mabu-osin",
+      "title": "Giờ mở Mabư và NPC Ôsin",
+      "summary": "Mabư có hai khung giờ theo giờ Việt Nam. Vào qua Ôsin tại Đại hội võ thuật.",
+      "keywords": [
+        "Mabư",
+        "Ma Bư",
+        "Mabu 12h",
+        "Mabu 14h",
+        "Ôsin",
+        "Babidi",
+        "Bình hút năng lượng"
+      ],
+      "steps": [
+        "Đến Đại hội võ thuật (52) gặp Ôsin trong khung 12:00–13:00 hoặc 14:00–15:00 giờ Việt Nam.",
+        "Chọn OK để đi theo Ôsin. Lượt 12 giờ đi vào Cổng phi thuyền (114). Lượt 14 giờ mở qua dịch vụ Mabư riêng.",
+        "Nếu mang Bình hút năng lượng mã 1795, kiểm tra mục Bình hút năng lượng trong menu Ôsin.",
+        "Ở lượt 12 giờ, xem điểm chiến đấu và lời nhắc của Ôsin để qua tầng tiếp theo."
+      ],
+      "notes": [
+        "Menu tại bản đồ 52 thay đổi theo giờ và vật phẩm trong hành trang."
+      ],
+      "sources": [
+        {
+          "label": "Hai khung giờ Việt Nam",
+          "path": "src/nro/models/utils/TimeUtil.java",
+          "line": 199
+        },
+        {
+          "label": "Ôsin và bình năng lượng",
+          "path": "src/nro/models/npc_list/Osin.java",
+          "line": 43
+        },
+        {
+          "label": "Lối vào từng lượt",
+          "path": "src/nro/models/npc_list/Osin.java",
+          "line": 151
+        },
+        {
+          "label": "Kiểm tra điểm để đi tiếp",
+          "path": "src/nro/models/npc_list/Osin.java",
+          "line": 203
+        }
+      ]
+    },
+    {
+      "id": "dai-chien-ngoc-rong-den",
+      "title": "Đại chiến Ngọc Rồng Đen",
+      "summary": "Cuộc tranh ngọc mở theo giờ Việt Nam. Giữ ngọc liên tục 5 phút để thắng.",
+      "keywords": [
+        "Ngọc Rồng Đen",
+        "ngọc sao đen",
+        "20 giờ",
+        "20 giờ 30",
+        "Rồng 1 sao",
+        "giữ ngọc"
+      ],
+      "steps": [
+        "Trong khung mở khoảng 20:00–21:00 giờ Việt Nam, gặp Rồng Omega tại trạm tàu (24, 25 hoặc 26). Chọn Tham gia để mở danh sách bản đồ Đại chiến Ngọc Rồng Đen (85–91).",
+        "Chờ đến sau 20:30 để có thể nhặt ngọc. Nếu ngọc vừa rơi khỏi người khác, hệ thống đặt thêm thời gian chờ 5 giây trước khi nhặt.",
+        "Giữ ngọc đủ 5 phút. Máy chủ báo số giây còn lại và xử lý thắng khi hết đồng hồ giữ."
+      ],
+      "notes": [
+        "Mốc giờ trong mã dùng so sánh sau giờ mở và trước giờ đóng. Khu sẽ đẩy người chơi ra ngoài khi hết giờ."
+      ],
+      "sources": [
+        {
+          "label": "Các mốc mở, nhặt, đóng và thắng",
+          "path": "src/nro/models/map/phoban/BlackBallWar.java",
+          "line": 25
+        },
+        {
+          "label": "Kiểm tra hết giờ và thời gian giữ ngọc",
+          "path": "src/nro/models/map/phoban/BlackBallWar.java",
+          "line": 89
+        },
+        {
+          "label": "So sánh giờ Việt Nam",
+          "path": "src/nro/models/utils/TimeUtil.java",
+          "line": 224
+        },
+        {
+          "label": "Dải bản đồ Đại chiến",
+          "path": "src/nro/models/map/service/MapService.java",
+          "line": 453
+        },
+        {
+          "label": "Vào Đại chiến qua Rồng Omega",
+          "path": "src/nro/models/npc_list/RongOmega.java",
+          "line": 68
+        }
+      ]
+    },
+    {
+      "id": "whis-hanh-tinh-bill",
+      "title": "Hành tinh Bill, Whis và tuyệt kỹ",
+      "summary": "Whis ở Hành tinh Bill mở thử thách luyện tập, xem bảng xếp hạng, học tuyệt kỹ và chế tạo Thiên Sứ.",
+      "keywords": [
+        "Whis",
+        "Hành tinh Bill",
+        "tuyệt kỹ",
+        "Super Kame",
+        "Ma Phong Ba",
+        "Liên Hoàn Chưởng",
+        "Thiên Sứ",
+        "Hủy Diệt"
+      ],
+      "steps": [
+        "Gặp Whis ở Hành tinh Bill (154) để xem Top 100 hoặc chọn nút hiện cấp luyện tập tiếp theo.",
+        "Chọn Học tuyệt kỹ và xem điều kiện. Bản mã chọn Super Kame cho Trái Đất, Ma Phong Ba cho Namec và Liên Hoàn Chưởng cho Xayda.",
+        "Trong mục Nói chuyện, chọn Chế tạo trang bị Thiên Sứ. Khi mở mục chế tạo, cần đang trang bị đủ năm món Hủy Diệt."
+      ],
+      "notes": [
+        "Whis ở bản đồ 164 có menu quay về Hành tinh Bill. Whis ở bản đồ 48 hiện thông báo Coming Soon."
+      ],
+      "sources": [
+        {
+          "label": "Vị trí và menu Whis",
+          "path": "src/nro/models/npc_list/Whis.java",
+          "line": 30
+        },
+        {
+          "label": "Đường về, luyện tập và Top 100",
+          "path": "src/nro/models/npc_list/Whis.java",
+          "line": 72
+        },
+        {
+          "label": "Điều kiện Thiên Sứ và chọn tuyệt kỹ theo chủng tộc",
+          "path": "src/nro/models/npc_list/Whis.java",
+          "line": 94
+        }
+      ]
+    }
+  ]
+}

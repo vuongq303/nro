@@ -4,6 +4,7 @@ const byId = id => document.getElementById(id);
 const giveForm = byId("give-form");
 const spawnForm = byId("spawn-form");
 const statsForm = byId("stats-form");
+const taskForm = byId("task-form");
 const discipleForm = byId("disciple-form");
 const accountForm = byId("account-form");
 const announceForm = byId("announce-form");
@@ -21,8 +22,23 @@ const numberFormat = new Intl.NumberFormat("vi-VN");
 const views = {
   players: { title: "Quản lý nhân vật", heading: "players-title" },
   gifts: { title: "Tặng vật phẩm", heading: "catalog-title" },
-  bosses: { title: "Triệu hồi boss", heading: "bosses-title" }
+  bosses: { title: "Triệu hồi boss", heading: "bosses-title" },
+  guide: { title: "Hướng dẫn", heading: "guide-title" }
 };
+const guideFiles = ["quests", "equipment", "disciple", "world", "systems"];
+const guideTopics = [
+  ["quests", "Nhiệm vụ"],
+  ["boss-hunting", "Săn boss"],
+  ["disciple", "Lấy đệ tử"],
+  ["equipment", "Lấy trang bị mạnh"],
+  ["world", "Bản đồ, phó bản và sự kiện"],
+  ["systems", "Cơ chế chơi"]
+];
+const bossGuideIds = new Set([
+  "san-boss-nhan-thuong", "broly-va-super-broly", "nappa-kuku-rambo-map-dau-dinh", "fide-dai-ca-va-cooler",
+  "fide-vang", "xen-hoan-thien-va-xen-con", "black-goku-cumber-baby", "tieu-doi-sat-thu"
+]);
+const guideSource = "https://github.com/vuongq303/nro/blob/bdb817ece2b942278b0e6d144b342115774e3a5f/";
 
 const state = {
   lifetime: null,
@@ -36,6 +52,13 @@ const state = {
   itemRequest: 0,
   recipientRequest: 0,
   rateRequest: 0,
+  taskRequest: 0,
+  tasks: null,
+  guideRequest: 0,
+  guideTaskRequest: 0,
+  guideSections: new Map(),
+  guideTasks: new Map(),
+  guideOpenBeforeSearch: null,
   discipleRequest: 0,
   disciple: null,
   overviewBusy: false,
@@ -241,6 +264,11 @@ function select(player) {
   if (state.selected?.id === player.id) return;
   state.selected = player;
   state.statsBaseline = {};
+  ++state.taskRequest;
+  state.tasks = null;
+  taskForm.hidden = true;
+  byId("task-reload").hidden = true;
+  setMessage("task-load-message");
   ++state.discipleRequest;
   state.disciple = null;
   discipleForm.hidden = true;
@@ -266,6 +294,7 @@ function activateTab(tab) {
     byId(item.getAttribute("aria-controls")).hidden = !active;
   }
   setMessage("action-message");
+  if (tab.id === "tab-tasks" && !state.tasks) loadTasks();
   if (tab.id === "tab-disciple" && !state.disciple) loadDisciple();
 }
 
@@ -284,6 +313,85 @@ for (const [index, tab] of tabs.entries()) {
     activateTab(next);
     next.focus();
   });
+}
+
+async function loadTasks() {
+  const player = state.selected;
+  const lifetime = state.lifetime;
+  if (!player || !lifetime) return;
+  const request = ++state.taskRequest;
+  const isCurrent = () => state.lifetime === lifetime && state.selected?.id === player.id && state.taskRequest === request;
+  taskForm.hidden = true;
+  byId("task-reload").hidden = true;
+  setMessage("task-load-message", "Đang tải nhiệm vụ…", "success");
+  try {
+    const data = await api(playerPath(player, "tasks"));
+    if (!isCurrent()) return;
+    state.tasks = data;
+    const current = data.current;
+    const task = data.tasks.find(item => item.id === current?.id);
+    const step = task?.steps.find(item => item.index === current.index);
+    byId("task-current-name").textContent = task?.name || (current ? "Nhiệm vụ " + current.id : "Chưa có tiến độ");
+    byId("task-current-step").textContent = step ? taskStepLabel(step) + (step.count > 0 ? " · " + count(current.count) + "/" + count(step.count) : "") : "";
+    byId("task-query").value = "";
+    byId("task-target").replaceChildren();
+    renderTaskTargets();
+    taskForm.hidden = false;
+    setMessage("task-load-message");
+  } catch (error) {
+    if (isCurrent() && error.name !== "AbortError") setMessage("task-load-message", failure(error));
+  } finally {
+    if (isCurrent()) byId("task-reload").hidden = false;
+  }
+}
+
+function taskStepLabel(step) {
+  return "Bước " + (step.index + 1) + (step.name ? " · " + step.name.replace(/\s+/g, " ").trim() : "");
+}
+
+function renderTaskTargets() {
+  const select = byId("task-target");
+  const previous = select.value;
+  const query = searchText(byId("task-query").value.trim());
+  const matches = state.tasks.tasks.filter(task => searchText(task.name).includes(query) || String(task.id).includes(query));
+  const appendGroup = (label, entries) => {
+    if (!entries.length) return;
+    const group = document.createElement("optgroup");
+    group.label = label;
+    group.append(...entries.map(task => new Option(task.name + " · ID " + task.id, String(task.id))));
+    select.append(group);
+  };
+  select.replaceChildren(new Option(matches.length ? "Chọn nhiệm vụ" : "Không tìm thấy nhiệm vụ", ""));
+  appendGroup("Tuyến của nhân vật", matches.filter(task => task.inStory !== false));
+  appendGroup("Các hành tinh khác", matches.filter(task => task.inStory === false));
+  select.disabled = matches.length === 0;
+  if (matches.some(task => String(task.id) === previous)) select.value = previous;
+  renderTaskSteps(select.value === previous);
+}
+
+function taskDestination() {
+  const id = byId("task-target").value;
+  return state.tasks?.tasks.find(task => String(task.id) === id);
+}
+
+function renderTaskSteps(keepStep = false) {
+  const select = byId("task-step");
+  const previous = keepStep ? select.value : "";
+  const steps = taskDestination()?.steps ?? [];
+  select.replaceChildren(...steps.map(step => new Option(taskStepLabel(step), String(step.index))));
+  if (steps.some(step => String(step.index) === previous)) select.value = previous;
+  select.disabled = steps.length === 0;
+  renderTaskDestination();
+}
+
+function renderTaskDestination() {
+  const task = taskDestination();
+  const step = task?.steps.find(item => String(item.index) === byId("task-step").value);
+  const current = state.tasks?.current;
+  const detail = byId("task-destination-detail");
+  detail.textContent = step ? (step.guide || step.notify || "").trim() : "";
+  detail.hidden = !detail.textContent;
+  byId("task-submit").disabled = !step || (current?.id === task.id && current?.index === step.index);
 }
 
 async function loadDisciple() {
@@ -416,6 +524,183 @@ function showView(view) {
   byId(views[view].heading).focus();
   if (view === "gifts") loadCatalog(state.catalogPage);
   if (view === "bosses") loadBossData(true);
+  if (view === "guide") loadGuide();
+}
+
+async function loadGuide() {
+  const lifetime = state.lifetime;
+  if (!lifetime) return;
+  const missing = guideFiles.filter(file => !state.guideSections.has(file));
+  if (!missing.length) {
+    const planet = byId("guide-planet");
+    if (!planet) renderGuideTopics();
+    else if (!state.guideTasks.has(planet.value)) loadGuideTasks();
+    return;
+  }
+  const request = ++state.guideRequest;
+  const downloads = missing.map(async file => {
+    const section = await api("/guide-" + file + ".json");
+    if (!Array.isArray(section.entries)) throw new Error("Danh mục hướng dẫn không hợp lệ.");
+    if (state.lifetime === lifetime) state.guideSections.set(file, section);
+  });
+  byId("guide-retry").hidden = true;
+  setMessage("guide-message", "Đang tải hướng dẫn…", "success");
+  const results = await Promise.allSettled(downloads);
+  if (state.lifetime !== lifetime || state.guideRequest !== request) return;
+  const partial = results.some(result => result.status === "rejected");
+  byId("guide-retry").hidden = !partial;
+  setMessage("guide-message", partial ? "Một số mục chưa tải được. Bấm Tải lại hướng dẫn để thử lại." : "");
+  renderGuideTopics();
+}
+
+async function loadGuideTasks() {
+  const planet = byId("guide-planet");
+  const lifetime = state.lifetime;
+  if (!planet || !lifetime) return;
+  const selected = planet.value;
+  const request = ++state.guideTaskRequest;
+  const results = byId("guide-quest-results");
+  const open = new Set(Array.from(results.querySelectorAll("details[open]"), row => row.id));
+  const isCurrent = () => state.lifetime === lifetime && state.guideTaskRequest === request && planet.value === selected;
+  byId("guide-task-retry").hidden = true;
+  let tasks = state.guideTasks.get(selected);
+  if (!tasks) {
+    results.replaceChildren();
+    setMessage("guide-task-message", "Đang tải danh sách nhiệm vụ…", "success");
+    try {
+      const data = await api("/api/tasks?gender=" + selected);
+      if (!Array.isArray(data.tasks)) throw new Error("Danh mục nhiệm vụ không hợp lệ.");
+      if (!isCurrent()) return;
+      tasks = data.tasks;
+      state.guideTasks.set(selected, tasks);
+    } catch (error) {
+      if (isCurrent() && error.name !== "AbortError") {
+        setMessage("guide-task-message", failure(error));
+        byId("guide-task-retry").hidden = false;
+      }
+      return;
+    }
+  }
+  setMessage("guide-task-message");
+  const rows = tasks.filter(task => task.inStory !== false).map(guideQuest);
+  for (const row of rows) row.open = open.has(row.id);
+  results.replaceChildren(...rows);
+  filterGuide();
+}
+
+function guideText(tag, text, style) {
+  const node = document.createElement(tag);
+  if (style) node.className = style;
+  node.textContent = text;
+  return node;
+}
+
+function renderGuideTopics() {
+  const results = byId("guide-results");
+  const open = new Set(Array.from(results.querySelectorAll("details[open]"), row => row.id));
+  const existingCatalog = byId("guide-task-catalog");
+  const catalog = existingCatalog || byId("guide-task-template").content.firstElementChild.cloneNode(true);
+  const world = state.guideSections.get("world")?.entries ?? [];
+  const groups = [];
+  for (const [key, title] of guideTopics) {
+    const section = state.guideSections.get(key);
+    let entries = section?.entries ?? [];
+    if (key === "boss-hunting") entries = world.filter(entry => bossGuideIds.has(entry.id));
+    if (key === "world") entries = world.filter(entry => !bossGuideIds.has(entry.id));
+    if (!entries.length && key !== "quests") continue;
+    const group = document.createElement("details");
+    group.className = "panel guide-topic";
+    group.id = "guide-topic-" + key;
+    group.open = open.has(group.id);
+    const body = document.createElement("div");
+    body.className = "guide-topic-content";
+    if (key === "quests") body.append(catalog);
+    for (const entry of entries) {
+      const article = guideArticle(entry, title);
+      article.open = open.has(article.id);
+      body.append(article);
+    }
+    group.append(guideText("summary", title), body);
+    groups.push(group);
+  }
+  results.replaceChildren(...groups);
+  filterGuide();
+  if (!existingCatalog) loadGuideTasks();
+}
+
+function guideArticle(entry, topic) {
+  const details = document.createElement("details");
+  details.className = "guide-entry";
+  details.id = "guide-" + entry.id;
+  details.dataset.search = searchText([topic, entry.title, entry.summary,
+    ...(entry.keywords ?? []), ...(entry.steps ?? []), ...(entry.notes ?? [])].filter(Boolean).join(" "));
+  const body = document.createElement("div");
+  body.className = "guide-body";
+  if (entry.summary) body.append(guideText("p", entry.summary));
+  if (entry.steps?.length) {
+    const list = document.createElement("ol");
+    list.append(...entry.steps.map(step => guideText("li", step)));
+    body.append(list);
+  }
+  for (const note of entry.notes ?? []) body.append(guideText("p", note, "guide-note"));
+  if (entry.sources?.length) {
+    const sources = document.createElement("div");
+    sources.className = "guide-sources";
+    for (const source of entry.sources) {
+      const link = guideText("a", source.label);
+      link.href = guideSource + encodeURI(source.path) + "#L" + source.line;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      sources.append(link);
+    }
+    body.append(sources);
+  }
+  details.append(guideText("summary", entry.title), body);
+  return details;
+}
+
+function guideQuest(task) {
+  const details = document.createElement("details");
+  details.className = "guide-entry";
+  details.id = "guide-task-" + task.id;
+  details.dataset.search = searchText(["danh sách nhiệm vụ chính theo hành tinh", "id " + task.id, task.name, task.detail,
+    ...task.steps.flatMap(step => [step.name, step.notify, step.guide, step.mapName, step.npcName])].filter(Boolean).join(" "));
+  const body = document.createElement("div");
+  body.className = "guide-body";
+  if (task.detail) body.append(guideText("p", task.detail));
+  const list = document.createElement("ol");
+  for (const step of task.steps) {
+    const item = document.createElement("li");
+    item.append(guideText("strong", step.name || "Bước " + (step.index + 1)));
+    const objective = [step.count > 1 ? "Số lượng " + count(step.count) : "", step.mapName, step.npcName].filter(Boolean).join(" · ");
+    if (objective) item.append(guideText("p", objective, "small-text"));
+    if (step.guide) item.append(guideText("p", step.guide, "guide-note"));
+    else if (step.notify) item.append(guideText("p", step.notify, "small-text"));
+    list.append(item);
+  }
+  if (list.children.length) body.append(list);
+  details.append(guideText("summary", task.name + " · ID " + task.id), body);
+  return details;
+}
+
+function filterGuide() {
+  const results = byId("guide-results");
+  const search = searchText(byId("guide-query").value.trim()).split(/\s+/).filter(Boolean);
+  const panels = results.querySelectorAll(".guide-topic, .guide-task-catalog");
+  if (search.length && !state.guideOpenBeforeSearch) {
+    state.guideOpenBeforeSearch = new Set(Array.from(panels).filter(panel => panel.open).map(panel => panel.id));
+  } else if (!search.length && state.guideOpenBeforeSearch) {
+    for (const panel of panels) panel.open = state.guideOpenBeforeSearch.has(panel.id);
+    state.guideOpenBeforeSearch = null;
+  }
+  for (const entry of results.querySelectorAll(".guide-entry")) {
+    entry.hidden = !search.every(word => entry.dataset.search.includes(word));
+  }
+  for (const panel of panels) {
+    panel.hidden = search.length > 0 && !panel.querySelector(".guide-entry:not([hidden])");
+    if (search.length && !panel.hidden) panel.open = true;
+  }
+  byId("guide-empty").hidden = !search.length || !panels.length || Boolean(results.querySelector(".guide-topic:not([hidden])"));
 }
 
 function itemName(item) {
@@ -875,6 +1160,14 @@ byId("player-query").addEventListener("input", () => {
 for (const view of Object.keys(views)) {
   byId("nav-" + view).addEventListener("click", () => showView(view));
 }
+byId("guide-query").addEventListener("input", filterGuide);
+byId("guide-results").addEventListener("change", event => {
+  if (event.target.id === "guide-planet") loadGuideTasks();
+});
+byId("guide-results").addEventListener("click", event => {
+  if (event.target.id === "guide-task-retry") loadGuideTasks();
+});
+byId("guide-retry").addEventListener("click", loadGuide);
 
 byId("gift-selected").addEventListener("click", () => {
   if (!state.selected) return;
@@ -1022,6 +1315,24 @@ statsForm.addEventListener("submit", event => {
     state.selected = { ...state.selected, ...updates };
     renderDetails(true);
   });
+});
+
+byId("task-reload").addEventListener("click", loadTasks);
+byId("task-query").addEventListener("input", renderTaskTargets);
+byId("task-target").addEventListener("change", () => renderTaskSteps());
+byId("task-step").addEventListener("change", renderTaskDestination);
+taskForm.addEventListener("submit", event => {
+  event.preventDefault();
+  const player = state.selected;
+  const task = taskDestination();
+  const step = task?.steps.find(item => String(item.index) === byId("task-step").value);
+  if (!player || !task || !step) return;
+  const body = { taskId: task.id, taskIndex: step.index };
+  if (state.tasks.current?.id >= 0 && state.tasks.current.index >= 0) {
+    body.expectedTaskId = state.tasks.current.id;
+    body.expectedTaskIndex = state.tasks.current.index;
+  }
+  submit(taskForm, playerPath(player, "stats"), body, "action-message", loadTasks);
 });
 
 byId("disciple-reload").addEventListener("click", loadDisciple);
@@ -1172,6 +1483,8 @@ function startPolling() {
   state.lifetime = new AbortController();
   refresh();
   if (!byId("gifts-view").hidden) loadCatalog(state.catalogPage);
+  if (!byId("guide-view").hidden) loadGuide();
+  if (!byId("tasks-panel").hidden && !state.tasks) loadTasks();
   if (!byId("disciple-panel").hidden && !state.disciple) loadDisciple();
   state.refreshTimer = setInterval(refresh, 5000);
 }

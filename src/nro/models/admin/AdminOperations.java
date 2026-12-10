@@ -33,7 +33,8 @@ final class AdminOperations {
 
     private static final long MAX_POWER = 90_010_000_000L;
     private static final Set<String> STATS = Set.of(
-            "gold", "gem", "ruby", "power", "potential", "eventPoint", "petPower", "taskId", "taskIndex");
+            "gold", "gem", "ruby", "power", "potential", "eventPoint", "petPower", "taskId", "taskIndex",
+            "expectedTaskId", "expectedTaskIndex");
 
     private AdminOperations() {
     }
@@ -256,10 +257,18 @@ final class AdminOperations {
         Long petPower = optional(body, "petPower", MAX_POWER);
         Long taskId = optional(body, "taskId", Byte.MAX_VALUE);
         Long taskIndex = optional(body, "taskIndex", Byte.MAX_VALUE);
+        Long expectedTaskId = optional(body, "expectedTaskId", Byte.MAX_VALUE);
+        Long expectedTaskIndex = optional(body, "expectedTaskIndex", Byte.MAX_VALUE);
+        boolean editTask = taskId != null || taskIndex != null;
+        if ((expectedTaskId != null || expectedTaskIndex != null)
+                && (!editTask || expectedTaskId == null || expectedTaskIndex == null)) {
+            throw new IllegalArgumentException("Cần cả nhiệm vụ và bước hiện tại khi xác nhận chuyển nhiệm vụ.");
+        }
 
         synchronized (Client.PLAYER_STATE_LOCK) {
             Player live = livePlayer(id);
             TaskMain updatedTask = null;
+            boolean movedTask = false;
             try (Connection connection = LocalManager.getConnection()) {
                 connection.setAutoCommit(false);
                 try {
@@ -268,6 +277,7 @@ final class AdminOperations {
                     JsonArray points = null;
                     JsonArray task = null;
                     JsonArray pet = null;
+                    AdminTaskCatalog.Position originalTask = null;
                     if (gold != null || gem != null || ruby != null) {
                         inventory = array(live == null ? row.inventory() : PlayerDAO.serializeInventory(live));
                         set(inventory, 0, gold);
@@ -289,42 +299,33 @@ final class AdminOperations {
                         set(petPoints, 1, petPower);
                         pet.set(1, new JsonPrimitive(petPoints.toString()));
                     }
-                    if (taskId != null || taskIndex != null) {
-                        JsonArray savedTask = array(row.task());
-                        TaskMain current = live == null ? null : live.playerTask.taskMain;
-                        int currentId = current != null ? current.id : savedTask.size() == 0 ? -1 : savedTask.get(0).getAsInt();
-                        int currentIndex = current != null ? current.index : savedTask.size() >= 2 ? savedTask.get(1).getAsInt() : 0;
+                    if (editTask) {
+                        originalTask = AdminTaskCatalog.position(live, row.task());
+                        int currentId = originalTask.id();
+                        int currentIndex = originalTask.index();
+                        if (expectedTaskId != null && (expectedTaskId != currentId || expectedTaskIndex != currentIndex)) {
+                            throw taskChanged();
+                        }
                         int idToSet = taskId != null ? taskId.intValue() : currentId;
                         int indexToSet = taskIndex != null ? taskIndex.intValue() : idToSet == currentId ? currentIndex : 0;
-                        TaskMain template = Manager.TASKS.stream()
-                                .filter(candidate -> candidate.id == idToSet)
-                                .findFirst()
-                                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy nhiệm vụ chính."));
+                        byte gender = live == null ? row.gender() : live.gender;
+                        TaskMain template = TaskService.gI().findTaskMainById(idToSet, gender);
+                        if (template == null) {
+                            throw new IllegalArgumentException("Không tìm thấy nhiệm vụ chính.");
+                        }
                         if (indexToSet < 0 || indexToSet >= template.subTasks.size()) {
                             throw new IllegalArgumentException("Bước nhiệm vụ không tồn tại.");
                         }
-                        if (idToSet != currentId || indexToSet != currentIndex) {
-                            task = savedTask;
-                            while (task.size() < 4) {
-                                task.add(new JsonPrimitive(0));
-                            }
-                            task.set(0, new JsonPrimitive(idToSet));
-                            task.set(1, new JsonPrimitive(indexToSet));
-                            task.set(2, new JsonPrimitive(0));
+                        movedTask = idToSet != currentId || indexToSet != currentIndex;
+                        if (movedTask) {
                             long started = System.currentTimeMillis();
-                            task.set(3, new JsonPrimitive(started));
+                            task = new AdminTaskCatalog.Position(idToSet, indexToSet, 0, started).serialize();
                             if (live != null) {
-                                updatedTask = TaskService.gI().getTaskMainById(live, idToSet);
+                                updatedTask = template;
                                 updatedTask.index = indexToSet;
                                 updatedTask.subTasks.get(indexToSet).count = 0;
                                 updatedTask.lastTime = started;
                             }
-                        } else if (current != null) {
-                            task = new JsonArray();
-                            task.add(current.id);
-                            task.add(current.index);
-                            task.add(current.subTasks.get(current.index).count);
-                            task.add(current.lastTime);
                         }
                     }
 
@@ -339,6 +340,15 @@ final class AdminOperations {
                             statement.setNull(3, Types.INTEGER);
                         } else {
                             statement.setInt(3, eventPoint.intValue());
+                        }
+                        if (originalTask != null && live != null) {
+                            AdminTaskCatalog.Position latest = AdminTaskCatalog.position(live, row.task());
+                            if (latest.id() != originalTask.id() || latest.index() != originalTask.index()) {
+                                throw taskChanged();
+                            }
+                            if (!movedTask) {
+                                task = latest.serialize();
+                            }
                         }
                         statement.setString(4, pet == null ? null : pet.toString());
                         statement.setString(5, task == null ? null : task.toString());
@@ -378,13 +388,18 @@ final class AdminOperations {
                 if (petPower != null) {
                     Service.gI().showInfoPet(live);
                 }
-                Service.gI().sendThongBao(live, "Quản trị viên đã cập nhật chỉ số của bạn.");
+                Service.gI().sendThongBao(live, movedTask ? "Quản trị viên đã chuyển nhiệm vụ của bạn."
+                        : "Quản trị viên đã cập nhật chỉ số của bạn.");
             }
             audit("update " + body.keySet() + " for " + id);
-            if (live == null) return "Đã lưu chỉ số.";
-            return powerRefresh ? "Đã lưu chỉ số. Hãy đăng nhập lại để đồng bộ hiển thị sức mạnh."
-                    : "Đã lưu và cập nhật nhân vật đang online.";
+            String result = movedTask ? "Đã chuyển đến bước nhiệm vụ đã chọn. Số đếm của bước bắt đầu lại từ 0."
+                    : live == null ? "Đã lưu chỉ số." : "Đã lưu và cập nhật nhân vật đang online.";
+            return powerRefresh ? result + " Hãy đăng nhập lại để đồng bộ hiển thị sức mạnh." : result;
         }
+    }
+
+    private static IllegalArgumentException taskChanged() {
+        return new IllegalArgumentException("Tiến độ nhiệm vụ đã thay đổi. Hãy tải lại trước khi chọn bước.");
     }
 
     private static boolean sendPowerChange(Player player, long previous, long power) {
@@ -486,14 +501,14 @@ final class AdminOperations {
 
     private static PlayerRow readPlayer(Connection connection, int id) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement("""
-                SELECT items_bag, items_box, data_inventory, data_point, pet, data_task
+                SELECT items_bag, items_box, data_inventory, data_point, pet, data_task, gender
                 FROM player WHERE id = ? FOR UPDATE
                 """)) {
             statement.setInt(1, id);
             try (ResultSet rows = statement.executeQuery()) {
                 if (!rows.next()) throw unknownPlayer();
                 return new PlayerRow(rows.getString("items_bag"), rows.getString("items_box"), rows.getString("data_inventory"),
-                        rows.getString("data_point"), rows.getString("pet"), rows.getString("data_task"));
+                        rows.getString("data_point"), rows.getString("pet"), rows.getString("data_task"), rows.getByte("gender"));
             }
         }
     }
@@ -543,6 +558,6 @@ final class AdminOperations {
         Logger.log(Logger.YELLOW, "[Admin web] " + action + "\n");
     }
 
-    private record PlayerRow(String bag, String box, String inventory, String points, String pet, String task) {
+    private record PlayerRow(String bag, String box, String inventory, String points, String pet, String task, byte gender) {
     }
 }

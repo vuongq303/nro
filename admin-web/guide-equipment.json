@@ -1,0 +1,313 @@
+{
+  "label": "Trang bị và pha lê",
+  "entries": [
+    {
+      "id": "trang-bi-khoi-dau",
+      "title": "Mua áo, quần, găng, giày và rada",
+      "summary": "Mua đồ thường bằng vàng ở cửa hàng của hành tinh. Mỗi món phục vụ một chỉ số khác nhau.",
+      "keywords": ["đồ tân thủ", "đồ thường", "Bunma", "Bulma", "Dende", "Appule", "làng A ru", "áo", "quần", "găng", "giày", "rada", "cửa hàng"],
+      "steps": [
+        "Trái Đất gặp Bunma ở Làng Aru (0). Namếc gặp Dende ở Làng Mori (7). Xayda gặp Appule ở Làng Kakarot (14). Chọn Cửa hàng.",
+        "Chừa một ô hành trang, mua đúng hành tinh và kiểm tra yêu cầu sức mạnh trước khi mặc. Áo tăng giáp, quần tăng HP, găng tăng sức đánh, giày tăng KI và rada tăng chí mạng.",
+        "Trong dữ liệu team2026, áo đầu tiên của mỗi hành tinh có giá 500 vàng và yêu cầu 1.200 sức mạnh. Dùng giá và yêu cầu trong cửa hàng của máy chủ đang chơi nếu dữ liệu đã được chỉnh."
+      ],
+      "notes": [
+        "Đồ cùng tên hoặc dùng cùng hình vẫn có thể khác hành tinh, cấp hoặc chỉ số. Cửa hàng đọc hàng đang bán từ dữ liệu máy chủ.",
+        "Trang Tặng vật phẩm của quản trị viên cho phép tìm theo tên hoặc ID. Sự hiện diện trong danh mục chỉ xác nhận vật phẩm có mẫu trong dữ liệu."
+      ],
+      "sources": [
+        {"label": "Cửa hàng Bunma", "path": "src/nro/models/npc_list/Bulma.java", "line": 43},
+        {"label": "Cửa hàng Dende", "path": "src/nro/models/npc_list/Dende.java", "line": 53},
+        {"label": "Cửa hàng Appule", "path": "src/nro/models/npc_list/Appule.java", "line": 43},
+        {"label": "Kiểm tra khi mặc đồ", "path": "src/nro/models/services/InventoryService.java", "line": 305},
+        {"label": "Dữ liệu hàng đang bán", "path": "src/nro/models/database/ShopDAO.java", "line": 78}
+      ]
+    },
+    {
+      "id": "set-kich-hoat",
+      "title": "Săn bộ trang bị kích hoạt",
+      "summary": "Săn quái ở các bản đồ đầu để nhặt áo, quần, găng, giày và rada có dòng kích hoạt. Ghép đủ năm món có cùng tên bộ.",
+      "keywords": ["SKH", "set kích hoạt", "sét kích hoạt", "Vải thô", "Kirin", "Songoku", "Thiên Xin Hăng", "Picolo", "Ốc Tiêu", "Nappa", "Kakarot", "Cadic", "vé riêng tư"],
+      "steps": [
+        "Trái Đất săn ở Đồi hoa cúc (1), Thung lũng tre (2), Rừng nấm (3). Namếc săn ở Đồi nấm tím (8), Thị trấn Moori (9), Thung lũng Maima (11). Xayda săn ở Đồi hoang (15), Làng Plant (16), Rừng nguyên sinh (17).",
+        "Giữ lại từng món theo dòng kích hoạt trên vật phẩm. Mặc đủ áo, quần, găng, giày và rada có cùng bộ để nhận hiệu ứng tương ứng.",
+        "Có thể dùng Vé riêng tư (1787) để đến Map riêng tư (164), nơi cũng có lượt rơi đồ kích hoạt. Trong dữ liệu team2026, Santa bán vé với giá 1.999 ngọc."
+      ],
+      "notes": [
+        "Mỗi lượt rơi đồ kích hoạt ở bản đồ đủ điều kiện có tỷ lệ cơ bản 2/9.999. Cỏ bốn lá và chỉ số tăng tỷ lệ rơi thích hợp có thể thay đổi kết quả. Món đồ và bộ được chọn theo hành tinh của nhân vật.",
+        "Các bản đồ đầu cũng có nhánh đồ thường rơi sẵn 1–3 lỗ sao. Kiểm tra dòng kích hoạt riêng khi chọn đồ để ráp bộ."
+      ],
+      "sources": [
+        {"label": "Danh sách bản đồ rơi đồ kích hoạt", "path": "src/nro/models/map/service/MapService.java", "line": 565},
+        {"label": "Tỷ lệ và vật phẩm rơi", "path": "src/nro/models/mob/Mob.java", "line": 805},
+        {"label": "Đồ có sẵn lỗ sao", "path": "src/nro/models/mob/Mob.java", "line": 900},
+        {"label": "Bộ được tính từ năm ô trang bị", "path": "src/nro/models/player/SetClothes.java", "line": 80},
+        {"label": "Dùng Vé riêng tư", "path": "src/nro/models/services_func/UseItem.java", "line": 2695}
+      ]
+    },
+    {
+      "id": "capsule-kich-hoat",
+      "title": "Tái tạo và mở Cápsule Kích hoạt",
+      "summary": "Chọn được loại trang bị khi mở Cápsule Kích hoạt 1655. Tên món và dòng kích hoạt vẫn được chọn ngẫu nhiên.",
+      "keywords": ["capsule kích hoạt", "cápsule kích hoạt", "capsule vỡ", "khoáng tái chế", "phân rã", "1655", "1634", "1656"],
+      "steps": [
+        "Chuẩn bị một Cápsule Vỡ (1634). Có thể nhặt khi đánh quái ở các bản đồ rơi đồ kích hoạt hoặc đổi 10 điểm Capsule Bang tại Giu-ma Đầu Bò ở Lãnh địa Bang Hội (153). Vào lãnh địa qua Quy Lão Kame và cần thuộc một bang.",
+        "Gặp Bà Hạt Mít ở Đảo Kamê (5), chọn Phân rã Trang bị Kích hoạt. Một món hợp lệ và 2 tỷ vàng đổi lấy một Khoáng tái chế (1656). Tích đủ ba khoáng.",
+        "Tại cùng NPC, chọn Tái tạo Capsule Kích hoạt. Dùng ba khoáng, một Cápsule Vỡ và 2 tỷ vàng. Dùng Cápsule Kích hoạt (1655) trong túi, chừa ít nhất một ô trống và chọn áo, quần, găng, giày hoặc rada."
+      ],
+      "notes": [
+        "Phân rã và tái tạo đều có tỷ lệ thành công 100% theo máy chủ. Món đem phân rã bị tiêu hao.",
+        "Bộ đồ có sẵn dòng kích hoạt giúp nhận diện món dùng để phân rã. Khi mở hộp, hệ thống lấy loại trang bị người chơi chọn và quay mẫu cùng bộ theo hành tinh."
+      ],
+      "sources": [
+        {"label": "Cápsule Vỡ rơi từ quái", "path": "src/nro/models/mob/Mob.java", "line": 769},
+        {"label": "Đổi Cápsule Vỡ bằng Capsule Bang", "path": "src/nro/models/shop/ShopService.java", "line": 787},
+        {"label": "Vào Lãnh địa Bang Hội", "path": "src/nro/models/npc_list/QuyLaoKame.java", "line": 295},
+        {"label": "Phân rã đồ kích hoạt", "path": "src/nro/models/combine/PhanRaTrangBiKichHoat.java", "line": 19},
+        {"label": "Công thức tái tạo", "path": "src/nro/models/combine/TaiTaoCapsuleKichHoat.java", "line": 19},
+        {"label": "Chọn món khi mở hộp", "path": "src/nro/models/services/ItemService.java", "line": 141}
+      ]
+    },
+    {
+      "id": "trang-bi-than-linh",
+      "title": "Săn đồ Thần Linh",
+      "summary": "Đồ Thần Linh cấp 13 gồm áo, quần, găng, giày và nhẫn. Có thể săn ở Cold, đánh một số boss hoặc mở Hộp thần linh.",
+      "keywords": ["thần linh", "set thần", "555", "567", "Cold", "Cui", "hộp thần linh", "1775", "Cooler", "Baby"],
+      "steps": [
+        "Đạt nhiệm vụ Cuộc dạo chơi của xên (27.0), gặp Cui ở Thành phố Vegeta (19) và chọn Đến Cold để tới Rừng băng (109). Có thể săn thêm tại Cánh đồng tuyết (105), Rừng tuyết (106), Núi tuyết (107), Dòng sông băng (108) và Hang băng (110).",
+        "Nếu săn boss, nhánh thưởng Thần Linh có tỷ lệ 5% ở Cooler và 10% ở Baby. Nếu có Hộp thần linh (1775), chừa một chỗ trống rồi dùng hộp để nhận một món ngẫu nhiên.",
+        "Gom đủ năm món và mặc vào. Bộ đủ giúp quái có thể rơi một trong năm loại thức ăn để chuẩn bị cho giao dịch Hủy Diệt."
+      ],
+      "notes": [
+        "Quái Cold có tỷ lệ 1/50.000 cho nhánh rơi Thần Linh. Món rơi thường yêu cầu 15–17 tỷ sức mạnh để mặc. Khi mặc đủ bộ, nhánh thức ăn có tỷ lệ 3/333 ngay cả ở các bản đồ ngoài Cold.",
+        "Thần Linh tại sự kiện là phần thưởng riêng. Chẳng hạn Bill đổi Hộp thần linh lấy 99 Phiếu thức ăn trong cửa hàng sự kiện, nếu cửa hàng và nguyên liệu còn có trên máy chủ."
+      ],
+      "sources": [
+        {"label": "Cui đưa đến Rừng băng", "path": "src/nro/models/npc_list/Cui.java", "line": 90},
+        {"label": "Nhiệm vụ để vào Cold", "path": "src/nro/models/map/service/ChangeMapService.java", "line": 1000},
+        {"label": "Rơi đồ Thần Linh và thức ăn", "path": "src/nro/models/mob/Mob.java", "line": 981},
+        {"label": "Nhánh thưởng Thần Linh của Cooler", "path": "src/nro/models/boss/Cold/Cooler.java", "line": 40},
+        {"label": "Nhánh thưởng Thần Linh của Baby", "path": "src/nro/models/boss/Baby/Baby.java", "line": 30},
+        {"label": "Mở Hộp thần linh", "path": "src/nro/models/services_func/UseItem.java", "line": 1950},
+        {"label": "Cửa hàng sự kiện Bill", "path": "src/nro/models/npc_list/Bill.java", "line": 87},
+        {"label": "Kiểm tra đủ năm món Thần Linh", "path": "src/nro/models/player/SetClothes.java", "line": 204}
+      ]
+    },
+    {
+      "id": "trang-bi-huy-diet",
+      "title": "Đồ Hủy Diệt và cửa hàng Bill",
+      "summary": "Đồ Hủy Diệt cấp 14 có trong dữ liệu cửa hàng Bill. Hộp thoại mua đồ ở Hành tinh Kaio hiện bị lỗi nên chưa thể hoàn tất theo đường chơi thường.",
+      "keywords": ["hủy diệt", "huỷ diệt", "Bill", "Ôsin", "Kaio", "thức ăn", "pudding", "sushi", "650", "662"],
+      "steps": [
+        "Gặp Thượng Đế ở Thần điện (45) và chọn Đến Kaio để sang Hành tinh Kaio (48), nơi có Bill. Nếu đang ở Thánh địa Kaio (50), gặp Ôsin và chọn Đến Kaio.",
+        "Điều kiện của cửa hàng là đang mặc đủ năm món cấp 13 và có ít nhất 99 phần cùng một loại trong túi. Các loại được nhận là Bánh Pudding (663), Xúc xích (664), Kem dâu (665), Mì ly (666) và Sushi (667).",
+        "Giá ghi trong dữ liệu team2026 là áo 800 triệu, quần 1 tỷ, giày 720 triệu, găng hoặc nhẫn 2 tỷ vàng. Mỗi món còn dùng 99 phần thức ăn. Phần cộng chỉ số quay từ 0 đến 15%, với xác suất 1% trúng mức 15%."
+      ],
+      "notes": [
+        "Bill ở Hành tinh Kaio tạo hộp thoại đúng nhưng nút OK không mở được cửa hàng Hủy Diệt trong phiên bản đang xét. Bill ở Hành tinh Bill (154) có chức năng đưa về Thánh địa Kaio.",
+        "Quản trị viên có thể cấp mẫu set Hủy Diệt 650–662 để thử tiếp phần Thiên Sứ. Các chỉ số của món được cấp tùy cấu hình lúc tặng và khác kết quả ngẫu nhiên của cửa hàng."
+      ],
+      "sources": [
+        {"label": "Thượng Đế đưa đến Hành tinh Kaio", "path": "src/nro/models/npc_list/ThuongDe.java", "line": 96},
+        {"label": "Ôsin đưa đến Hành tinh Kaio", "path": "src/nro/models/npc_list/Osin.java", "line": 121},
+        {"label": "Hộp thoại Bill và nhánh cửa hàng", "path": "src/nro/models/npc_list/Bill.java", "line": 58},
+        {"label": "Điều kiện hiện cửa hàng", "path": "src/nro/models/services/InventoryService.java", "line": 1150},
+        {"label": "Phí, thức ăn và chỉ số khi mua", "path": "src/nro/models/shop/ShopService.java", "line": 1217},
+        {"label": "Mục Tặng vật phẩm", "path": "admin-web/index.html", "line": 181}
+      ]
+    },
+    {
+      "id": "trang-bi-thien-su",
+      "title": "Chế tạo đồ Thiên Sứ với Whis",
+      "summary": "Mặc đủ năm món Hủy Diệt để săn mảnh ở Hành tinh ngục tù và mở chế tạo. Một đợt chế tạo sử dụng 999 mảnh cùng loại.",
+      "keywords": ["thiên sứ", "Whis", "Ôsin", "ngục tù", "mảnh áo", "mảnh quần", "mảnh giày", "mảnh nhẫn", "mảnh găng", "công thức vip", "đá may mắn", "1048", "1062"],
+      "steps": [
+        "Đạt nhiệm vụ Cuộc dạo chơi của xên (27.0). Từ Hành tinh Kaio (48), gặp Thần Vũ Trụ, chọn Di chuyển rồi Thánh địa Kaio (50). Gặp Ôsin, chọn Đến hành tinh Bill (154).",
+        "Gặp Ôsin ở Hành tinh Bill để sang Hành tinh ngục tù (155). Mặc đủ bộ Hủy Diệt và săn quái lấy Mảnh áo (1066), quần (1067), giày (1068), nhẫn (1069) hoặc găng (1070).",
+        "Quay về Hành tinh Bill. Gặp Whis, chọn Nói chuyện rồi Cửa hàng Thiên Sứ để chuẩn bị công thức theo hành tinh, đá nâng cấp (1074–1078) và đá may mắn (1079–1083). Giá niêm yết trong team2026 là 10 ngọc cho công thức thường, 20 cho công thức VIP và 1–5 ngọc cho mỗi loại đá theo cấp.",
+        "Chọn Nói chuyện, Chế tạo. Chừa ít nhất một chỗ trống và chuẩn bị 10 triệu vàng. Đặt một chồng 999 mảnh cùng loại, một công thức, một đá nâng cấp, một đá may mắn. Gửi tổ hợp đủ bốn nguyên liệu sẽ thực hiện ngay."
+      ],
+      "notes": [
+        "Mảnh quyết định loại món, công thức quyết định hành tinh. Máy chủ hiện nhận cả công thức thường (1071–1073) và VIP (1084–1086), dùng cùng công thức xác suất mặc dù thông báo thiếu nguyên liệu chỉ nhắc VIP.",
+        "Với đá nâng cấp từ cấp 1 đến 5, tỷ lệ thành công khoảng 90,1%–94,1%. Đá may mắn ảnh hưởng cơ hội nhận thêm chỉ số khi thành công. Vàng và nguyên liệu vẫn tiêu hao khi thất bại.",
+        "Trang bị Thiên Sứ (1048–1062) yêu cầu 30 tỷ sức mạnh để mặc. Đây là bậc cao nhất có đường chế tạo xác nhận được trong phiên bản này."
+      ],
+      "sources": [
+        {"label": "Thần Vũ Trụ đưa đến Thánh địa Kaio", "path": "src/nro/models/npc_list/ThanVuTru.java", "line": 81},
+        {"label": "Đường đi qua Ôsin", "path": "src/nro/models/npc_list/Osin.java", "line": 121},
+        {"label": "Quái làm rơi mảnh Thiên Sứ", "path": "src/nro/models/mob/Mob.java", "line": 1040},
+        {"label": "Cửa hàng và điều kiện chế tạo của Whis", "path": "src/nro/models/npc_list/Whis.java", "line": 75},
+        {"label": "Hai nhóm công thức được chấp nhận", "path": "src/nro/models/item/Item.java", "line": 439},
+        {"label": "Chế tạo, xác suất và nguyên liệu tiêu hao", "path": "src/nro/models/combine/CheTaoTrangBiThienSu.java", "line": 21}
+      ]
+    },
+    {
+      "id": "nang-cap-trang-bi",
+      "title": "Nâng cấp trang bị từ +0 đến +8",
+      "summary": "Nâng cấp tăng chỉ số gốc trên áo, quần, găng, giày và rada hoặc nhẫn. Dùng đúng loại đá, đủ vàng và thêm Đá bảo vệ nếu cần.",
+      "keywords": ["đập đồ", "nâng cấp vật phẩm", "+7", "+8", "đá bảo vệ", "đá titan", "đá ruby", "đá saphia", "đá thạch anh tím", "đá lục bảo"],
+      "steps": [
+        "Gặp Bà Hạt Mít ở Vách núi Aru (42), Vách núi Moori (43), Vách núi Kakarot (44) hoặc Siêu Thị (84). Chọn Nâng cấp Vật phẩm.",
+        "Đặt một món và một chồng đá phù hợp. Áo dùng Titan (223), quần dùng Ruby (222), găng dùng thạch anh tím (224), giày dùng Saphia (221), rada hoặc nhẫn dùng lục bảo (220).",
+        "Từ +0 đến +7, số đá cho lần nâng tiếp theo lần lượt là 3, 7, 11, 17, 23, 35, 50 và 70. Tỷ lệ tương ứng là 80%, 50%, 20%, 10%, 7%, 5%, 1% và 0,3%. Xem tiền vàng và chỉ số dự kiến trước khi xác nhận.",
+        "Nếu đang ở +2, +4 hoặc +6, thêm một Đá bảo vệ (987) để tránh mất một cấp khi thất bại."
+      ],
+      "notes": [
+        "Lần nâng thành công tăng khoảng 10% chỉ số được hỗ trợ, tối thiểu 1 điểm. Tối đa +8.",
+        "Có thể đổi Đá bảo vệ ở Cửa hàng Bang hội của Giu-ma Đầu Bò (153) với giá 1 điểm Capsule Bang. Máy chủ tiêu hao viên đá đã đặt vào mỗi lần thử."
+      ],
+      "sources": [
+        {"label": "Menu Nâng cấp Vật phẩm", "path": "src/nro/models/npc_list/BaHatMit.java", "line": 314},
+        {"label": "Loại đá và số lượng theo cấp", "path": "src/nro/models/combine/CombineSystem.java", "line": 190},
+        {"label": "Vàng và xác suất theo cấp", "path": "src/nro/models/combine/CombineSystem.java", "line": 234},
+        {"label": "Kết quả và điều kiện rớt cấp", "path": "src/nro/models/combine/NangCapVatPham.java", "line": 201},
+        {"label": "Đổi Đá bảo vệ", "path": "src/nro/models/shop/ShopService.java", "line": 787}
+      ]
+    },
+    {
+      "id": "kiem-da-nang-cap",
+      "title": "Kiếm đá nâng cấp và nhập đá",
+      "summary": "Săn quái ở Cold để nhặt đá. Mảnh đá vụn dùng được trong công thức Làm phép Nhập đá.",
+      "keywords": ["đá nâng cấp", "mảnh đá vụn", "bình nước phép", "nhập đá", "220", "225", "226", "Cold"],
+      "steps": [
+        "Săn ở các bản đồ Cold (105–110). Nhánh rơi đá nâng cấp có tỷ lệ 20% và chọn một trong năm loại đá 220–224.",
+        "Mảnh đá vụn (225) rơi từ quái ở các bản đồ thường của ba hành tinh và từ Doanh trại độc nhãn với tỷ lệ 10% ở nhánh tương ứng.",
+        "Mua Bình nước phép (226) ở tab Phụ kiện của Uron tại các Trạm tàu vũ trụ (24–26) hoặc Siêu Thị (84). Giá trong dữ liệu team2026 là 10 ngọc.",
+        "Có 10 Mảnh đá vụn, 1 Bình nước phép và 10 triệu vàng, gặp Bà Hạt Mít ở bản đồ 42, 43, 44 hoặc 84, chọn Làm phép Nhập đá. Chọn mảnh vụn trước, bình nước sau."
+      ],
+      "notes": [
+        "Nhập đá có 80% cơ hội tạo một đá nâng cấp ngẫu nhiên. Lần thất bại vẫn tốn nguyên liệu và vàng."
+      ],
+      "sources": [
+        {"label": "Đá và mảnh đá rơi từ quái", "path": "src/nro/models/mob/Mob.java", "line": 1007},
+        {"label": "Cửa hàng Uron", "path": "src/nro/models/npc_list/Uron.java", "line": 15},
+        {"label": "Menu Làm phép Nhập đá", "path": "src/nro/models/npc_list/BaHatMit.java", "line": 362},
+        {"label": "Nguyên liệu, thứ tự và tỷ lệ", "path": "src/nro/models/combine/LamPhepNhapDa.java", "line": 57}
+      ]
+    },
+    {
+      "id": "duc-lo-pha-le",
+      "title": "Pha lê hóa để đục lỗ sao",
+      "summary": "Pha lê hóa mở chỗ để ép sao trên trang bị. Một món có thể mở tối đa chín lỗ.",
+      "keywords": ["pha lê hóa", "pha lê hoá", "đục lỗ", "lỗ sao", "9 sao", "hạt mít"],
+      "steps": [
+        "Gặp Bà Hạt Mít ở Đảo Kamê (5), chọn Chức năng pha lê, Pha lê hóa trang bị. Chọn một áo, quần, găng, giày, rada, nhẫn hoặc vật phẩm hợp lệ mà giao diện cho đặt vào.",
+        "Chuẩn bị vàng và ngọc. Lỗ đầu dùng 5 triệu vàng và 1 ngọc mỗi lần thử. Lỗ 8 dùng 200 triệu và 8 ngọc, lỗ 9 dùng 300 triệu và 9 ngọc mỗi lần thử.",
+        "Chọn thử 1, 10 hoặc 100 lần. Thử nhiều lần sẽ dừng khi mở được một lỗ hoặc khi không còn đủ phí."
+      ],
+      "notes": [
+        "Tỷ lệ máy chủ từ lỗ đầu đến lỗ 9 là 50%, 20%, 10%, 5%, 1%, 0,7%, 0,5%, 0,1%, 0,1%. Màn hình xác nhận hiện có thể hiển thị con số cao hơn.",
+        "Đục lỗ và ép hiệu ứng là hai thao tác riêng. Hai ô thứ 8 và 9 còn phải qua cường hóa trước khi ép."
+      ],
+      "sources": [
+        {"label": "Menu Pha lê hóa", "path": "src/nro/models/npc_list/BaHatMit.java", "line": 135},
+        {"label": "Tỷ lệ thực tế mỗi lần đục lỗ", "path": "src/nro/models/combine/PhaLeHoaTrangBi.java", "line": 65},
+        {"label": "Vàng và ngọc theo số lỗ", "path": "src/nro/models/combine/CombineSystem.java", "line": 100},
+        {"label": "Thử nhiều lần và giới hạn chi phí", "path": "src/nro/models/combine/PhaLeHoaTrangBi.java", "line": 140}
+      ]
+    },
+    {
+      "id": "ep-sao-trang-bi",
+      "title": "Ép sao pha lê để cộng chỉ số",
+      "summary": "Dùng đá có hiệu ứng để lấp một lỗ trống. Chọn sao theo chỉ số cần tăng cho món đồ.",
+      "keywords": ["ép sao", "sao pha lê", "đá pha lê", "ngọc", "hút máu", "hút KI", "sức đánh", "HP"],
+      "steps": [
+        "Để dành Sao pha lê màu (441–447) rơi khi săn quái. Một số Ngọc Rồng (14–20) cũng có hiệu ứng ép như sức đánh, HP hoặc KI.",
+        "Gặp Bà Hạt Mít ở Đảo Kamê (5), chọn Chức năng pha lê, Ép sao trang bị. Đặt đúng một món có lỗ trống và một viên có hiệu ứng.",
+        "Kiểm tra hiệu ứng sẽ được cộng trong hộp thoại, rồi xác nhận với 10 ngọc. Ép vào lỗ thứ 8 hoặc 9 sau khi cường hóa lỗ tương ứng."
+      ],
+      "notes": [
+        "Nhánh rơi Sao pha lê màu từ quái có tỷ lệ cơ bản 10%. Các chỉ số thực tế của viên đang chọn được hiển thị trong hộp thoại ép.",
+        "Ô sao đã ép và số lỗ mở là hai số độc lập. Nếu không còn lỗ trống, đục thêm lỗ trước."
+      ],
+      "sources": [
+        {"label": "Quái làm rơi Sao pha lê", "path": "src/nro/models/mob/Mob.java", "line": 1064},
+        {"label": "Phí ép và hiệu ứng mặc định của đá", "path": "src/nro/models/combine/CombineSystem.java", "line": 22},
+        {"label": "Kiểm tra lỗ trống và cường hóa", "path": "src/nro/models/combine/EpSaoTrangBi.java", "line": 101}
+      ]
+    },
+    {
+      "id": "sao-pha-le-nang-cao",
+      "title": "Tạo Hematite, nâng cấp và đánh bóng sao",
+      "summary": "Tại Bà Hạt Mít ở Đảo Kamê, dùng sao thường để chế Hematite hoặc nâng cấp lên sao cấp 2, rồi đánh bóng thành sao lấp lánh.",
+      "keywords": ["hematite", "sao cấp 2", "sao lấp lánh", "đánh bóng", "đá mài", "441", "1416", "1426"],
+      "steps": [
+        "Tạo đá Hematite bằng năm Sao pha lê cùng màu thuộc ID 441–447 và 50 triệu vàng. Tỷ lệ 100%. Thông báo có thể ghi cần sao cấp 2, nhưng công thức kiểm tra sao thường 441–447.",
+        "Nâng cấp một Sao pha lê thường và một Hematite với 200 triệu vàng, 10 ngọc xanh. Thành công 50%, nhận sao cấp 2 cùng màu (1416–1422).",
+        "Đánh bóng hai Sao pha lê cấp 2 cùng màu với một Đá mài (1439) và 100 triệu vàng. Thành công 100%, nhận một sao lấp lánh (1426–1432) với hiệu ứng cộng thêm 1 điểm.",
+        "Nếu thiếu nguyên liệu, tại Cửa hàng Bang hội ở Lãnh địa Bang Hội (153), Hematite, Đá mài và Dùi đục mỗi loại đổi bằng 1 điểm Capsule Bang."
+      ],
+      "notes": [
+        "Giữ chỗ trống trong túi trước khi chế tạo. Khi nâng sao cấp 2 thất bại, Hematite và phí vẫn bị tiêu hao."
+      ],
+      "sources": [
+        {"label": "Tạo đá Hematite", "path": "src/nro/models/combine/TaoDaHematite.java", "line": 19},
+        {"label": "Nâng Sao pha lê cấp 2", "path": "src/nro/models/combine/NangCapSaoPhaLe.java", "line": 19},
+        {"label": "Đánh bóng sao lấp lánh", "path": "src/nro/models/combine/DanhBongSaoPhaLe.java", "line": 19},
+        {"label": "Giá nguyên liệu tại cửa hàng bang", "path": "src/nro/models/shop/ShopService.java", "line": 787}
+      ]
+    },
+    {
+      "id": "cuong-hoa-lo-sao",
+      "title": "Cường hóa lỗ sao thứ 8 và 9",
+      "summary": "Mở đủ lỗ bằng pha lê hóa, ép đủ bảy sao đầu và dùng Hematite cùng Dùi đục để xử lý các lỗ cuối.",
+      "keywords": ["cường hóa", "lỗ 8", "lỗ 9", "dùi đục", "hematite", "sao pha lê"],
+      "steps": [
+        "Gặp Bà Hạt Mít ở Đảo Kamê (5), chọn Chức năng pha lê, Cường hóa lỗ sao pha lê. Chừa ít nhất một ô trống trong túi.",
+        "Đặt trang bị đã mở ít nhất tám lỗ và ép đủ bảy sao đầu, một Hematite (1423) và một Dùi đục (1438). Phí mỗi lần thử là 500 triệu vàng.",
+        "Cường hóa lỗ 8 trước. Khi món đồ đã có chín lỗ và lỗ 8 đã cường hóa, làm tiếp lỗ 9 rồi quay lại menu Ép sao. Món đã mở chín lỗ cần cường hóa đến lỗ 9 để ép các sao cuối."
+      ],
+      "notes": [
+        "Máy chủ mở lỗ 8 chắc chắn khi đủ điều kiện. Lượt cường hóa lỗ 9 có tỷ lệ 25% theo điều kiện kiểm tra, dù NPC hiển thị 50%. Hãy kiểm tra lỗ đã cường hóa trước khi thử thêm lần nữa."
+      ],
+      "sources": [
+        {"label": "Menu Cường hóa lỗ sao pha lê", "path": "src/nro/models/npc_list/BaHatMit.java", "line": 159},
+        {"label": "Điều kiện, nguyên liệu và phí", "path": "src/nro/models/combine/CuongHoaLoSaoPhaLe.java", "line": 75},
+        {"label": "Cách tính kết quả lỗ 8 và lỗ 9", "path": "src/nro/models/combine/CuongHoaLoSaoPhaLe.java", "line": 127}
+      ]
+    },
+    {
+      "id": "chuyen-hoa-trang-bi",
+      "title": "Chuyển cấp và sao lên đồ Thần Linh",
+      "summary": "Đưa cấp nâng và các dòng sao phù hợp từ món cũ sang món Thần Linh cùng loại, cùng hành tinh.",
+      "keywords": ["chuyển hóa vàng", "chuyển hóa ngọc", "Lưỡng Long", "Jean", "Zelot", "sang đồ thần", "+4"],
+      "steps": [
+        "Gặp Bà Hạt Mít ở Đảo Kamê (5), chọn Chuyển hóa Trang bị, Chuyển hóa Vàng.",
+        "Đặt món gốc từ bậc Lưỡng Long, Jean hoặc Zelot đã nâng ít nhất +4. Đặt tiếp một món Thần Linh cùng loại và hành tinh, chưa có cấp nâng hoặc sao đã ép. Chừa chỗ trống và chuẩn bị 2 tỷ vàng.",
+        "Kiểm tra dòng được chuyển trong cửa sổ xem trước rồi mới xác nhận. Hai món nguyên liệu được thay bằng món đã chuyển hóa."
+      ],
+      "notes": [
+        "Chỉ số gốc của món nhận được tính lại theo cấp và số lần rớt cấp của món gốc. Một số dòng gốc hoặc dòng đặc biệt bị loại theo công thức.",
+        "Nhánh Chuyển hóa Ngọc hiện hiển thị phí 5.000 ngọc nhưng thao tác thực tế trừ vàng. Chọn Chuyển hóa Vàng để có phí khớp với màn hình."
+      ],
+      "sources": [
+        {"label": "Menu Chuyển hóa Trang bị", "path": "src/nro/models/npc_list/BaHatMit.java", "line": 147},
+        {"label": "Điều kiện và kết quả chuyển hóa", "path": "src/nro/models/combine/ChuyenHoaTrangBi_Vang.java", "line": 17},
+        {"label": "Phí thực thi ở nhánh Ngọc", "path": "src/nro/models/combine/ChuyenHoaTrangBi_Ngoc.java", "line": 91}
+      ]
+    },
+    {
+      "id": "cai-trang-cua-hang-su-kien",
+      "title": "Cải trang, pet trang bị và đồ sự kiện",
+      "summary": "Tìm cải trang ở Santa, pet và thú cưỡi ở cửa hàng bang, hoặc đổi quà trong cửa hàng theo sự kiện.",
+      "keywords": ["cải trang", "Santa", "HSD", "thú cưỡi", "pet trang bị", "phiếu ăn", "phiếu giảm giá", "sự kiện", "đổi quà"],
+      "steps": [
+        "Gặp Santa tại Đảo Kamê (5), Đảo Guru (13) hoặc Vách núi đen (20). So sánh Cửa hàng và Cửa hàng Hạn sử dụng. Phiếu giảm giá 459 trong túi sẽ mở thêm tab Giảm giá 80%.",
+        "Nếu thuộc bang, đến Lãnh địa Bang Hội (153), gặp Giu-ma Đầu Bò và mở Cửa hàng Bang hội. Một số pet trang bị và thú cưỡi có giá 50 điểm Capsule Bang.",
+        "Săn Baby ở Làng Kakarot (14) để thử nhánh rơi cải trang. Tỷ lệ là 1% để nhận một trong ba mẫu Baby, Vegeta Baby hoặc Baby khỉ (1785, 1786, 1788) với hạn 2–5 ngày.",
+        "Đồ sự kiện có cơ chế đổi riêng. Ví dụ ở Bill tại Hành tinh Kaio (48), Đổi thức ăn lấy phiếu ăn nhận 1 Phiếu thức ăn (1805) cho mỗi 99 nguyên liệu sự kiện cùng loại (1798–1802). Đổi phiếu ăn lấy quà mở cửa hàng sự kiện."
+      ],
+      "notes": [
+        "Kiểm tra hạn dùng và chỉ số ở từng món. Phiếu giảm giá, Phiếu ăn và điểm Capsule Bang phục vụ các cửa hàng khác nhau.",
+        "Hộp, cải trang hoặc thú chỉ hiện trong danh mục dữ liệu khi có mẫu tương ứng. Nguồn rơi và cửa đổi phụ thuộc cơ chế của từng sự kiện."
+      ],
+      "sources": [
+        {"label": "Cửa hàng cải trang và vật phẩm có hạn", "path": "src/nro/models/npc_list/Santa.java", "line": 20},
+        {"label": "Cửa hàng Giu-ma Đầu Bò", "path": "src/nro/models/npc_list/GiuMaDauBo.java", "line": 131},
+        {"label": "Giá pet và thú cưỡi bằng điểm bang", "path": "src/nro/models/shop/ShopService.java", "line": 812},
+        {"label": "Cải trang có hạn rơi từ Baby", "path": "src/nro/models/boss/Baby/Baby.java", "line": 37},
+        {"label": "Đổi nguyên liệu sự kiện lấy Phiếu ăn", "path": "src/nro/models/npc_list/Bill.java", "line": 114}
+      ]
+    }
+  ]
+}

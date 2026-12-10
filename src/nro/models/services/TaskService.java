@@ -53,20 +53,25 @@ public class TaskService {
     }
 
     public TaskMain getTaskMainById(Player player, int id) {
+        TaskMain task = findTaskMainById(id, player.gender);
+        return task == null ? player.playerTask.taskMain : task;
+    }
+
+    public TaskMain findTaskMainById(int id, byte gender) {
         for (TaskMain tm : Manager.TASKS) {
             if (tm.id == id) {
                 TaskMain newTaskMain = new TaskMain(tm);
-                newTaskMain.detail = transformName(player, newTaskMain.detail);
+                newTaskMain.detail = transformName(gender, newTaskMain.detail);
                 for (SubTaskMain stm : newTaskMain.subTasks) {
-                    stm.mapId = (short) transformMapId(player, stm.mapId);
-                    stm.npcId = (byte) transformNpcId(player, stm.npcId);
-                    stm.notify = transformName(player, stm.notify);
-                    stm.name = transformName(player, stm.name);
+                    stm.mapId = (short) transformMapId(gender, stm.mapId);
+                    stm.npcId = (byte) transformNpcId(gender, stm.npcId);
+                    stm.notify = transformName(gender, stm.notify);
+                    stm.name = transformName(gender, stm.name);
                 }
                 return newTaskMain;
             }
         }
-        return player.playerTask.taskMain;
+        return null;
     }
 
     public void sendTaskMain(Player player) {
@@ -618,11 +623,11 @@ public class TaskService {
             this.addDoneSubTask(player, 1);
             switch (idTaskCustom) {
                 case ConstTask.TASK_0_0:
-                    NpcService.gI().createTutorial(player, -1, transformName(player, "Làm tốt lắm..\n"
+                    NpcService.gI().createTutorial(player, -1, transformName(player.gender, "Làm tốt lắm..\n"
                             + "Bây giờ bạn hãy vào nhà ông %2 bên phải để nhận nhiệm vụ mới nhé"));
                     break;
                 case ConstTask.TASK_0_1:
-                    NpcService.gI().createTutorial(player, -1, transformName(player, "Ông %2 đang đứng đợi kìa\n"
+                    NpcService.gI().createTutorial(player, -1, transformName(player.gender, "Ông %2 đang đứng đợi kìa\n"
                             + "Hãy nhấn 2 lần vào để nói chuyện"));
                     break;
                 case ConstTask.TASK_0_2:
@@ -1062,8 +1067,8 @@ public class TaskService {
     }
 
     private void npcSay(Player player, int npcId, String text) {
-        npcId = transformNpcId(player, npcId);
-        text = transformName(player, text);
+        npcId = transformNpcId(player.gender, npcId);
+        text = transformName(player.gender, text);
         int avatar = NpcService.gI().getAvatar(npcId);
         NpcService.gI().createTutorial(player, avatar, text);
     }
@@ -1131,102 +1136,101 @@ public class TaskService {
         }
     }
 
-    private int transformMapId(Player player, int id) {
+    private int transformMapId(byte gender, int id) {
         if (id == ConstTask.MAP_NHA) {
-            return (short) (player.gender + 21);
+            return (short) (gender + 21);
         } else if (id == ConstTask.MAP_200) {
-            return player.gender == ConstPlayer.TRAI_DAT
-                    ? 1 : (player.gender == ConstPlayer.NAMEC
+            return gender == ConstPlayer.TRAI_DAT
+                    ? 1 : (gender == ConstPlayer.NAMEC
                             ? 8 : 15);
         } else if (id == ConstTask.MAP_VACH_NUI) {
-            return player.gender == ConstPlayer.TRAI_DAT
-                    ? 39 : (player.gender == ConstPlayer.NAMEC
+            return gender == ConstPlayer.TRAI_DAT
+                    ? 39 : (gender == ConstPlayer.NAMEC
                             ? 40 : 41);
         } else if (id == ConstTask.MAP_TTVT) {
-            return player.gender == ConstPlayer.TRAI_DAT
-                    ? 24 : (player.gender == ConstPlayer.NAMEC
+            return gender == ConstPlayer.TRAI_DAT
+                    ? 24 : (gender == ConstPlayer.NAMEC
                             ? 25 : 26);
         } else if (id == ConstTask.MAP_QUAI_BAY_600) {
-            return player.gender == ConstPlayer.TRAI_DAT
-                    ? 3 : (player.gender == ConstPlayer.NAMEC
+            return gender == ConstPlayer.TRAI_DAT
+                    ? 3 : (gender == ConstPlayer.NAMEC
                             ? 11 : 17);
         } else if (id == ConstTask.MAP_LANG) {
-            return player.gender == ConstPlayer.TRAI_DAT
-                    ? 0 : (player.gender == ConstPlayer.NAMEC
+            return gender == ConstPlayer.TRAI_DAT
+                    ? 0 : (gender == ConstPlayer.NAMEC
                             ? 7 : 14);
         } else if (id == ConstTask.MAP_QUY_LAO) {
-            return player.gender == ConstPlayer.TRAI_DAT
-                    ? 5 : (player.gender == ConstPlayer.NAMEC
+            return gender == ConstPlayer.TRAI_DAT
+                    ? 5 : (gender == ConstPlayer.NAMEC
                             ? 13 : 20);
         }
         return id;
     }
 
-    private int transformNpcId(Player player, int id) {
+    private int transformNpcId(byte gender, int id) {
         if (id == ConstTask.NPC_NHA) {
-            return player.gender == ConstPlayer.TRAI_DAT
-                    ? ConstNpc.ONG_GOHAN : (player.gender == ConstPlayer.NAMEC
+            return gender == ConstPlayer.TRAI_DAT
+                    ? ConstNpc.ONG_GOHAN : (gender == ConstPlayer.NAMEC
                             ? ConstNpc.ONG_MOORI : ConstNpc.ONG_PARAGUS);
         } else if (id == ConstTask.NPC_TTVT) {
-            return player.gender == ConstPlayer.TRAI_DAT
-                    ? ConstNpc.DR_DRIEF : (player.gender == ConstPlayer.NAMEC
+            return gender == ConstPlayer.TRAI_DAT
+                    ? ConstNpc.DR_DRIEF : (gender == ConstPlayer.NAMEC
                             ? ConstNpc.CARGO : ConstNpc.CUI);
         } else if (id == ConstTask.NPC_SHOP_LANG) {
-            return player.gender == ConstPlayer.TRAI_DAT
-                    ? ConstNpc.BUNMA : (player.gender == ConstPlayer.NAMEC
+            return gender == ConstPlayer.TRAI_DAT
+                    ? ConstNpc.BUNMA : (gender == ConstPlayer.NAMEC
                             ? ConstNpc.DENDE : ConstNpc.APPULE);
         } else if (id == ConstTask.NPC_QUY_LAO) {
-            return player.gender == ConstPlayer.TRAI_DAT
-                    ? ConstNpc.QUY_LAO_KAME : (player.gender == ConstPlayer.NAMEC
+            return gender == ConstPlayer.TRAI_DAT
+                    ? ConstNpc.QUY_LAO_KAME : (gender == ConstPlayer.NAMEC
                             ? ConstNpc.TRUONG_LAO_GURU : ConstNpc.VUA_VEGETA);
         }
         return id;
     }
 
-    private String transformName(Player player, String text) {
-        byte gender = player.gender;
-        text = text.replaceAll(ConstTask.TEN_QUAI_1000, player.gender == ConstPlayer.XAYDA
-                ? "thằn lằn mẹ" : (player.gender == ConstPlayer.TRAI_DAT
+    private String transformName(byte gender, String text) {
+        text = text.replaceAll(ConstTask.TEN_QUAI_1000, gender == ConstPlayer.XAYDA
+                ? "thằn lằn mẹ" : (gender == ConstPlayer.TRAI_DAT
                         ? "phi long mẹ" : "quỷ bay mẹ"));
-        text = text.replaceAll(ConstTask.TEN_MAP_600, player.gender == ConstPlayer.TRAI_DAT
-                ? "Rừng nấm" : (player.gender == ConstPlayer.NAMEC
+        text = text.replaceAll(ConstTask.TEN_MAP_600, gender == ConstPlayer.TRAI_DAT
+                ? "Rừng nấm" : (gender == ConstPlayer.NAMEC
                         ? "Thung lũng Namếc" : "Rừng nguyên sinh"));
-        text = text.replaceAll(ConstTask.TEN_NPC_QUY_LAO, player.gender == ConstPlayer.TRAI_DAT
-                ? "Quy Lão Kame" : (player.gender == ConstPlayer.NAMEC
+        text = text.replaceAll(ConstTask.TEN_NPC_QUY_LAO, gender == ConstPlayer.TRAI_DAT
+                ? "Quy Lão Kame" : (gender == ConstPlayer.NAMEC
                         ? "Trưởng lão Guru" : "Vua Vegeta"));
-        text = text.replaceAll(ConstTask.TEN_MAP_QUY_LAO, player.gender == ConstPlayer.TRAI_DAT
-                ? "Đảo Kamê" : (player.gender == ConstPlayer.NAMEC
+        text = text.replaceAll(ConstTask.TEN_MAP_QUY_LAO, gender == ConstPlayer.TRAI_DAT
+                ? "Đảo Kamê" : (gender == ConstPlayer.NAMEC
                         ? "Đảo Guru" : "Vách núi đen"));
-        text = text.replaceAll(ConstTask.TEN_QUAI_3000, player.gender == ConstPlayer.TRAI_DAT
-                ? "ốc mượn hồn" : (player.gender == ConstPlayer.NAMEC
+        text = text.replaceAll(ConstTask.TEN_QUAI_3000, gender == ConstPlayer.TRAI_DAT
+                ? "ốc mượn hồn" : (gender == ConstPlayer.NAMEC
                         ? "ốc sên" : "heo Xayda mẹ"));
         //----------------------------------------------------------------------
-        text = text.replaceAll(ConstTask.TEN_LANG, player.gender == ConstPlayer.TRAI_DAT
-                ? "Làng Aru" : (player.gender == ConstPlayer.NAMEC
+        text = text.replaceAll(ConstTask.TEN_LANG, gender == ConstPlayer.TRAI_DAT
+                ? "Làng Aru" : (gender == ConstPlayer.NAMEC
                         ? "Làng Mori" : "Làng Kakarot"));
-        text = text.replaceAll(ConstTask.TEN_NPC_NHA, player.gender == ConstPlayer.TRAI_DAT
-                ? "ông Gôhan" : (player.gender == ConstPlayer.NAMEC
+        text = text.replaceAll(ConstTask.TEN_NPC_NHA, gender == ConstPlayer.TRAI_DAT
+                ? "ông Gôhan" : (gender == ConstPlayer.NAMEC
                         ? "ông Moori" : "ông Paragus"));
-        text = text.replaceAll(ConstTask.TEN_QUAI_200, player.gender == ConstPlayer.TRAI_DAT
-                ? "khủng long" : (player.gender == ConstPlayer.NAMEC
+        text = text.replaceAll(ConstTask.TEN_QUAI_200, gender == ConstPlayer.TRAI_DAT
+                ? "khủng long" : (gender == ConstPlayer.NAMEC
                         ? "lợn lòi" : "quỷ đất"));
-        text = text.replaceAll(ConstTask.TEN_MAP_200, player.gender == ConstPlayer.TRAI_DAT
-                ? "Đồi hoa cúc" : (player.gender == ConstPlayer.NAMEC
+        text = text.replaceAll(ConstTask.TEN_MAP_200, gender == ConstPlayer.TRAI_DAT
+                ? "Đồi hoa cúc" : (gender == ConstPlayer.NAMEC
                         ? "Đồi nấm tím" : "Đồi hoang"));
-        text = text.replaceAll(ConstTask.TEN_VACH_NUI, player.gender == ConstPlayer.TRAI_DAT
-                ? "Vách núi Aru" : (player.gender == ConstPlayer.NAMEC
+        text = text.replaceAll(ConstTask.TEN_VACH_NUI, gender == ConstPlayer.TRAI_DAT
+                ? "Vách núi Aru" : (gender == ConstPlayer.NAMEC
                         ? "Vách núi Moori" : "Vách núi Kakarot"));
-        text = text.replaceAll(ConstTask.TEN_MAP_500, player.gender == ConstPlayer.TRAI_DAT
-                ? "Thung lũng tre" : (player.gender == ConstPlayer.NAMEC
+        text = text.replaceAll(ConstTask.TEN_MAP_500, gender == ConstPlayer.TRAI_DAT
+                ? "Thung lũng tre" : (gender == ConstPlayer.NAMEC
                         ? "Thị trấn Moori" : "Làng Plant"));
-        text = text.replaceAll(ConstTask.TEN_NPC_TTVT, player.gender == ConstPlayer.TRAI_DAT
-                ? "Dr. Brief" : (player.gender == ConstPlayer.NAMEC
+        text = text.replaceAll(ConstTask.TEN_NPC_TTVT, gender == ConstPlayer.TRAI_DAT
+                ? "Dr. Brief" : (gender == ConstPlayer.NAMEC
                         ? "Cargo" : "Cui"));
-        text = text.replaceAll(ConstTask.TEN_QUAI_BAY_600, player.gender == ConstPlayer.TRAI_DAT
-                ? "thằn lằn bay" : (player.gender == ConstPlayer.NAMEC
+        text = text.replaceAll(ConstTask.TEN_QUAI_BAY_600, gender == ConstPlayer.TRAI_DAT
+                ? "thằn lằn bay" : (gender == ConstPlayer.NAMEC
                         ? "phi long" : "quỷ bay"));
-        text = text.replaceAll(ConstTask.TEN_NPC_SHOP_LANG, player.gender == ConstPlayer.TRAI_DAT
-                ? "Bunma" : (player.gender == ConstPlayer.NAMEC
+        text = text.replaceAll(ConstTask.TEN_NPC_SHOP_LANG, gender == ConstPlayer.TRAI_DAT
+                ? "Bunma" : (gender == ConstPlayer.NAMEC
                         ? "Dende" : "Appule"));
         return text;
     }

@@ -16,6 +16,7 @@
         <button type="button" id="nav-players" aria-current="page" aria-controls="players-view"><span class="nav-symbol nav-player" aria-hidden="true"></span>Nhân vật</button>
         <button type="button" id="nav-gifts" aria-controls="gifts-view"><span class="nav-symbol nav-gift" aria-hidden="true"></span>Tặng vật phẩm</button>
         <button type="button" id="nav-bosses" aria-controls="bosses-view"><span class="nav-symbol nav-boss" aria-hidden="true"></span>Triệu hồi boss</button>
+        <button type="button" id="nav-guide" aria-controls="guide-view"><span class="nav-symbol nav-guide" aria-hidden="true"></span>Hướng dẫn</button>
       </nav>
     </aside>
 
@@ -85,6 +86,7 @@
               <div class="detail-actions">
                 <div class="tabs" role="tablist" aria-label="Thao tác nhân vật">
                   <button type="button" id="tab-stats" role="tab" aria-controls="stats-panel" aria-selected="true">Chỉ số</button>
+                  <button type="button" id="tab-tasks" role="tab" aria-controls="tasks-panel" aria-selected="false" tabindex="-1">Nhiệm vụ</button>
                   <button type="button" id="tab-disciple" role="tab" aria-controls="disciple-panel" aria-selected="false" tabindex="-1">Đệ tử</button>
                   <button type="button" id="tab-account" role="tab" aria-controls="account-panel" aria-selected="false" tabindex="-1">Tài khoản</button>
                 </div>
@@ -100,11 +102,37 @@
                     <div><label for="stat-event-point">Điểm sự kiện</label><input id="stat-event-point" name="eventPoint" inputmode="numeric" pattern="[0-9]+"></div>
                     <div><label for="stat-power">Sức mạnh</label><input id="stat-power" name="power" inputmode="numeric" pattern="[0-9]+"></div>
                     <div><label for="stat-potential">Tiềm năng</label><input id="stat-potential" name="potential" inputmode="numeric" pattern="[0-9]+"></div>
-                    <div><label for="stat-task">ID nhiệm vụ</label><input id="stat-task" name="taskId" inputmode="numeric" pattern="[0-9]+"></div>
-                    <div><label for="stat-task-index">Bước nhiệm vụ</label><input id="stat-task-index" name="taskIndex" inputmode="numeric" pattern="[0-9]+"></div>
                   </div>
-                  <p class="small-text">Đổi ID nhiệm vụ sẽ đưa tiến độ về bước 0 nếu bạn chưa chọn bước khác.</p>
                   <button type="submit" class="button primary">Lưu thay đổi</button>
+                </form>
+              </section>
+              <section id="tasks-panel" class="tab-panel" role="tabpanel" aria-labelledby="tab-tasks" hidden>
+                <div class="disciple-heading">
+                  <h3>Chuyển nhiệm vụ</h3>
+                  <button id="task-reload" type="button" class="button secondary" hidden>Tải lại</button>
+                </div>
+                <p id="task-load-message" class="form-message" role="status" hidden></p>
+                <form id="task-form" class="action-form task-form" hidden>
+                  <div class="task-current">
+                    <span class="metric-label">Nhiệm vụ hiện tại</span>
+                    <strong id="task-current-name"></strong>
+                    <p id="task-current-step" class="small-text"></p>
+                  </div>
+                  <div>
+                    <label for="task-query">Tìm nhiệm vụ</label>
+                    <input type="search" id="task-query" autocomplete="off" placeholder="Tên nhiệm vụ hoặc ID" aria-controls="task-target">
+                  </div>
+                  <div>
+                    <label for="task-target">Nhiệm vụ muốn chuyển đến</label>
+                    <select id="task-target" required></select>
+                  </div>
+                  <div>
+                    <label for="task-step">Bước bắt đầu</label>
+                    <select id="task-step" required disabled></select>
+                    <p id="task-destination-detail" class="small-text task-destination-detail" hidden></p>
+                  </div>
+                  <p class="small-text">Khi chuyển, tiến độ ở bước đích về 0. Thao tác này không phát thưởng các bước đã bỏ qua.</p>
+                  <button type="submit" id="task-submit" class="button primary" disabled>Chuyển nhiệm vụ</button>
                 </form>
               </section>
               <section id="disciple-panel" class="tab-panel" role="tabpanel" aria-labelledby="tab-disciple" hidden>
@@ -270,6 +298,42 @@
           <p id="boss-action-message" class="form-message" role="status" hidden></p>
         </form>
       </section>
+
+      <section id="guide-view" aria-labelledby="guide-title" hidden>
+        <div class="panel guide-search-panel">
+          <div class="panel-header"><h2 id="guide-title" tabindex="-1">Tra cứu trong game</h2></div>
+          <div class="guide-search">
+            <label for="guide-query">Tìm hướng dẫn</label>
+            <div class="search-wrap">
+              <span class="search-icon" aria-hidden="true"></span>
+              <input id="guide-query" type="search" autocomplete="off" placeholder="Thần Linh, Mabư, Tiểu đội sát thủ…" aria-controls="guide-results">
+            </div>
+          </div>
+          <p id="guide-message" class="form-message guide-message" role="status" hidden></p>
+          <button type="button" id="guide-retry" class="button secondary guide-retry" hidden>Tải lại hướng dẫn</button>
+        </div>
+        <div id="guide-results" class="guide-results"></div>
+        <p id="guide-empty" class="guide-empty" role="status" hidden>Không tìm thấy hướng dẫn phù hợp.</p>
+      </section>
+
+      <template id="guide-task-template">
+        <details id="guide-task-catalog" class="guide-task-catalog">
+          <summary>Danh sách nhiệm vụ chính theo hành tinh</summary>
+          <div class="guide-task-content">
+            <div class="guide-planet-field">
+              <label for="guide-planet">Hành tinh</label>
+              <select id="guide-planet" aria-controls="guide-quest-results">
+                <option value="0">Trái Đất</option>
+                <option value="1">Namek</option>
+                <option value="2">Xayda</option>
+              </select>
+            </div>
+            <p id="guide-task-message" class="form-message" role="status" hidden></p>
+            <button type="button" id="guide-task-retry" class="button secondary" hidden>Tải lại danh sách</button>
+            <div id="guide-quest-results"></div>
+          </div>
+        </details>
+      </template>
     </main>
   </div>
 
