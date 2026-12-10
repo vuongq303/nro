@@ -44,6 +44,10 @@ public class ItemService {
         {{0, 33}, {1, 41}, {2, 49}}, {{6, 35}, {7, 43}, {8, 51}}, {{27, 30}, {28, 47}, {29, 55}},
         {{21, 24}, {22, 46}, {23, 53}}, {{12, 57}, {12, 57}, {12, 57}}
     };
+    private static final int[][] MOB_CLASSIC_ACTIVATION_SETS = {
+        {128, 127, 233, 129}, {130, 131, 233, 132}, {134, 135, 233, 133}
+    };
+    private static final int[] MOB_ADVANCED_ACTIVATION_SETS = {245, 237, 241};
     private static final int[][][] MOB_STARRED_TEMPLATES = {
         {{3, 34, 136, 137, 138, 139}, {4, 42, 152, 153, 154, 155}, {5, 50, 168, 169, 170, 171}},
         {{37, 38, 144, 145, 146, 147}, {25, 45, 160, 161, 162, 163}, {26, 54, 176, 177, 178, 179}},
@@ -192,7 +196,7 @@ public class ItemService {
             },
             { // Xayda
                 {2, 5, 49, 50, 168, 169, 170, 171, 238, 239, 240, 241}, // Áo
-                {8, 11, 51, 52, 172, 173, 174, 174, 250, 251, 252, 253}, // Quần
+                {8, 11, 51, 52, 172, 173, 174, 175, 250, 251, 252, 253}, // Quần
                 {23, 26, 53, 54, 176, 177, 178, 179, 262, 263, 264, 265}, // Găng
                 {29, 32, 55, 56, 180, 181, 182, 183, 274, 275, 276, 277}, // Giày
                 {12, 57, 58, 59, 184, 185, 186, 187, 278, 279, 280, 281} // Rada
@@ -255,7 +259,7 @@ public class ItemService {
             },
             { // Xayda
                 {2, 5, 49, 50, 168, 169, 170, 171, 238, 239, 240, 241}, // Áo
-                {8, 11, 51, 52, 172, 173, 174, 174, 250, 251, 252, 253}, // Quần
+                {8, 11, 51, 52, 172, 173, 174, 175, 250, 251, 252, 253}, // Quần
                 {23, 26, 53, 54, 176, 177, 178, 179, 262, 263, 264, 265}, // Găng
                 {29, 32, 55, 56, 180, 181, 182, 183, 274, 275, 276, 277}, // Giày
                 {12, 57, 58, 59, 184, 185, 186, 187, 278, 279, 280, 281} // Rada
@@ -327,9 +331,9 @@ public class ItemService {
     public int[] getOptionIdsBySKH(int skhId) {
         switch (skhId) {
             case 127:
-                return new int[]{140};
-            case 128:
                 return new int[]{139};
+            case 128:
+                return new int[]{140};
             case 129:
                 return new int[]{141};
             case 130:
@@ -853,10 +857,10 @@ public class ItemService {
 
     public List<ItemOption> rollMobActivationOptions(int itemId, int gender) {
         List<ItemOption> options = getListOptionItemShop((short) itemId);
-        for (int optionId : randOptionItemKichHoat(gender)) {
-            if (optionId > 0) {
-                options.add(new ItemOption(optionId, 0));
-            }
+        int set = rollMobActivationSet(gender);
+        options.add(new ItemOption(set, 0));
+        for (int effect : getOptionIdsBySKH(set)) {
+            options.add(new ItemOption(effect, 0));
         }
         options.add(new ItemOption(30, 0));
         return options;
@@ -897,82 +901,18 @@ public class ItemService {
         return MOB_ACTIVATION_TEMPLATES[type][gender][Util.nextInt(2)];
     }
 
-    public int[] randOptionItemKichHoat(int gender) {
-        int op1 = -1;
-        int op2 = -1;
-        int op3 = -1;
-        int op4 = -1;
+    private int rollMobActivationSet(int gender) {
+        int planet = (gender == ConstPlayer.TRAI_DAT || gender == ConstPlayer.NAMEC) ? gender : ConstPlayer.XAYDA;
         if (Util.isTrue(30, 100)) {
-            switch (gender) {
-                case 0 -> { // td
-                    op1 = 245;
-                    op2 = 246;
-                    op3 = 247;
-                    op4 = 248;
-                }
-                case 1 -> { // nm
-                    op1 = 237;
-                    op2 = 238;
-                    op3 = 239;
-                    op4 = 240;
-                }
-                default -> { // xd
-                    op1 = 241;
-                    op2 = 242;
-                    op3 = 243;
-                    op4 = 244;
-                }
-            }
-        } else {
-            switch (gender) {
-                case 0 -> { // td
-                    if (Util.isTrue(50, 100)) {
-                        op1 = 128;
-                        op2 = 140;
-                    } else if (Util.isTrue(50, 100)) {
-                        op1 = 127;
-                        op2 = 139;
-                    } else if (Util.isTrue(50, 100)) {
-                        op1 = 233;
-                        op2 = 234;
-                    } else {
-                        op1 = 129;
-                        op2 = 141;
-                    }
-                }
-                case 1 -> { // nm
-                    if (Util.isTrue(50, 100)) {
-                        op1 = 130;
-                        op2 = 142;
-                    } else if (Util.isTrue(50, 100)) {
-                        op1 = 131;
-                        op2 = 143;
-                    } else if (Util.isTrue(50, 100)) {
-                        op1 = 233;
-                        op2 = 234;
-                    } else {
-                        op1 = 132;
-                        op2 = 144;
-                    }
-                }
-                default -> { // xd
-                    if (Util.isTrue(50, 100)) {
-                        op1 = 134;
-                        op2 = 137;
-                    } else if (Util.isTrue(50, 100)) {
-                        op1 = 135;
-                        op2 = 138;
-                    } else if (Util.isTrue(50, 100)) {
-                        op1 = 233;
-                        op2 = 234;
-                    } else {
-                        op1 = 133;
-                        op2 = 136;
-                    }
-                }
+            return MOB_ADVANCED_ACTIVATION_SETS[planet];
+        }
+        int[] sets = MOB_CLASSIC_ACTIVATION_SETS[planet];
+        for (int slot = 0; slot < sets.length - 1; slot++) {
+            if (Util.isTrue(50, 100)) {
+                return sets[slot];
             }
         }
-        return new int[]{op1, op2, op3, op4};
+        return sets[sets.length - 1];
     }
 
     private List<ItemOption> getBaseDivineEquipmentOptions(int itemId) {
@@ -1103,6 +1043,7 @@ public class ItemService {
         if (item == null || !item.isNotNullItem()) {
             return;
         }
+        repairActivationPair(item);
         if (item.template.id == 746 && item.itemOptions.stream().anyMatch(option ->
                 option != null && option.optionTemplate != null && option.optionTemplate.id == 73)) {
             return;
@@ -1127,6 +1068,47 @@ public class ItemService {
             }
             item.info = item.getInfo();
         }
+    }
+
+    public void repairActivationPair(Item item) {
+        if (item != null && item.isNotNullItem() && repairActivationPair(item.template, item.itemOptions)) {
+            item.info = item.getInfo();
+        }
+    }
+
+    public boolean repairActivationPair(Template.ItemTemplate template, List<ItemOption> options) {
+        if (template.type < 0 || template.type > 4) {
+            return false;
+        }
+        int set = -1;
+        int effectIndex = -1;
+        for (int i = 0; i < options.size(); i++) {
+            ItemOption option = options.get(i);
+            if (!isConfiguredOption(option)) {
+                continue;
+            }
+            int id = option.optionTemplate.id;
+            if (id == 139 || id == 140) {
+                if (effectIndex != -1) {
+                    return false;
+                }
+                effectIndex = i;
+            } else if ((id >= 127 && id <= 135) || id == 233 || id == 237 || id == 241 || id == 245) {
+                if (set != -1 && set != id) {
+                    return false;
+                }
+                set = id;
+            }
+        }
+        if ((set == 127 || set == 128) && effectIndex >= 0) {
+            int expected = getOptionIdsBySKH(set)[0];
+            ItemOption effect = options.get(effectIndex);
+            if (effect.optionTemplate.id != expected) {
+                options.set(effectIndex, new ItemOption(expected, effect.param));
+                return true;
+            }
+        }
+        return false;
     }
 
     private static List<ItemOption> divineEquipmentStats(int itemId, int percent) {

@@ -17,6 +17,21 @@ public class SetClothes {
         this.player = player;
     }
 
+    public static String describeActivationOption(int id, String description) {
+        return switch (id) {
+            case 142 -> description.replace("Masenkosappo", "Makankosappo");
+            case 144 -> description.equals("$(5 món +100% sát thương và bất tử đệ từ Đẻ Trứng)")
+                    ? "$(5 món x4 sát thương đệ Đẻ Trứng, đệ duy trì khi mặc đủ bộ)" : description;
+            case 234 -> description.equals("$(5 món +150% may mắn +30% vàng rơi từ quái)")
+                    ? "$(Hiệu ứng bộ Gohan chưa hoạt động)" : description;
+            case 247 -> description.equals("$[4] Giảm nhẹ hao HP,KI chiêu Kaioken")
+                    ? "$[4] Kaioken hao 5% HP tối đa" : description;
+            case 248 -> description.equals("$[5] Tăng mạnh sát thương và giảm mạnh hao HP,KI chiêu Kaioken")
+                    ? "$[5] Kaioken +30% sát thương, hao 3% HP tối đa" : description;
+            default -> description;
+        };
+    }
+
     public byte songoku;
     public byte thienXinHang;
     public byte kirin;

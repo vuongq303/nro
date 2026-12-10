@@ -916,6 +916,10 @@ public class Controller implements IMessageHandler {
             Player player = session.player;
             DataGame.sendTileSetInfo(session);
             IntrinsicService.gI().sendInfoIntrinsic(player);
+            player.setClothes.setup();
+            if (player.pet != null) {
+                player.pet.setClothes.setup();
+            }
             Service.gI().point(player);
             TaskService.gI().sendTaskMain(player);
             Service.gI().clearMap(player);
@@ -932,10 +936,6 @@ public class Controller implements IMessageHandler {
                 SuperRankDAO.insertData(player);
             }
             ServerNotify.gI().sendNotifyTab(player);
-            player.setClothes.setup();
-            if (player.pet != null) {
-                player.pet.setClothes.setup();
-            }
             ItemTimeService.gI().sendCanAutoPlay(player);
             player.start();
         } catch (Exception e) {

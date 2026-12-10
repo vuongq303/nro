@@ -51,7 +51,9 @@ import org.json.simple.JSONObject;
 import org.json.simple.JSONValue;
 import nro.models.npc.NonInteractiveNPC;
 import nro.models.player.Player;
+import nro.models.player.SetClothes;
 import nro.models.player_badges.BagesTemplate;
+import nro.models.services.ItemService;
 import nro.models.shop_ky_gui.ConsignItem;
 import nro.models.shop_ky_gui.ConsignShopManager;
 import nro.models.task.BadgesTaskTemplate;
@@ -665,7 +667,7 @@ public final class Manager {
             while (rs.next()) {
                 ItemOptionTemplate optionTemp = new ItemOptionTemplate();
                 optionTemp.id = rs.getInt("id");
-                optionTemp.name = rs.getString("name");
+                optionTemp.name = SetClothes.describeActivationOption(optionTemp.id, rs.getString("name"));
                 ITEM_OPTION_TEMPLATES.add(optionTemp);
             }
             Logger.success(Logger.PURPLE + "Successfully loaded map item option template (" + ITEM_OPTION_TEMPLATES.size() + ")\n");
@@ -718,6 +720,9 @@ public final class Manager {
                     int idOptions = Integer.parseInt(jso2.get("id").toString());
                     int param = Integer.parseInt(jso2.get("param").toString());
                     op.add(new Item.ItemOption(idOptions, param));
+                }
+                if (itemId >= 0 && itemId < ITEM_TEMPLATES.size() && ITEM_TEMPLATES.get(itemId).id == itemId) {
+                    ItemService.gI().repairActivationPair(ITEM_TEMPLATES.get(itemId), op);
                 }
                 ConsignShopManager.gI().listItem.add(new ConsignItem(i, itemId, idPl, tab, gold, gem, quantity, isUp, op, isBuy));
             }

@@ -118,6 +118,7 @@ public class InventoryService {
         if (where == 0) {
             itemThrow = player.inventory.itemsBody.get(index);
             removeItemBody(player, index);
+            player.setClothes.setup();
             sendItemBody(player);
             Service.gI().Send_Caitrang(player);
         } else if (where == 1) {

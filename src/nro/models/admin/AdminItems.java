@@ -52,6 +52,7 @@ public final class AdminItems {
         for (int count = 0; count < quantity; count++) {
             Item item = ItemService.gI().createNewItem(template.id);
             applyOptions(item, variant.options().apply(gender), overrides);
+            ItemService.gI().repairActivationPair(item);
             if (itemId == ConstItem.RUONG_GO) {
                 completeWoodChestOptions(item.itemOptions);
             }

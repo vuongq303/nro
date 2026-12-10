@@ -1126,6 +1126,7 @@ public class NPoint {
 
         if (this.player.setClothes.nail >= 2) {
             this.tlDameCrit.add(10);
+            this.tlSDCM += 10;
         }
         // Xử lý thức ăn 2
         if (this.player.itemTime != null && this.player.itemTime.isEatMeal2 && this.player.itemTime.iconMeal2 == 8061) {
@@ -1256,8 +1257,8 @@ public class NPoint {
             this.crit += 10;
         }
 
-        if (player.setClothes.thanVuTruKaio >= 1) {
-            this.crit += 10 / 100;
+        if (player.setClothes.thanVuTruKaio >= 2) {
+            this.crit += 10;
         }
     }
 
@@ -1375,7 +1376,7 @@ public class NPoint {
         intrinsic = this.player.playerIntrinsic.intrinsic;
         percentDameIntrinsic = 0;
         int percentDameSkill = 0;
-        byte percentXDame = 0;
+        int percentXDame = 0;
         Skill skillSelect = player.playerSkill.skillSelect;
         if (skillSelect.template.id != Skill.DICH_CHUYEN_TUC_THOI && isCritTele) {
             isCrit = true;
@@ -1428,13 +1429,12 @@ public class NPoint {
                 break;
             case Skill.MASENKO:
                 if (intrinsic != null && intrinsic.id == 9) {
-                    percentXDame += intrinsic.param1;
+                    percentDameIntrinsic = intrinsic.param1;
                 }
                 if (this.player.setClothes.nail == 5) {
-                    percentXDame += 80;
+                    percentXDame = 80;
                 }
-
-                percentDameSkill = skillSelect.damage + percentXDame;
+                percentDameSkill = skillSelect.damage;
                 break;
 
             case Skill.LIEN_HOAN:
@@ -1459,12 +1459,11 @@ public class NPoint {
                         (int) (int) Math.min(2_147_483_647L, (dameAttack + (dameAttack / 100 * 5))));
                 break;
             case Skill.MAKANKOSAPPO:
-                percentDameSkill = skillSelect.damage;
-                int dameSkill = (int) Math.min(2_147_483_647L, (long) this.mpMax * percentDameSkill / 100);
+                long dameSkill = (long) this.mpMax * skillSelect.damage / 100;
                 if (this.player.setClothes.picolo == 5) {
-                    dameSkill *= 3 / 2;
+                    dameSkill *= 2;
                 }
-                return dameSkill;
+                return (int) Math.min(Integer.MAX_VALUE, dameSkill);
             case Skill.QUA_CAU_KENH_KHI:
                 long hpmob = 0;
                 long hppl = 0;

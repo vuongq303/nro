@@ -3,7 +3,6 @@ package nro.models.services;
 import nro.models.consts.ConstPlayer;
 import nro.models.boss.Broly.Broly;
 import nro.models.boss.Broly.SuperBroly;
-import nro.models.boss.sieu_hang.Rival;
 import nro.models.consts.ConstAchievement;
 import nro.models.intrinsic.Intrinsic;
 import nro.models.mob.Mob;
@@ -396,12 +395,7 @@ public class SkillService {
         }
         switch (player.playerSkill.skillSelect.template.id) {
             case Skill.KAIOKEN:
-                int hpUse = player.nPoint.hpMax / 100 * 10;
-                if (player.setClothes.thanVuTruKaio == 4) {
-                    hpUse = player.nPoint.hpMax / 100 * 5;
-                } else if (player.setClothes.thanVuTruKaio == 5) {
-                    hpUse = player.nPoint.hpMax / 100 * 3;
-                }
+                int hpUse = getKaiokenHpCost(player);
                 if (player.nPoint.hp <= hpUse) {
                     break;
                 } else {
@@ -740,8 +734,8 @@ public class SkillService {
                     //nổ
                     player.playerSkill.prepareTuSat = !player.playerSkill.prepareTuSat;
                     int rangeBom = SkillUtil.getRangeBom(player.playerSkill.skillSelect.point);
-                    if (player.setClothes.cadicM == 2) {
-                        rangeBom = SkillUtil.getRangeBom(player.playerSkill.skillSelect.point) + 200;
+                    if (player.setClothes.cadicM >= 2) {
+                        rangeBom += 200;
                     }
                     long dame = player.nPoint.hp;
                     if (player.setClothes.cadicM == 4) {
@@ -1048,16 +1042,20 @@ public class SkillService {
         }
     }
 
+    private int getKaiokenHpCost(Player player) {
+        int hpPercent = switch (player.setClothes.thanVuTruKaio) {
+            case 4 -> 5;
+            case 5 -> 3;
+            default -> 10;
+        };
+        return player.nPoint.hpMax / 100 * hpPercent;
+    }
+
     public boolean canUseSkillWithMana(Player player) {
         if (player.playerSkill.skillSelect != null) {
-            if (player.playerSkill.skillSelect.template.id == Skill.KAIOKEN) {
-                long hpUse = player.nPoint.hpMax / 100 * 10;
-                if (player.isBoss && player instanceof Rival) {
-                    hpUse = 0;
-                }
-                if (player.nPoint.hp <= hpUse) {
-                    return false;
-                }
+            if (player.playerSkill.skillSelect.template.id == Skill.KAIOKEN
+                    && player.nPoint.hp <= getKaiokenHpCost(player)) {
+                return false;
             }
             switch (player.playerSkill.skillSelect.template.manaUseType) {
                 case 0 -> {

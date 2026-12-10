@@ -475,6 +475,7 @@ public class MrBlue {
                         item.itemOptions.add(new Item.ItemOption(Integer.parseInt(String.valueOf(opt.get(0))),
                                 Integer.parseInt(String.valueOf(opt.get(1)))));
                     }
+                    ItemService.gI().repairActivationPair(item);
                     player.inventory.itemsBoxCrackBall.add(item);
                 }
             }
@@ -510,6 +511,7 @@ public class MrBlue {
                         }
                     }
                     if (!ItemService.gI().isOutOfDateTime(item)) {
+                        ItemService.gI().repairActivationPair(item);
                         player.inventory.itemsDaBan.add(item);
                     }
                     //player.inventory.itemsDaBan.add(item);
