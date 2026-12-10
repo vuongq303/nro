@@ -354,6 +354,7 @@ function renderGiftItem(item) {
   state.previewItem = item;
   byId("chosen-icon").replaceChildren(itemImage(item));
   byId("chosen-item").textContent = item ? itemName(item) : "Chọn vật phẩm trong danh mục";
+  setMessage("chosen-gift-restriction", item?.giftRestriction || "");
   const meta = item ? "ID " + item.id + (item.nameSource === "unresolved" ? " · Chưa xác định tên cụ thể" : "") : "";
   byId("chosen-item-meta").textContent = meta;
   const description = item?.description?.trim() || "";
@@ -373,7 +374,13 @@ function updateGift() {
   renderGiftItem(item);
   byId("chosen-recipient").textContent = recipient ? recipient.name + " · ID " + recipient.id : "";
   byId("recipient-card").hidden = !recipient;
-  byId("give-submit").disabled = state.sendingGift || !item || !recipient;
+  byId("give-submit").disabled = state.sendingGift || !item || !recipient || Boolean(item.giftRestriction);
+  const customOptions = byId("item-options");
+  customOptions.disabled = Boolean(item?.giftRestriction || item?.giftEffect);
+  if (customOptions.disabled) customOptions.value = "";
+  byId("option-format").textContent = item?.giftEffect
+    ? "Vật phẩm áp dụng hiệu ứng ngay khi được tặng."
+    : "Để trống để dùng chỉ số mặc định. Nhập theo dạng ID:giá trị, cách nhau bằng dấu cách để dùng bộ chỉ số khác.";
   for (const row of byId("catalog-rows").rows) {
     const selected = row.dataset.itemId === String(item?.id);
     row.dataset.selected = String(selected);
@@ -519,7 +526,7 @@ function searchText(value) {
   return String(value).toLocaleLowerCase("vi-VN").normalize("NFD").replace(/\p{Diacritic}/gu, "").replace(/đ/g, "d");
 }
 
-const bossModeLabels = { original: "Boss gốc", standalone: "Trận riêng", unavailable: "Chưa thể triệu hồi" };
+const bossModeLabels = { original: "Triệu hồi theo kịch bản gốc", unavailable: "Theo điều kiện trong game" };
 
 function bossChoice() {
   return state.bosses.find(boss => String(boss.id) === state.selectedBossId);
@@ -530,14 +537,12 @@ function renderBossMode() {
   const detail = byId("boss-mode-detail");
   const label = bossModeLabels[boss?.mode];
   detail.dataset.mode = boss?.mode || "";
-  const explanations = {
-    original: "Dùng cơ chế gốc của boss.",
-    standalone: "Giữ ngoại hình, chỉ số và kỹ năng. Không chạy kịch bản nhiệm vụ, sự kiện hoặc phần thưởng gốc.",
-    unavailable: boss?.reason || "Boss này cần bản đồ hoặc kịch bản gốc để hoạt động."
-  };
-  detail.textContent = boss ? ["ID " + boss.id, boss.group, label, explanations[boss.mode]].filter(Boolean).join(" · ") : "";
+  const explanation = boss?.reason
+    || (boss?.mode === "original" ? "Giữ các giai đoạn, kỹ năng và phần thưởng trong game."
+      : "Boss này xuất hiện khi đủ điều kiện trong game.");
+  detail.textContent = boss ? ["ID " + boss.id, boss.group, label, explanation].filter(Boolean).join(" · ") : "";
   detail.hidden = !boss;
-  updateSpawnAvailable();
+  renderBossMaps();
 }
 
 function closeBossPopup() {
@@ -619,13 +624,19 @@ function pickBoss(boss) {
 function updateSpawnAvailable() {
   const boss = bossChoice();
   byId("spawn-submit").disabled = state.sendingBoss || !state.bossMapsReady || !boss ||
-    boss.mode === "unavailable" || ["boss-map", "boss-zone"].some(id => byId(id).value === "");
+    boss.mode !== "original" || ["boss-map", "boss-zone"].some(id => byId(id).value === "");
 }
 
 function renderBossMaps() {
   const query = searchText(byId("boss-map-query").value.trim());
-  const matches = state.maps.filter(map => searchText(map.name + " " + map.id).includes(query));
-  replaceChoices(byId("boss-map"), matches.length ? "Chọn bản đồ" : "Không tìm thấy bản đồ", matches.map(map => ({
+  const boss = bossChoice();
+  const canSpawn = boss?.mode === "original";
+  const matches = canSpawn ? state.maps.filter(map => searchText(map.name + " " + map.id).includes(query)
+    && (!boss.mapIds?.length || boss.mapIds.includes(map.id))) : [];
+  byId("boss-map-query").disabled = !canSpawn || !state.bossMapsReady;
+  const prompt = !canSpawn ? (boss ? "Boss này theo điều kiện trong game" : "Chọn boss trước")
+    : matches.length ? "Chọn bản đồ" : "Không tìm thấy bản đồ phù hợp";
+  replaceChoices(byId("boss-map"), prompt, matches.map(map => ({
     value: String(map.id), label: map.name + " · ID " + map.id
   })));
   renderBossZones();
@@ -643,6 +654,7 @@ function renderBossZones() {
   if (byId("boss-zone-detail").textContent !== detail) byId("boss-zone-detail").textContent = detail;
   for (const [id, size] of [["boss-x", current?.width], ["boss-y", current?.height]]) {
     const field = byId(id);
+    field.disabled = !selected;
     if (Number.isInteger(size) && size > 0) field.max = String(size - 1);
     else field.removeAttribute("max");
   }
@@ -856,7 +868,7 @@ giveForm.addEventListener("submit", event => {
   event.preventDefault();
   const recipient = state.recipient;
   const itemId = state.giftItem?.id;
-  if (!recipient || itemId === undefined) return;
+  if (!recipient || itemId === undefined || state.giftItem.giftRestriction) return;
   const quantity = Number(byId("quantity").value);
   const options = byId("item-options").value.trim();
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100) {

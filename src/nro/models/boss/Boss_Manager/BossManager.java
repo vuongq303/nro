@@ -99,7 +99,9 @@ import nro.models.network.Message;
 import nro.models.map.service.ChangeMapService;
 import nro.models.map.service.MapService;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -110,6 +112,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import nro.models.boss.Baby.Baby;
 import nro.models.boss.Boss_mini.MatTroi;
 import nro.models.boss.cumber.Cumber;
+import nro.models.consts.ConstMap;
+import nro.models.consts.BossStatus;
+import nro.models.map.Map;
 import nro.models.map.Zone;
 import nro.models.mob_bigboss.GauTuongCuop;
 import nro.models.server.Maintenance;
@@ -121,6 +126,10 @@ public class BossManager implements Runnable {
 
     private static final int ADMIN_SPAWNS_PER_TICK = 4;
     private static final int ADMIN_SPAWN_WAIT_SECONDS = 8;
+    private static final Set<Integer> RESERVED_MAPS = Set.of(ConstMap.DAU_TRUONG, ConstMap.DAI_HOI_VO_THUAT,
+            ConstMap.VO_DAI_HAT_MIT, ConstMap.DAI_HOI_VO_THUAT_113, ConstMap.DAI_HOI_VO_THUAT_129,
+            ConstMap.VO_DAI_SIEU_CAP, 153);
+    private static final ThreadLocal<AdminConstruction> ADMIN_CONSTRUCTION = new ThreadLocal<>();
 
     private static BossManager instance;
     public static byte ratioReward = 10;
@@ -132,7 +141,30 @@ public class BossManager implements Runnable {
         }
     }
 
+    private record AdminConstruction(BossManager owner, List<Boss> members) {
+    }
+
+    private static final class AdminEncounter {
+        private final Boss root;
+        private final Zone zone;
+        private final List<Boss> members;
+        private final Set<Long> ids;
+
+        private AdminEncounter(Boss root, Zone zone, List<Boss> members, Set<Long> ids) {
+            this.root = root;
+            this.zone = zone;
+            this.members = List.copyOf(members);
+            this.ids = Set.copyOf(ids);
+        }
+
+        private boolean finished() {
+            return this.root.adminSpawnFinished() && this.members.stream()
+                    .allMatch(member -> member.zone == null && member.bossStatus == BossStatus.REST);
+        }
+    }
+
     private final ArrayBlockingQueue<AdminSpawnRequest> adminSpawns = new ArrayBlockingQueue<>(16);
+    private final List<AdminEncounter> adminEncounters = new CopyOnWriteArrayList<>();
 
     public static BossManager gI() {
         if (instance == null) {
@@ -156,7 +188,14 @@ public class BossManager implements Runnable {
     }
 
     public void addBoss(Boss boss) {
-        this.bosses.add(boss);
+        AdminConstruction construction = ADMIN_CONSTRUCTION.get();
+        if (construction == null) {
+            this.bosses.add(boss);
+        } else if (construction.owner() == this) {
+            construction.members().add(boss);
+        } else {
+            throw new IllegalStateException("Boss cần bộ quản lý riêng của sự kiện hoặc phụ bản.");
+        }
     }
 
     public void removeBoss(Boss boss) {
@@ -494,6 +533,24 @@ public class BossManager implements Runnable {
         }
     }
 
+    public static boolean isAdminSpawnMapAllowed(Map map) {
+        if (map == null || map.type != ConstMap.MAP_NORMAL || map.mapWidth <= 0 || map.mapHeight <= 0 || map.zones == null) {
+            return false;
+        }
+        int mapId = map.mapId;
+        MapService maps = MapService.gI();
+        return !RESERVED_MAPS.contains(mapId) && !maps.isHome(mapId) && !maps.isMapRiengTu(mapId)
+                && !maps.isMapNgucTu(mapId) && !maps.isMapPhoBan(mapId) && !maps.isMapBossFinal(mapId)
+                && !maps.isMapYardart(mapId) && !maps.isMapSieuThanhThuy(mapId) && !maps.isMapHuyDiet(mapId)
+                && !maps.isMapCadic(mapId) && !maps.isMapBlackBallWar(mapId) && !maps.isMapMaBu(mapId)
+                && !maps.isMapMabu2H(mapId);
+    }
+
+    public boolean isAdminEncounterZoneReserved(Boss candidate, Zone zone) {
+        return this.adminEncounters.stream().anyMatch(encounter -> encounter.zone == zone
+                && !encounter.members.contains(candidate) && sharesEncounterId(candidate, encounter.ids));
+    }
+
     private IllegalStateException stopWaitingForAdminSpawn(AdminSpawnRequest request) {
         if (request.claimed().compareAndSet(false, true)) {
             this.adminSpawns.remove(request);
@@ -520,45 +577,112 @@ public class BossManager implements Runnable {
 
     private Boss placeAdminBoss(AdminSpawnRequest request) {
         Zone destination = request.zone();
-        if (destination == null || request.x() < 0 || request.x() >= destination.map.mapWidth
+        if (destination == null || !isAdminSpawnMapAllowed(destination.map)
+                || destination.zoneId < 0 || !destination.map.zones.contains(destination)
+                || request.x() < 0 || request.x() >= destination.map.mapWidth
                 || request.y() < 0 || request.y() >= destination.map.mapHeight
                 || request.x() > Short.MAX_VALUE || request.y() > Short.MAX_VALUE) {
             throw new IllegalArgumentException("Bản đồ, khu hoặc tọa độ không hợp lệ.");
         }
         AdminBossCatalog.Entry entry = request.boss();
-        if (destination.getBosses().stream().anyMatch(boss -> boss.id == entry.wireId())) {
-            throw new IllegalArgumentException("Khu đã chọn đang có boss cùng loại.");
+        if (entry.requiredMapId() >= 0 && destination.map.mapId != entry.requiredMapId()) {
+            throw new IllegalArgumentException("Boss này chỉ có thể xuất hiện ở bản đồ " + entry.requiredMapId() + ".");
         }
 
-        Boss boss = this.createAdminBoss(entry, destination.map.mapId);
-        if (boss == null) {
+        List<Boss> members = new ArrayList<>();
+        Boss root;
+        ADMIN_CONSTRUCTION.set(new AdminConstruction(this, members));
+        try {
+            root = this.createBoss(entry.id());
+        } finally {
+            ADMIN_CONSTRUCTION.remove();
+        }
+        if (root == null || !members.contains(root) || !completeCohorts(root)) {
             throw new IllegalStateException("Không khởi tạo được boss.");
         }
-        try {
-            boss.startAdminSpawn(destination, request.x(), request.y());
-            return boss;
-        } catch (RuntimeException exception) {
-            try {
-                if (boss.zone != null && boss.zone.getBosses().contains(boss)) {
-                    ChangeMapService.gI().exitMap(boss);
-                }
-            } finally {
-                this.removeBoss(boss);
+        Set<Long> ids = new HashSet<>();
+        for (Boss boss : members) {
+            if (!ids.add(boss.id)) {
+                throw new IllegalStateException("Nhóm boss có mã nhân vật trùng.");
             }
+        }
+        for (Player actor : destination.getHumanoids().toArray(Player[]::new)) {
+            if (actor != null && (ids.contains(actor.id) || actor instanceof Boss boss && sharesEncounterId(boss, ids))) {
+                throw new IllegalArgumentException("Khu đã chọn đang có boss cùng loại hoặc thành viên của nhóm boss này.");
+            }
+        }
+        if (this.adminEncounters.stream().anyMatch(encounter -> encounter.zone == destination
+                && !java.util.Collections.disjoint(encounter.ids, ids))) {
+            throw new IllegalArgumentException("Khu đã chọn đang có cuộc chạm trán trùng nhóm boss.");
+        }
+
+        AdminEncounter encounter = new AdminEncounter(root, destination, members, ids);
+        members.forEach(Boss::markAdminEncounterMember);
+        this.adminEncounters.add(encounter);
+        try {
+            root.startAdminSpawn(destination, request.x(), request.y());
+            this.bosses.addAll(members);
+            return root;
+        } catch (RuntimeException exception) {
+            this.removeAdminEncounter(encounter);
             Logger.logException(BossManager.class, exception, "Lỗi thả boss thủ công");
             throw exception;
         }
     }
 
-    private Boss createAdminBoss(AdminBossCatalog.Entry entry, int mapId) {
-        if (entry.mode() == AdminBossCatalog.Mode.ORIGINAL) {
-            return this.createBoss(entry.id());
+    private static boolean completeCohorts(Boss boss) {
+        for (Boss[] group : boss.bossAppearTogether) {
+            if (group != null) {
+                for (Boss member : group) {
+                    if (member == null || !completeCohorts(member)) {
+                        return false;
+                    }
+                }
+            }
         }
-        try {
-            return AdminBossCatalog.createStandalone(entry.id(), mapId);
-        } catch (Exception exception) {
-            Logger.logException(BossManager.class, exception, "Lỗi tạo mẫu boss độc lập");
-            throw new IllegalStateException("Không khởi tạo được boss.", exception);
+        return true;
+    }
+
+    private static boolean sharesEncounterId(Boss boss, Set<Long> ids) {
+        if (ids.contains(boss.id)) {
+            return true;
+        }
+        for (Boss[] group : boss.bossAppearTogether) {
+            if (group != null) {
+                for (Boss member : group) {
+                    if (member != null && sharesEncounterId(member, ids)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    private void removeAdminEncounter(AdminEncounter encounter) {
+        this.bosses.removeAll(encounter.members);
+        for (Boss member : encounter.members) {
+            synchronized (member) {
+                Zone current = member.zone;
+                if (current != null && current.getBosses().contains(member)) {
+                    try {
+                        ChangeMapService.gI().exitMap(member);
+                    } catch (RuntimeException failure) {
+                        current.removePlayer(member);
+                        member.zone = null;
+                        Logger.logException(BossManager.class, failure, "Lỗi dọn nhóm boss đã thả");
+                    }
+                }
+            }
+        }
+        this.adminEncounters.remove(encounter);
+    }
+
+    private void removeFinishedAdminEncounters() {
+        for (AdminEncounter encounter : this.adminEncounters) {
+            if (encounter.finished()) {
+                this.removeAdminEncounter(encounter);
+            }
         }
     }
 
@@ -568,13 +692,19 @@ public class BossManager implements Runnable {
             try {
                 long st = System.currentTimeMillis();
                 if (this == instance) {
-                    this.bosses.removeIf(Boss::adminSpawnFinished);
+                    this.removeFinishedAdminEncounters();
                     this.processAdminSpawns();
                 }
                 for (Boss boss : this.bosses) {
+                    if (boss.adminSpawnFinished() || boss.isAdminSpawn() && !this.bosses.contains(boss)) {
+                        continue;
+                    }
                     boss.update();
+                    if (boss.adminSpawnFinished()) {
+                        this.removeFinishedAdminEncounters();
+                    }
                 }
-                Thread.sleep(1500 - (System.currentTimeMillis() - st));
+                Thread.sleep(Math.max(1L, 1500 - (System.currentTimeMillis() - st)));
             } catch (Exception ignored) {
             }
         }

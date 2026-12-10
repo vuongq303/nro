@@ -5,12 +5,16 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
 import nro.models.data.LocalManager;
+import nro.models.database.PlayerDAO;
+import nro.models.item.Item;
+import nro.models.map.service.ItemMapService;
 import nro.models.network.Message;
 import nro.models.player.Inventory;
 import nro.models.player.Player;
 import nro.models.server.Client;
 import nro.models.server.Manager;
 import nro.models.services.InventoryService;
+import nro.models.services.ItemService;
 import nro.models.services.Service;
 import nro.models.services.TaskService;
 import nro.models.task.TaskMain;
@@ -22,6 +26,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;
+import java.util.List;
 import java.util.Set;
 
 final class AdminOperations {
@@ -40,18 +45,142 @@ final class AdminOperations {
             throw new IllegalArgumentException("Số lượng phải từ 1 đến 100.");
         }
         String options = body.has("options") ? string(body, "options", 400) : "";
+        int type = AdminItems.requireTemplate(itemId).type;
+        String restriction = giftRestriction(itemId, type);
+        if (restriction != null) {
+            throw new IllegalArgumentException(restriction);
+        }
         synchronized (Client.PLAYER_STATE_LOCK) {
             Player live = livePlayer(id);
-            AdminItems.Grant grant;
+            String result;
+            switch (type) {
+                case 9 -> result = giveCurrency(id, live, quantity, options, Currency.GOLD);
+                case 10 -> result = giveCurrency(id, live, quantity, options, Currency.GEM);
+                case 34 -> result = giveCurrency(id, live, quantity, options, Currency.RUBY);
+                default -> {
+                    if (itemId == 74 || itemId == 453 || itemId == 517 || itemId == 518) {
+                        result = giveSpecialItem(id, live, itemId, quantity, options);
+                    } else {
+                        Object bagLock = live == null ? Client.PLAYER_STATE_LOCK : live.inventory.itemsBag;
+                        synchronized (bagLock) {
+                            result = giveStoredItem(id, live, itemId, quantity, options);
+                        }
+                    }
+                }
+            }
+            audit("give item " + itemId + " x" + quantity + " to " + id);
+            return result;
+        }
+    }
+
+    static String giftRestriction(int itemId, int type) {
+        ItemMapService itemMaps = ItemMapService.gI();
+        if (itemMaps.isBlackBall(itemId) || itemMaps.isNamecBall(itemId) || itemMaps.isNamecBallStone(itemId)) {
+            return "Nhân vật phải nhặt ngọc rồng này trong sự kiện gốc.";
+        }
+        if (type == 13) {
+            return "Hãy mua bùa tại Bà Hạt Mít để chọn thời hạn có hiệu lực.";
+        }
+        return null;
+    }
+
+    static boolean isEffectGift(int itemId, int type) {
+        return type == 9 || type == 10 || type == 34 || itemId == 74 || itemId == 453 || itemId == 517 || itemId == 518;
+    }
+
+    private static String giveStoredItem(int id, Player live, int itemId, int quantity, String options) throws SQLException {
+        AdminItems.Grant grant;
+        try (Connection connection = LocalManager.getConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                PlayerRow row = readPlayer(connection, id);
+                grant = AdminItems.plan(live, row.bag(), itemId, quantity, options);
+                writeField(connection, id, "UPDATE player SET items_bag = ? WHERE id = ?", grant.serializedBag());
+                connection.commit();
+            } catch (SQLException | RuntimeException e) {
+                connection.rollback();
+                throw e;
+            }
+        }
+        if (live != null) {
+            grant.apply(live);
+            InventoryService.gI().sendItemBagSlots(live);
+            Service.gI().sendThongBao(live, "Bạn nhận được vật phẩm từ quản trị viên.");
+        }
+        return live == null ? "Đã lưu vật phẩm vào túi. Nhân vật sẽ nhận khi đăng nhập."
+                : "Đã tặng và lưu vật phẩm cho nhân vật đang online.";
+    }
+
+    private enum Currency {
+        GOLD(0, Inventory.LIMIT_GOLD, "vàng"), GEM(1, Integer.MAX_VALUE, "ngọc xanh"),
+        RUBY(2, Integer.MAX_VALUE, "hồng ngọc");
+
+        final int index;
+        final long max;
+        final String label;
+
+        Currency(int index, long max, String label) {
+            this.index = index;
+            this.max = max;
+            this.label = label;
+        }
+    }
+
+    private static String giveCurrency(int id, Player live, int quantity, String options, Currency currency) throws SQLException {
+        requireEffectOptionsBlank(options);
+        long credited;
+        long balance;
+        try (Connection connection = LocalManager.getConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                PlayerRow row = readPlayer(connection, id);
+                JsonArray inventory = array(live == null ? row.inventory() : PlayerDAO.serializeInventory(live));
+                long previous = inventory.get(currency.index).getAsLong();
+                if (currency == Currency.GOLD && previous > currency.max - quantity) {
+                    throw new IllegalArgumentException("Vàng sau khi nhận vượt giới hạn.");
+                }
+                balance = Math.min(currency.max, previous + quantity);
+                credited = balance - previous;
+                if (credited <= 0) {
+                    throw new IllegalArgumentException("Nhân vật đã đạt giới hạn " + currency.label + ".");
+                }
+                set(inventory, currency.index, balance);
+                writeField(connection, id, "UPDATE player SET data_inventory = ? WHERE id = ?", inventory.toString());
+                connection.commit();
+            } catch (SQLException | RuntimeException e) {
+                connection.rollback();
+                throw e;
+            }
+        }
+        if (live != null) {
+            switch (currency) {
+                case GOLD -> live.inventory.gold = balance;
+                case GEM -> live.inventory.gem = (int) balance;
+                case RUBY -> live.inventory.ruby = (int) balance;
+            }
+            Service.gI().sendMoney(live);
+        }
+        return "Đã cộng " + credited + " " + currency.label + " vào số dư.";
+    }
+
+    private static String giveSpecialItem(int id, Player live, int itemId, int quantity, String options) throws SQLException {
+        requireEffectOptionsBlank(options);
+        if (itemId == 74) {
+            if (live == null || live.isDie() || quantity != 1) {
+                throw new IllegalArgumentException("Chọn số lượng 1 và nhân vật đang sống, online để hồi đầy HP và KI.");
+            }
+            InventoryService.gI().addItemBag(live, ItemService.gI().createNewItem((short) itemId));
+            return "Đã hồi đầy HP và KI.";
+        }
+        if (itemId == 453) {
+            if (quantity != 1) throw new IllegalArgumentException("Tàu Tennis chỉ cần tặng một lần.");
             try (Connection connection = LocalManager.getConnection()) {
                 connection.setAutoCommit(false);
                 try {
-                    PlayerRow row = readPlayer(connection, id);
-                    grant = AdminItems.plan(live, row.bag(), itemId, quantity, options);
+                    readPlayer(connection, id);
                     try (PreparedStatement statement = connection.prepareStatement(
-                            "UPDATE player SET items_bag = ? WHERE id = ?")) {
-                        statement.setString(1, grant.serializedBag());
-                        statement.setInt(2, id);
+                            "UPDATE player SET have_tennis_space_ship = 1 WHERE id = ?")) {
+                        statement.setInt(1, id);
                         statement.executeUpdate();
                     }
                     connection.commit();
@@ -61,13 +190,56 @@ final class AdminOperations {
                 }
             }
             if (live != null) {
-                grant.apply(live);
-                InventoryService.gI().sendItemBagSlots(live);
-                Service.gI().sendThongBao(live, "Bạn nhận được vật phẩm từ quản trị viên.");
+                InventoryService.gI().addItemBag(live, ItemService.gI().createNewItem((short) itemId));
             }
-            audit("give item " + itemId + " x" + quantity + " to " + id);
-            return live == null ? "Đã lưu vật phẩm vào túi. Nhân vật sẽ nhận khi đăng nhập."
-                    : "Đã tặng và lưu vật phẩm cho nhân vật đang online.";
+            return "Đã mở tàu Tennis cho nhân vật.";
+        }
+
+        boolean bag = itemId == 517;
+        List<Item> items = live == null ? null : bag ? live.inventory.itemsBag : live.inventory.itemsBox;
+        Object itemsLock = items == null ? Client.PLAYER_STATE_LOCK : items;
+        synchronized (itemsLock) {
+            try (Connection connection = LocalManager.getConnection()) {
+                connection.setAutoCommit(false);
+                try {
+                    PlayerRow row = readPlayer(connection, id);
+                    JsonArray slots = array(items == null ? (bag ? row.bag() : row.box()) : AdminItems.serializeItems(items));
+                    int max = bag ? Inventory.MAX_ITEMS_BAG : Inventory.MAX_ITEMS_BOX;
+                    if (quantity > max - slots.size()) {
+                        throw new IllegalArgumentException("Số ô mở rộng vượt giới hạn " + max + " ô.");
+                    }
+                    for (int i = 0; i < quantity; i++) {
+                        slots.add("[-1,0,\"[]\",0]");
+                    }
+                    String sql = bag ? "UPDATE player SET items_bag = ? WHERE id = ?" : "UPDATE player SET items_box = ? WHERE id = ?";
+                    writeField(connection, id, sql, slots.toString());
+                    connection.commit();
+                } catch (SQLException | RuntimeException e) {
+                    connection.rollback();
+                    throw e;
+                }
+            }
+            if (items != null) {
+                for (int i = 0; i < quantity; i++) {
+                    InventoryService.gI().addItemBag(live, ItemService.gI().createNewItem((short) itemId));
+                }
+                if (bag) InventoryService.gI().sendItemBagSlots(live);
+            }
+        }
+        return "Đã mở thêm " + quantity + (bag ? " ô hành trang." : " ô rương đồ.");
+    }
+
+    private static void requireEffectOptionsBlank(String options) {
+        if (!options.isBlank()) {
+            throw new IllegalArgumentException("Vật phẩm này có hiệu ứng trực tiếp. Hãy để trống ô chỉ số.");
+        }
+    }
+
+    private static void writeField(Connection connection, int id, String sql, String json) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, json);
+            statement.setInt(2, id);
+            statement.executeUpdate();
         }
     }
 
@@ -97,19 +269,19 @@ final class AdminOperations {
                     JsonArray task = null;
                     JsonArray pet = null;
                     if (gold != null || gem != null || ruby != null) {
-                        inventory = array(row.inventory());
+                        inventory = array(live == null ? row.inventory() : PlayerDAO.serializeInventory(live));
                         set(inventory, 0, gold);
                         set(inventory, 1, gem);
                         set(inventory, 2, ruby);
                     }
                     if (power != null || potential != null) {
-                        points = array(row.points());
+                        points = array(live == null ? row.points() : PlayerDAO.serializePoints(live));
                         set(points, 1, power);
                         set(points, 2, potential);
                     }
                     if (petPower != null) {
-                        pet = array(row.pet());
-                        if (pet.size() < 2 || (live != null && live.pet == null)) {
+                        pet = array(live == null ? row.pet() : PlayerDAO.serializePet(live));
+                        if (pet.size() < 2) {
                             throw new IllegalArgumentException("Nhân vật chưa có đệ tử.");
                         }
                         JsonArray petPoints = array(pet.get(1).getAsString());
@@ -117,31 +289,41 @@ final class AdminOperations {
                         pet.set(1, new JsonPrimitive(petPoints.toString()));
                     }
                     if (taskId != null || taskIndex != null) {
-                        task = array(row.task());
+                        JsonArray savedTask = array(row.task());
                         TaskMain current = live == null ? null : live.playerTask.taskMain;
-                        int idToSet = taskId != null ? taskId.intValue()
-                                : current != null ? current.id : task.get(0).getAsInt();
-                        int indexToSet = taskIndex == null ? 0 : taskIndex.intValue();
+                        int currentId = current != null ? current.id : savedTask.size() == 0 ? -1 : savedTask.get(0).getAsInt();
+                        int currentIndex = current != null ? current.index : savedTask.size() >= 2 ? savedTask.get(1).getAsInt() : 0;
+                        int idToSet = taskId != null ? taskId.intValue() : currentId;
+                        int indexToSet = taskIndex != null ? taskIndex.intValue() : idToSet == currentId ? currentIndex : 0;
                         TaskMain template = Manager.TASKS.stream()
                                 .filter(candidate -> candidate.id == idToSet)
                                 .findFirst()
                                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy nhiệm vụ chính."));
-                        if (indexToSet >= template.subTasks.size()) {
+                        if (indexToSet < 0 || indexToSet >= template.subTasks.size()) {
                             throw new IllegalArgumentException("Bước nhiệm vụ không tồn tại.");
                         }
-                        while (task.size() < 4) {
-                            task.add(new JsonPrimitive(0));
-                        }
-                        task.set(0, new JsonPrimitive(idToSet));
-                        task.set(1, new JsonPrimitive(indexToSet));
-                        task.set(2, new JsonPrimitive(0));
-                        long started = System.currentTimeMillis();
-                        task.set(3, new JsonPrimitive(started));
-                        if (live != null) {
-                            updatedTask = TaskService.gI().getTaskMainById(live, idToSet);
-                            updatedTask.index = indexToSet;
-                            updatedTask.subTasks.get(indexToSet).count = 0;
-                            updatedTask.lastTime = started;
+                        if (idToSet != currentId || indexToSet != currentIndex) {
+                            task = savedTask;
+                            while (task.size() < 4) {
+                                task.add(new JsonPrimitive(0));
+                            }
+                            task.set(0, new JsonPrimitive(idToSet));
+                            task.set(1, new JsonPrimitive(indexToSet));
+                            task.set(2, new JsonPrimitive(0));
+                            long started = System.currentTimeMillis();
+                            task.set(3, new JsonPrimitive(started));
+                            if (live != null) {
+                                updatedTask = TaskService.gI().getTaskMainById(live, idToSet);
+                                updatedTask.index = indexToSet;
+                                updatedTask.subTasks.get(indexToSet).count = 0;
+                                updatedTask.lastTime = started;
+                            }
+                        } else if (current != null) {
+                            task = new JsonArray();
+                            task.add(current.id);
+                            task.add(current.index);
+                            task.add(current.subTasks.get(current.index).count);
+                            task.add(current.lastTime);
                         }
                     }
 
@@ -231,37 +413,53 @@ final class AdminOperations {
             throw new IllegalArgumentException("Thao tác tài khoản không hợp lệ.");
         }
         synchronized (Client.PLAYER_STATE_LOCK) {
-            if (!"kick".equals(action)) {
-                try (Connection connection = LocalManager.getConnection()) {
-                    int accountId;
-                    try (PreparedStatement statement = connection.prepareStatement(
-                            "SELECT account_id FROM player WHERE id = ?")) {
-                        statement.setInt(1, id);
-                        try (ResultSet rows = statement.executeQuery()) {
-                            if (!rows.next() || (accountId = rows.getInt(1)) <= 0) throw unknownPlayer();
-                        }
-                    }
-                    try (PreparedStatement statement = connection.prepareStatement("UPDATE account SET ban = ? WHERE id = ?")) {
-                        statement.setBoolean(1, "ban".equals(action));
-                        statement.setInt(2, accountId);
-                        statement.executeUpdate();
-                    }
-                }
-            }
-            if (!"unban".equals(action)) {
+            if ("kick".equals(action)) {
                 Player live = livePlayer(id);
+                if (live == null) throw new IllegalArgumentException("Nhân vật không online.");
+                Client.gI().kickSession(live.getSession());
+                audit(action + " for " + id);
+                return "Đã ngắt kết nối nhân vật.";
+            }
+
+            boolean ban = "ban".equals(action);
+            int accountId = updateAccountBan(id, ban);
+            if (ban) {
+                Player live = Client.gI().getPlayerByUser(accountId);
                 if (live != null) {
                     Client.gI().kickSession(live.getSession());
-                } else if ("kick".equals(action)) {
-                    throw new IllegalArgumentException("Nhân vật không online.");
                 }
             }
             audit(action + " for " + id);
-            return switch (action) {
-                case "ban" -> "Đã khóa tài khoản.";
-                case "unban" -> "Đã mở khóa tài khoản.";
-                default -> "Đã ngắt kết nối nhân vật.";
-            };
+            return ban ? "Đã khóa tài khoản." : "Đã mở khóa tài khoản.";
+        }
+    }
+
+    private static int updateAccountBan(int playerId, boolean ban) throws SQLException {
+        try (Connection connection = LocalManager.getConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                int accountId;
+                try (PreparedStatement statement = connection.prepareStatement("""
+                        SELECT a.id FROM player p JOIN account a ON a.id = p.account_id
+                        WHERE p.id = ? FOR UPDATE
+                        """)) {
+                    statement.setInt(1, playerId);
+                    try (ResultSet rows = statement.executeQuery()) {
+                        if (!rows.next()) throw new IllegalArgumentException("Không tìm thấy tài khoản của nhân vật.");
+                        accountId = rows.getInt(1);
+                    }
+                }
+                try (PreparedStatement statement = connection.prepareStatement("UPDATE account SET ban = ? WHERE id = ?")) {
+                    statement.setBoolean(1, ban);
+                    statement.setInt(2, accountId);
+                    statement.executeUpdate();
+                }
+                connection.commit();
+                return accountId;
+            } catch (SQLException | RuntimeException e) {
+                connection.rollback();
+                throw e;
+            }
         }
     }
 
@@ -287,13 +485,13 @@ final class AdminOperations {
 
     private static PlayerRow readPlayer(Connection connection, int id) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement("""
-                SELECT items_bag, data_inventory, data_point, pet, data_task
+                SELECT items_bag, items_box, data_inventory, data_point, pet, data_task
                 FROM player WHERE id = ? FOR UPDATE
                 """)) {
             statement.setInt(1, id);
             try (ResultSet rows = statement.executeQuery()) {
                 if (!rows.next()) throw unknownPlayer();
-                return new PlayerRow(rows.getString("items_bag"), rows.getString("data_inventory"),
+                return new PlayerRow(rows.getString("items_bag"), rows.getString("items_box"), rows.getString("data_inventory"),
                         rows.getString("data_point"), rows.getString("pet"), rows.getString("data_task"));
             }
         }
@@ -344,6 +542,6 @@ final class AdminOperations {
         Logger.log(Logger.YELLOW, "[Admin web] " + action + "\n");
     }
 
-    private record PlayerRow(String bag, String inventory, String points, String pet, String task) {
+    private record PlayerRow(String bag, String box, String inventory, String points, String pet, String task) {
     }
 }

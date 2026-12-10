@@ -98,6 +98,10 @@ public class Boss extends Player implements IBoss {
     }
 
     private boolean adminSpawn;
+    private boolean adminSpawnRoot;
+    private boolean adminSpawnLeaving;
+    private volatile boolean adminSpawnEnded;
+    private Zone adminSpawnZone;
     private AdminSpawnLocation adminSpawnLocation;
 
     public Player playerReward;
@@ -302,7 +306,9 @@ public class Boss extends Player implements IBoss {
 
     @Override
     public void changeStatus(BossStatus status) {
-        this.bossStatus = status;
+        if (!this.adminSpawnEnded || status == BossStatus.REST) {
+            this.bossStatus = status;
+        }
     }
 
     @Override
@@ -341,7 +347,7 @@ public class Boss extends Player implements IBoss {
 
     @Override
     public void update() {
-        if (prepareBom) {
+        if (prepareBom || this.adminSpawnEnded) {
             return;
         }
         super.update();
@@ -426,6 +432,8 @@ public class Boss extends Player implements IBoss {
             throw new IllegalStateException("Boss đã được khởi tạo.");
         }
         this.adminSpawn = true;
+        this.adminSpawnRoot = true;
+        this.adminSpawnZone = destination;
         this.adminSpawnLocation = new AdminSpawnLocation(destination, x, y);
         try {
             this.respawn();
@@ -444,8 +452,24 @@ public class Boss extends Player implements IBoss {
         return this.adminSpawn;
     }
 
+    public final void markAdminEncounterMember() {
+        this.adminSpawn = true;
+    }
+
     public final boolean adminSpawnFinished() {
-        return this.adminSpawn && this.zone == null && this.bossStatus == BossStatus.REST;
+        return this.adminSpawnEnded;
+    }
+
+    protected final Zone companionJoinZone() {
+        Zone current = this.parentBoss.zone;
+        return current != null ? current : this.parentBoss.adminSpawnZone;
+    }
+
+    protected final int adminCompanionX(int requestedX) {
+        if (!this.adminSpawn || this.zone == null) {
+            return requestedX;
+        }
+        return Math.max(0, Math.min(requestedX, Math.min(this.zone.map.mapWidth - 1, Short.MAX_VALUE)));
     }
 
     @Override
@@ -455,9 +479,10 @@ public class Boss extends Player implements IBoss {
             this.adminSpawnLocation = null;
             this.zone = placement.zone();
             ChangeMapService.gI().changeMap(this, this.zone, placement.x(), placement.y());
-            Service.gI().sendFlagBag(this);
-            this.notifyJoinMap();
-            this.changeStatus(BossStatus.CHAT_S);
+            if (this.zone != placement.zone() || !this.zone.getBosses().contains(this)) {
+                throw new IllegalStateException("Boss không vào được khu đã chọn.");
+            }
+            this.finishJoinMap(true);
             return;
         }
         if (zoneFinal != null) {
@@ -469,7 +494,7 @@ public class Boss extends Player implements IBoss {
         }
         if (this.zone == null) {
             if (this.parentBoss != null) {
-                this.zone = parentBoss.zone;
+                this.zone = companionJoinZone();
             } else if (this.lastZone == null) {
                 this.zone = getMapJoin();
             } else {
@@ -515,9 +540,9 @@ public class Boss extends Player implements IBoss {
                                 this.zone = this.zone.map.zones.get(0);
                             }
                         }
-                        if (this.zone.getBosses().stream().anyMatch(player -> player instanceof Boss boss
-                                && boss.adminSpawn && boss.id == this.id)) {
+                        if (BossManager.gI().isAdminEncounterZoneReserved(this, this.zone)) {
                             this.zone = this.zone.map.zones.stream()
+                                    .filter(candidate -> !BossManager.gI().isAdminEncounterZoneReserved(this, candidate))
                                     .filter(candidate -> candidate.getBosses().stream().noneMatch(boss -> boss.id == this.id))
                                     .findFirst().orElse(null);
                             if (this.zone == null) {
@@ -531,17 +556,14 @@ public class Boss extends Player implements IBoss {
                         int y = this.zone.map.yPhysicInTop(x, 100);
                         ChangeMapService.gI().changeMap(this, this.zone, x, y);
                     } else {
-                        int x = this.parentBoss.location.x - (this.lv + 1) * 30;
+                        int x = adminCompanionX(this.parentBoss.location.x - (this.lv + 1) * 30);
                         int y = this.zone.map.yPhysicInTop(x, 100);
                         ChangeMapService.gI().changeMap(this, this.zone, x, y);
                     }
-                    this.wakeupAnotherBossWhenAppear();
                 } else {
                     ChangeMapService.gI().changeMap(this, this.zone, this.location.x, this.location.y);
                 }
-                Service.gI().sendFlagBag(this);
-                this.notifyJoinMap();
-                this.changeStatus(BossStatus.CHAT_S);
+                this.finishJoinMap(this.currentLevel == 0);
             } catch (Exception e) {
                 this.changeStatus(BossStatus.REST);
                 if (error < 5) {
@@ -552,6 +574,15 @@ public class Boss extends Player implements IBoss {
         } else {
             this.changeStatus(BossStatus.RESPAWN);
         }
+    }
+
+    private void finishJoinMap(boolean wakeCompanions) {
+        if (wakeCompanions) {
+            this.wakeupAnotherBossWhenAppear();
+        }
+        Service.gI().sendFlagBag(this);
+        this.notifyJoinMap();
+        this.changeStatus(BossStatus.CHAT_S);
     }
 
     public void joinMapByZone(Zone zone) {
@@ -737,13 +768,14 @@ public class Boss extends Player implements IBoss {
 
     @Override
     public void leaveMap() {
-        if (this.currentLevel < this.data.length - 1) {
+        if (!this.adminSpawnLeaving && this.currentLevel < this.data.length - 1) {
             this.lastZone = this.zone;
             this.changeStatus(BossStatus.RESPAWN);
         } else {
             ChangeMapService.gI().exitMap(this);
             this.lastZone = null;
             this.lastTimeRest = System.currentTimeMillis();
+            this.adminSpawnEnded = this.adminSpawnRoot;
             this.changeStatus(BossStatus.REST);
         }
         this.wakeupAnotherBossWhenDisappear();
@@ -860,7 +892,10 @@ public class Boss extends Player implements IBoss {
     }
 
     public void leaveMapNew() {
-        if (this.data != null) {
+        if (this.adminSpawnRoot) {
+            // Keep the last phase available to children whose native callbacks still need it.
+            this.adminSpawnLeaving = true;
+        } else if (this.data != null) {
             this.currentLevel = this.data.length;
         }
         this.changeStatus(BossStatus.LEAVE_MAP);

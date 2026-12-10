@@ -2,26 +2,15 @@ package nro.models.admin;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import nro.models.consts.ConstMap;
+import nro.models.boss.Boss_Manager.BossManager;
 import nro.models.map.Map;
 import nro.models.map.Zone;
 import nro.models.map.service.MapService;
 import nro.models.server.Manager;
 
 import java.util.Comparator;
-import java.util.Set;
 
 public final class AdminBossMaps {
-
-    private static final int CLAN_TERRITORY = 153;
-    private static final Set<Integer> RESERVED_MAPS = Set.of(
-            ConstMap.DAU_TRUONG,
-            ConstMap.DAI_HOI_VO_THUAT,
-            ConstMap.VO_DAI_HAT_MIT,
-            ConstMap.DAI_HOI_VO_THUAT_113,
-            ConstMap.DAI_HOI_VO_THUAT_129,
-            ConstMap.VO_DAI_SIEU_CAP,
-            CLAN_TERRITORY);
 
     private AdminBossMaps() {
     }
@@ -85,26 +74,7 @@ public final class AdminBossMaps {
     }
 
     private static boolean isPublicMap(Map map) {
-        if (map == null || map.type != ConstMap.MAP_NORMAL
-                || map.mapWidth <= 0 || map.mapHeight <= 0 || map.zones == null) {
-            return false;
-        }
-        int mapId = map.mapId;
-        MapService service = MapService.gI();
-        // Some event and dungeon maps are marked normal in map_template.
-        return !RESERVED_MAPS.contains(mapId)
-                && !service.isHome(mapId)
-                && !service.isMapRiengTu(mapId)
-                && !service.isMapNgucTu(mapId)
-                && !service.isMapPhoBan(mapId)
-                && !service.isMapBossFinal(mapId)
-                && !service.isMapYardart(mapId)
-                && !service.isMapSieuThanhThuy(mapId)
-                && !service.isMapHuyDiet(mapId)
-                && !service.isMapCadic(mapId)
-                && !service.isMapBlackBallWar(mapId)
-                && !service.isMapMaBu(mapId)
-                && !service.isMapMabu2H(mapId);
+        return BossManager.isAdminSpawnMapAllowed(map) && map.zones != null;
     }
 
     private static boolean isUsableZone(Map map, Zone zone) {

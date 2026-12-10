@@ -144,20 +144,24 @@ public class InventoryService {
     }
 
     public void removeItem(List<Item> items, int index) {
-        Item item = ItemService.gI().createItemNull();
-        items.set(index, item);
+        synchronized (items) {
+            Item item = ItemService.gI().createItemNull();
+            items.set(index, item);
+        }
     }
 
     public void removeItem(List<Item> items, Item item) {
-        if (item == null) {
-            return;
-        }
-        Item it = ItemService.gI().createItemNull();
-        for (int i = 0; i < items.size(); i++) {
-            if (items.get(i).equals(item)) {
-                items.set(i, it);
-                item.dispose();
-                break;
+        synchronized (items) {
+            if (item == null) {
+                return;
+            }
+            Item it = ItemService.gI().createItemNull();
+            for (int i = 0; i < items.size(); i++) {
+                if (item.equals(items.get(i))) {
+                    items.set(i, it);
+                    item.dispose();
+                    break;
+                }
             }
         }
     }
@@ -199,14 +203,16 @@ public class InventoryService {
     }
 
     public void subQuantityItem(List<Item> items, Item item, int quantity) {
-        if (item != null) {
-            for (Item it : items) {
-                if (item.equals(it)) {
-                    it.quantity -= quantity;
-                    if (it.quantity <= 0) {
-                        this.removeItem(items, item);
+        synchronized (items) {
+            if (item != null) {
+                for (Item it : items) {
+                    if (item.equals(it)) {
+                        it.quantity -= quantity;
+                        if (it.quantity <= 0) {
+                            this.removeItem(items, item);
+                        }
+                        break;
                     }
-                    break;
                 }
             }
         }
@@ -217,22 +223,24 @@ public class InventoryService {
     }
 
     public void sortItems(List<Item> list) {
-        for (int i = 0; i < list.size() - 1; i++) {
-            Item current = list.get(i);
-            if (current == null || !current.isNotNullItem()) {
-                int indexSwap = -1;
-                for (int j = i + 1; j < list.size(); j++) {
-                    Item candidate = list.get(j);
-                    if (candidate != null && candidate.isNotNullItem()) {
-                        indexSwap = j;
+        synchronized (list) {
+            for (int i = 0; i < list.size() - 1; i++) {
+                Item current = list.get(i);
+                if (current == null || !current.isNotNullItem()) {
+                    int indexSwap = -1;
+                    for (int j = i + 1; j < list.size(); j++) {
+                        Item candidate = list.get(j);
+                        if (candidate != null && candidate.isNotNullItem()) {
+                            indexSwap = j;
+                            break;
+                        }
+                    }
+                    if (indexSwap != -1) {
+                        list.set(i, list.get(indexSwap));
+                        list.set(indexSwap, ItemService.gI().createItemNull());
+                    } else {
                         break;
                     }
-                }
-                if (indexSwap != -1) {
-                    list.set(i, list.get(indexSwap));
-                    list.set(indexSwap, ItemService.gI().createItemNull());
-                } else {
-                    break;
                 }
             }
         }
@@ -828,63 +836,76 @@ public class InventoryService {
     }
 
     public boolean addItemList(List<Item> items, Item itemAdd) {
-        if (itemAdd.itemOptions.isEmpty()) {
-            itemAdd.itemOptions.add(new Item.ItemOption(73, 0));
-        }
-
-        int[] idParam = isItemIncrementalOption(itemAdd);
-        if (idParam[0] != -1) {
-            for (Item it : items) {
-                if (it.isNotNullItem() && it.template.id == itemAdd.template.id) {
-                    for (Item.ItemOption io : it.itemOptions) {
-                        if (io.optionTemplate.id == idParam[0]) {
-                            io.param += idParam[1];
-                        }
-                    }
-                    itemAdd.quantity = 0;
-                    return true;
-                }
+        synchronized (items) {
+            if (itemAdd.itemOptions.isEmpty()) {
+                itemAdd.itemOptions.add(new Item.ItemOption(73, 0));
             }
-        }
-        if (itemAdd.template.isUpToUp) {
-            for (Item it : items) {
-                if (!it.isNotNullItem() || it.template.id != itemAdd.template.id || (!checkListsEqual(it.itemOptions, itemAdd.itemOptions) && itemAdd.template.id != 2074 && !itemAdd.isDaNangCap() && !itemAdd.isManhTS()) || it.quantity >= 100_000_000) {
-                    continue;
-                }
 
-                //========================ITEM TĂNG SỐ LƯỢNG========================
-                if ((itemAdd.template.id >= 1066 && itemAdd.template.id <= 1070) || itemAdd.template.id == 457
-                        || itemAdd.template.id == 610 || itemAdd.template.type == 14 || itemAdd.template.id == 2048
-                        || itemAdd.template.id > 2049 && itemAdd.template.id < 2056 || itemAdd.template.id == 821
-                        || itemAdd.template.id == 2075) {
-                    it.quantity += itemAdd.quantity;
+            int[] idParam = isItemIncrementalOption(itemAdd);
+            if (idParam[0] != -1) {
+                if (mergeIncrementalOption(items, itemAdd, idParam[0], idParam[1])) {
                     itemAdd.quantity = 0;
                     return true;
                 }
+            } else if (itemAdd.template.isUpToUp) {
+                for (Item it : items) {
+                    if (it == null || !it.isNotNullItem() || it.template.id != itemAdd.template.id || (!checkListsEqual(it.itemOptions, itemAdd.itemOptions) && itemAdd.template.id != 2074 && !itemAdd.isDaNangCap() && !itemAdd.isManhTS()) || it.quantity >= 100_000_000) {
+                        continue;
+                    }
 
-                if (it.quantity < 99999) {
-                    int add = 99999 - it.quantity;
-                    if (itemAdd.quantity <= add) {
+                    //========================ITEM TĂNG SỐ LƯỢNG========================
+                    if ((itemAdd.template.id >= 1066 && itemAdd.template.id <= 1070) || itemAdd.template.id == 457
+                            || itemAdd.template.id == 610 || itemAdd.template.type == 14 || itemAdd.template.id == 2048
+                            || itemAdd.template.id > 2049 && itemAdd.template.id < 2056 || itemAdd.template.id == 821
+                            || itemAdd.template.id == 2075) {
                         it.quantity += itemAdd.quantity;
                         itemAdd.quantity = 0;
                         return true;
-                    } else {
-                        it.quantity = 99999;
-                        itemAdd.quantity -= add;
+                    }
+
+                    if (it.quantity < 99999) {
+                        int add = 99999 - it.quantity;
+                        if (itemAdd.quantity <= add) {
+                            it.quantity += itemAdd.quantity;
+                            itemAdd.quantity = 0;
+                            return true;
+                        } else {
+                            it.quantity = 99999;
+                            itemAdd.quantity -= add;
+                        }
                     }
                 }
             }
-        }
 
-        //add item vào ô mới
-        if (itemAdd.quantity > 0) {
-            for (int i = 0; i < items.size(); i++) {
-                if (!items.get(i).isNotNullItem()) {
-                    items.set(i, ItemService.gI().copyItem(itemAdd));
-                    itemAdd.quantity = 0;
-                    return true;
+            //add item vào ô mới
+            if (itemAdd.quantity > 0) {
+                for (int i = 0; i < items.size(); i++) {
+                    Item current = items.get(i);
+                    if (current == null || !current.isNotNullItem()) {
+                        items.set(i, ItemService.gI().copyItem(itemAdd));
+                        itemAdd.quantity = 0;
+                        return true;
+                    }
                 }
             }
+            return false;
+        }
+    }
+
+    private boolean mergeIncrementalOption(List<Item> items, Item incoming, int optionId, int amount) {
+        for (Item existing : items) {
+            if (existing == null || !existing.isNotNullItem() || existing.template.id != incoming.template.id) {
+                continue;
+            }
+            List<Item.ItemOption> matches = existing.itemOptions.stream()
+                    .filter(option -> option.optionTemplate.id == optionId)
+                    .toList();
+            if (matches.isEmpty() || matches.stream().anyMatch(option ->
+                    (long) option.param + amount > Integer.MAX_VALUE || (long) option.param + amount < Integer.MIN_VALUE)) {
+                continue;
+            }
+            matches.forEach(option -> option.param += amount);
+            return true;
         }
         return false;
     }

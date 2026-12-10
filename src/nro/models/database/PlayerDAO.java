@@ -6,6 +6,8 @@ import nro.models.item.ItemTime;
 import nro.models.player.Friend;
 import nro.models.player.Fusion;
 import nro.models.player.Inventory;
+import nro.models.player.NPoint;
+import nro.models.player.Pet;
 import nro.models.player.Player;
 import nro.models.skill.Skill;
 import nro.models.map.service.MapService;
@@ -356,21 +358,118 @@ public class PlayerDAO {
         }
     }
 
+    public static String serializeInventory(Player player) {
+        Inventory inventory = player.inventory;
+        JSONArray values = new JSONArray();
+        values.add(Math.min(inventory.gold, Inventory.LIMIT_GOLD));
+        values.add(inventory.gem);
+        values.add(inventory.ruby);
+        values.add(inventory.coupon);
+        values.add(inventory.event);
+        return values.toJSONString();
+    }
+
+    public static String serializePoints(Player player) {
+        return serializePoints(player, player.nPoint.hp, player.nPoint.mp);
+    }
+
+    private static String serializePoints(Player player, long hp, long mp) {
+        JSONArray values = basePoints(player.nPoint);
+        values.add(player.nPoint.critdragon);
+        values.add(0);
+        values.add(hp);
+        values.add(mp);
+        return values.toJSONString();
+    }
+
+    private static JSONArray basePoints(NPoint points) {
+        JSONArray values = new JSONArray();
+        values.add(points.limitPower);
+        values.add(points.power);
+        values.add(points.tiemNang);
+        values.add(points.stamina);
+        values.add(points.maxStamina);
+        values.add(points.hpg);
+        values.add(points.mpg);
+        values.add(points.dameg);
+        values.add(points.defg);
+        values.add(points.critg);
+        return values;
+    }
+
+    public static String serializePet(Player player) {
+        Pet pet = player.pet;
+        if (pet == null) {
+            return "[]";
+        }
+
+        JSONArray info = new JSONArray();
+        info.add(pet.typePet);
+        info.add(pet.gender);
+        info.add(pet.name);
+        info.add(player.fusion.typeFusion);
+        int timeLeftFusion = (int) (Fusion.TIME_FUSION - (System.currentTimeMillis() - player.fusion.lastTimeFusion));
+        info.add(Math.max(0, timeLeftFusion));
+        info.add(pet.status);
+
+        JSONArray points = basePoints(pet.nPoint);
+        points.add(pet.nPoint.hp);
+        points.add(pet.nPoint.mp);
+
+        JSONArray items = new JSONArray();
+        for (Item item : pet.inventory.itemsBody) {
+            JSONArray entry = new JSONArray();
+            JSONArray options = new JSONArray();
+            if (item.isNotNullItem()) {
+                entry.add(item.template.id);
+                entry.add(item.quantity);
+                for (Item.ItemOption option : item.itemOptions) {
+                    JSONArray pair = new JSONArray();
+                    pair.add(option.optionTemplate.id);
+                    pair.add(option.param);
+                    options.add(pair.toJSONString());
+                }
+            } else {
+                entry.add(-1);
+                entry.add(0);
+            }
+            entry.add(options.toJSONString());
+            entry.add(item.createTime);
+            items.add(entry.toJSONString());
+        }
+
+        JSONArray skills = new JSONArray();
+        for (Skill skill : pet.playerSkill.skills) {
+            JSONArray entry = new JSONArray();
+            if (skill.skillId != -1) {
+                entry.add(skill.template.id);
+                entry.add(skill.point);
+                entry.add(skill.lastTimeUseThisSkill);
+                entry.add(skill.currLevel);
+            } else {
+                entry.add(-1);
+                entry.add(0);
+                entry.add(0);
+                entry.add(0);
+            }
+            skills.add(entry.toJSONString());
+        }
+
+        JSONArray values = new JSONArray();
+        values.add(info.toJSONString());
+        values.add(points.toJSONString());
+        values.add(items.toJSONString());
+        values.add(skills.toJSONString());
+        return values.toJSONString();
+    }
+
     private static void savePlayer(Player player) {
         if (player != null && player.idMark.isLoadedAllDataPlayer()) {
             long st = System.currentTimeMillis();
             try {
                 JSONArray dataArray = new JSONArray();
 
-                //data kim lượng
-                dataArray.add(player.inventory.gold > Inventory.LIMIT_GOLD
-                        ? Inventory.LIMIT_GOLD : player.inventory.gold);
-                dataArray.add(player.inventory.gem);
-                dataArray.add(player.inventory.ruby);
-                dataArray.add(player.inventory.coupon);
-                dataArray.add(player.inventory.event);
-                String inventory = dataArray.toJSONString();
-                dataArray.clear();
+                String inventory = serializeInventory(player);
 
                 int mapId = player.mapIdBeforeLogout;
                 int x = player.location.x;
@@ -397,23 +496,7 @@ public class PlayerDAO {
                 dataArray.add(y);
                 String location = dataArray.toJSONString();
                 dataArray.clear();
-                //data chỉ số
-                dataArray.add(player.nPoint.limitPower);
-                dataArray.add(player.nPoint.power);
-                dataArray.add(player.nPoint.tiemNang);
-                dataArray.add(player.nPoint.stamina);
-                dataArray.add(player.nPoint.maxStamina);
-                dataArray.add(player.nPoint.hpg);
-                dataArray.add(player.nPoint.mpg);
-                dataArray.add(player.nPoint.dameg);
-                dataArray.add(player.nPoint.defg);
-                dataArray.add(player.nPoint.critg);
-                dataArray.add(player.nPoint.critdragon);
-                dataArray.add(0);
-                dataArray.add(hp);
-                dataArray.add(mp);
-                String point = dataArray.toJSONString();
-                dataArray.clear();
+                String point = serializePoints(player, hp, mp);
 
                 //data đậu thần
                 dataArray.add(player.magicTree.level);
@@ -712,93 +795,7 @@ public class PlayerDAO {
                 String skillShortcut = dataArray.toJSONString();
                 dataArray.clear();
 
-                String pet = dataArray.toJSONString();
-                String petInfo;
-                String petPoint;
-                String petBody;
-                String petSkill;
-
-                //data pet
-                if (player.pet != null) {
-                    dataArray.add(player.pet.typePet);
-                    dataArray.add(player.pet.gender);
-                    dataArray.add(player.pet.name);
-                    dataArray.add(player.fusion.typeFusion);
-                    int timeLeftFusion = (int) (Fusion.TIME_FUSION - (System.currentTimeMillis() - player.fusion.lastTimeFusion));
-                    dataArray.add(timeLeftFusion < 0 ? 0 : timeLeftFusion);
-                    dataArray.add(player.pet.status);
-                    petInfo = dataArray.toJSONString();
-                    dataArray.clear();
-
-                    dataArray.add(player.pet.nPoint.limitPower);
-                    dataArray.add(player.pet.nPoint.power);
-                    dataArray.add(player.pet.nPoint.tiemNang);
-                    dataArray.add(player.pet.nPoint.stamina);
-                    dataArray.add(player.pet.nPoint.maxStamina);
-                    dataArray.add(player.pet.nPoint.hpg);
-                    dataArray.add(player.pet.nPoint.mpg);
-                    dataArray.add(player.pet.nPoint.dameg);
-                    dataArray.add(player.pet.nPoint.defg);
-                    dataArray.add(player.pet.nPoint.critg);
-                    dataArray.add(player.pet.nPoint.hp);
-                    dataArray.add(player.pet.nPoint.mp);
-                    petPoint = dataArray.toJSONString();
-                    dataArray.clear();
-
-                    JSONArray items = new JSONArray();
-                    JSONArray options = new JSONArray();
-                    JSONArray opt = new JSONArray();
-                    for (Item item : player.pet.inventory.itemsBody) {
-                        if (item.isNotNullItem()) {
-                            dataItem.add(item.template.id);
-                            dataItem.add(item.quantity);
-                            for (Item.ItemOption io : item.itemOptions) {
-                                opt.add(io.optionTemplate.id);
-                                opt.add(io.param);
-                                options.add(opt.toJSONString());
-                                opt.clear();
-                            }
-                            dataItem.add(options.toJSONString());
-                        } else {
-                            dataItem.add(-1);
-                            dataItem.add(0);
-                            dataItem.add(options.toJSONString());
-                        }
-
-                        dataItem.add(item.createTime);
-
-                        items.add(dataItem.toJSONString());
-                        dataItem.clear();
-                        options.clear();
-                    }
-                    petBody = items.toJSONString();
-
-                    JSONArray petSkills = new JSONArray();
-                    for (Skill s : player.pet.playerSkill.skills) {
-                        JSONArray pskill = new JSONArray();
-                        if (s.skillId != -1) {
-                            pskill.add(s.template.id);
-                            pskill.add(s.point);
-                            pskill.add(s.lastTimeUseThisSkill);
-                            pskill.add(s.currLevel);
-                        } else {
-                            pskill.add(-1);
-                            pskill.add(0);
-                            pskill.add(0);
-                            pskill.add(0);
-                        }
-                        petSkills.add(pskill.toJSONString());
-                    }
-                    petSkill = petSkills.toJSONString();
-
-                    dataArray.add(petInfo);
-                    dataArray.add(petPoint);
-                    dataArray.add(petBody);
-                    dataArray.add(petSkill);
-
-                    pet = dataArray.toJSONString();
-                }
-                dataArray.clear();
+                String pet = serializePet(player);
 
                 //data thưởng ngọc rồng đen
                 for (int i = 0; i < player.rewardBlackBall.timeOutOfDateReward.length; i++) {

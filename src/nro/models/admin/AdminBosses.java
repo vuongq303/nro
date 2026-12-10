@@ -25,6 +25,11 @@ final class AdminBosses {
             boss.addProperty("mode", entry.mode().name().toLowerCase(Locale.ROOT));
             boss.addProperty("group", entry.category());
             boss.addProperty("reason", entry.reason());
+            if (entry.requiredMapId() >= 0) {
+                var mapIds = new JsonArray();
+                mapIds.add(entry.requiredMapId());
+                boss.add("mapIds", mapIds);
+            }
             bosses.add(boss);
         }
         JsonObject result = new JsonObject();
@@ -39,20 +44,32 @@ final class AdminBosses {
         } catch (NumberFormatException e) {
             throw new IllegalArgumentException("Mã boss phải là số nguyên.");
         }
+        var entry = AdminBossCatalog.find(bossId);
+        if (entry == null) {
+            throw new IllegalArgumentException("Không tìm thấy loại boss này.");
+        }
+        if (entry.mode() != AdminBossCatalog.Mode.ORIGINAL) {
+            throw new IllegalArgumentException(entry.reason());
+        }
         int mapId = AdminOperations.integer(body, "mapId", Integer.MAX_VALUE);
+        if (entry.requiredMapId() >= 0 && entry.requiredMapId() != mapId) {
+            throw new IllegalArgumentException(entry.reason());
+        }
         int zoneId = AdminOperations.integer(body, "zoneId", Integer.MAX_VALUE);
         Zone zone = AdminBossMaps.findZone(mapId, zoneId);
         Position position = resolvePosition(body, zone);
         Boss boss = BossManager.gI().spawnAdminBoss(bossId, zone, position.x(), position.y());
+        int x = boss.location.x;
+        int y = boss.location.y;
 
         Logger.log(Logger.YELLOW, "[Admin web] spawn boss " + bossId + " on map " + mapId
-                + " zone " + zoneId + " at " + position.x() + ", " + position.y() + "\n");
+                + " zone " + zoneId + " at " + x + ", " + y + "\n");
         JsonObject result = new JsonObject();
         result.addProperty("message", "Đã triệu hồi " + boss.name + " tại " + zone.map.mapName + ", khu " + zoneId
-                + " (X " + position.x() + ", Y " + position.y() + ").");
+                + " (X " + x + ", Y " + y + ").");
         result.addProperty("actorId", boss.id);
-        result.addProperty("x", position.x());
-        result.addProperty("y", position.y());
+        result.addProperty("x", x);
+        result.addProperty("y", y);
         return result;
     }
 

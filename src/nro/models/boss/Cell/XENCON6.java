@@ -42,9 +42,10 @@ public class XENCON6 extends Boss {
     @Override
     public void joinMap() {
         st = System.currentTimeMillis();
-        this.zone = this.parentBoss.zone;
+        this.zone = companionJoinZone();
         ChangeMapService.gI().changeMap(this, this.zone,
-                this.parentBoss.location.x + Util.nextInt(-100, 100), this.parentBoss.location.y);
+                this.adminCompanionX(this.parentBoss.location.x + Util.nextInt(-100, 100)),
+                this.parentBoss.location.y);
         Service.gI().sendFlagBag(this);
         this.notifyJoinMap();
         this.changeStatus(BossStatus.CHAT_S);
