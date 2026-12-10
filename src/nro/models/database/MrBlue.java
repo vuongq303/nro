@@ -12,6 +12,8 @@ import nro.models.daily_Giftcode.DailyGiftData;
 import nro.models.daily_Giftcode.DailyGiftService;
 import nro.models.item.Item;
 import nro.models.item.ItemTime;
+import nro.models.map.Map;
+import nro.models.map.Zone;
 import nro.models.npc.MabuEgg;
 import nro.models.npc.MagicTree;
 import nro.models.player.Enemy;
@@ -265,11 +267,15 @@ public class MrBlue {
             }
 
             //data tọa độ
+            int homeMapId = player.gender + 21;
+            int savedMapId = homeMapId;
+            player.location.x = 300;
+            player.location.y = 336;
             try {
-                dataArray = (JSONArray) JSONValue.parse(rs.getString("data_location"));
-                int mapId = Integer.parseInt(String.valueOf(dataArray.get(0)));
-                player.location.x = Integer.parseInt(String.valueOf(dataArray.get(1)));
-                player.location.y = Integer.parseInt(String.valueOf(dataArray.get(2)));
+                JSONArray savedLocation = (JSONArray) JSONValue.parse(rs.getString("data_location"));
+                int mapId = Integer.parseInt(String.valueOf(savedLocation.get(0)));
+                player.location.x = Integer.parseInt(String.valueOf(savedLocation.get(1)));
+                player.location.y = Integer.parseInt(String.valueOf(savedLocation.get(2)));
                 player.location.lastTimeplayerMove = System.currentTimeMillis();
                 if (mapId == 51 || MapService.gI().isMapDoanhTrai(mapId) || MapService.gI().isMapBlackBallWar(mapId) || MapService.gI().isMapSieuThanhThuy(mapId) || MapService.gI().isMapMabu2H(mapId)) {
                     mapId = player.gender + 21;
@@ -294,12 +300,28 @@ public class MrBlue {
                     player.location.y = 408;
                 }
 
-                player.zone = MapService.gI().getMapCanJoin(player, mapId, -1);
+                savedMapId = mapId;
             } catch (Exception e) {
                 Logger.error(e + "\n");
+                player.location.x = 300;
+                player.location.y = 336;
             }
-            dataArray.clear();
-
+            MapService maps = MapService.gI();
+            Zone savedZone = maps.getMapCanJoin(player, savedMapId, -1);
+            if (savedZone == null || savedZone.map.mapWidth <= 0 || savedZone.map.mapHeight <= 0) {
+                savedZone = maps.getZoneByMapIDAndZoneID(homeMapId, 0);
+                player.location.x = 300;
+                player.location.y = 336;
+            } else if (savedZone.map.mapId != savedMapId) {
+                player.location.x = 300;
+                player.location.y = 336;
+            }
+            if (savedZone != null && savedZone.map.mapWidth > 0 && savedZone.map.mapHeight > 0) {
+                player.zone = savedZone;
+                Map.Position position = savedZone.map.recoverPosition(player.location.x, player.location.y);
+                player.location.x = position.x();
+                player.location.y = position.y();
+            }
             //data chỉ số
             dataArray = (JSONArray) JSONValue.parse(rs.getString("data_point"));
             player.nPoint.limitPower = Byte.parseByte(String.valueOf(dataArray.get(0)));

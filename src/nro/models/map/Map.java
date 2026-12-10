@@ -6,9 +6,6 @@ import nro.models.boss.Boss;
 import nro.models.boss.BossID;
 import nro.models.boss.Boss_Manager.BossManager;
 import nro.models.consts.ConstMob;
-import java.io.DataInputStream;
-import java.io.FileInputStream;
-import java.io.IOException;
 import nro.models.services_dungeon.MajinBuuService;
 import nro.models.map.phoban.BlackBallWar;
 import nro.models.map.phoban.RedRibbonHQ;
@@ -22,6 +19,7 @@ import nro.models.services.Service;
 import nro.models.utils.Functions;
 import nro.models.utils.Util;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import nro.models.mob_bigboss.GaChinCua;
 import nro.models.mob_bigboss.GauTuongCuop;
@@ -54,6 +52,11 @@ public class Map implements Runnable {
     public static final byte T_EMPTY = 0;
     public static final byte T_TOP = 2;
     private static final int SIZE = 24;
+    private static final int NO_GROUND = -1;
+    private final boolean[] topTileIds = new boolean[256];
+    private final int[][] surfaces;
+    private final boolean hasSurface;
+    private final int walkableRows;
     private final ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(1);
     public final List<BotAttackplayer> bots = new ArrayList<>();
     public List<Player> players = new ArrayList<>();
@@ -70,7 +73,6 @@ public class Map implements Runnable {
     public byte type;
 
     public int[][] tileMap;
-    public int[] tileTop;
     public int mapWidth;
     public int mapHeight;
 
@@ -78,12 +80,6 @@ public class Map implements Runnable {
     public List<WayPoint> wayPoints;
     public List<Npc> npcs;
 
-    public int tmw;
-    public int tmh;
-    public int pxh;
-    public int pxw;
-    public int[] types;
-    public int[] maps;
     public int spawnX;
     public int spawnY;
     public int xDefault;
@@ -100,17 +96,26 @@ public class Map implements Runnable {
         this.bgId = bgId;
         this.bgType = bgType;
         this.type = type;
-        this.tileMap = tileMap;
-        this.tileTop = tileTop;
+        this.tileMap = tileMap == null ? new int[0][] : tileMap;
         this.zones = new ArrayList<>();
-        this.wayPoints = wayPoints;
+        this.wayPoints = wayPoints == null ? List.of() : wayPoints;
         this.npcs = new ArrayList<>();
-        try {
-            this.mapHeight = tileMap.length * SIZE;
-            this.mapWidth = tileMap[0].length * SIZE;
-        } catch (Exception ignored) {
+        int columns = 0;
+        for (int[] row : this.tileMap) {
+            if (row != null) {
+                columns = Math.max(columns, row.length);
+            }
         }
-        this.readTileMap(mapId);
+        this.mapWidth = columns * SIZE;
+        this.mapHeight = this.tileMap.length * SIZE;
+        if (tileTop != null) {
+            for (int tile : tileTop) {
+                topTileIds[tile & 0xff] = true;
+            }
+        }
+        this.walkableRows = countWalkableRows(columns);
+        this.surfaces = indexSurfaces(columns);
+        this.hasSurface = Arrays.stream(surfaces).anyMatch(column -> column.length > 0);
         this.initZone(zones, maxPlayer);
         this.initItem();
         this.initTrapMap();
@@ -179,14 +184,14 @@ public class Map implements Runnable {
 
     public void run() {
         scheduler.scheduleAtFixedRate(() -> {
-            try {
-                for (Zone zone : this.zones) {
+            for (Zone zone : this.zones) {
+                try {
                     zone.update();
+                } catch (Exception e) {
+                    Logger.logException(Map.class, e, "Lỗi update map " + mapName + ", khu " + zone.zoneId);
                 }
-            } catch (Exception e) {
-                Logger.logException(Map.class, e, "Lỗi update map " + this.mapName);
             }
-        }, 0, 5000, TimeUnit.MILLISECONDS);  // Cập nhật mỗi 1 giây
+        }, 0, 5000, TimeUnit.MILLISECONDS);
     }
 
     public void initMob(byte[] mobTemp, byte[] mobLevel, int[] mobHp, short[] mobX, short[] mobY) {
@@ -364,128 +369,169 @@ public class Map implements Runnable {
         return null;
     }
 
-    //--------------------------------------------------------------------------
-    public int yPhysicInTop(int x, int y) {
-        try {
-            int rX = x / SIZE;
-            int rY = 0;
+    public record Position(int x, int y) {}
 
-            if (rX < 0 || rX >= tileMap[0].length) {
-                return y;
-            }
-
-            int rYIndex = y / SIZE;
-
-            if (rYIndex < 0 || rYIndex >= tileMap.length) {
-                return y;
-            }
-
-            if (isTileTop(tileMap[rYIndex][rX])) {
-                return y;
-            }
-
-            for (int i = rYIndex; i < tileMap.length; i++) {
-                if (isTileTop(tileMap[i][rX])) {
-                    rY = i * SIZE;
-                    break;
-                }
-            }
-            return rY;
-        } catch (Exception e) {
-            e.printStackTrace();
-            return y;
-        }
+    public boolean isInside(int x, int y) {
+        return x >= 0 && x < mapWidth && y >= 0 && y < mapHeight;
     }
 
-    public int LastY(int cx, int cy) {
-        int num = 0;
-        int ySd = 0;
-        int xSd = cx;
-        if (this.tileTypeAt(cx, cy, 2)) {
-            return cy;
-        }
-        while (num < 30) {
-            num++;
-            ySd += 24;
-            if (this.tileTypeAt(xSd, ySd, 2)) {
-                if (ySd % 24 != 0) {
-                    ySd -= ySd % 24;
-                }
-                break;
-            }
-        }
-        return ySd;
+    public boolean isEmptyTile(int x, int y) {
+        return isInside(x, y) && tileAt(x / SIZE, y / SIZE) == T_EMPTY;
     }
 
-    public boolean tileTypeAt(int x, int y, int type) {
-        try {
-            return (types[y / 24 * tmw + x / 24] & type) == type;
-        } catch (Exception e) {
-            e.printStackTrace();
+    public boolean isPlayablePosition(int x, int y) {
+        if (mapWidth == 0 || mapHeight == 0) {
+            return true;
+        }
+        if (!isInside(x, y)) {
             return false;
         }
+        // On sky maps falling below the platform is part of the native exit.
+        if (!hasSurface || mapId == 45 || mapId == 46 || mapId == 48) {
+            return true;
+        }
+        int columnIndex = x / SIZE;
+        if (isEdgeWall(columnIndex)) {
+            columnIndex = Math.max(1, Math.min(columnIndex, surfaces.length - 2));
+        }
+        int[] column = surfaces[columnIndex];
+        if (column.length > 0 ? y < column[column.length - 1] + SIZE : y < mapHeight - 2 * SIZE) {
+            return true;
+        }
+        if (y / SIZE < walkableRows && isTop(columnIndex, y / SIZE)) {
+            return true;
+        }
+        return hasWaypointAt(x, y);
     }
 
-    public int[] moveXY(Player player) {
-        int xsd = player.location.x / 24;
-        int ysd = player.location.y / 24;
-        int p = this.mapId == 103 ? 4 : 3;
-        if (tileMap[ysd][xsd] != 0) {
-            if (tileMap[ysd - p][xsd] != 0) {
-                if (tileMap[LastY(player.location.x, player.location.y - p * 24) / 24][xsd] != 0) {
-                    return new int[]{
-                        player.xSend,
-                        player.ySend
-                    };
-                } else {
-                    return new int[]{
-                        player.xSend,
-                        LastY(player.location.x, 120)
-                    };
-                }
-            }
-            return new int[]{
-                player.location.x,
-                ysd
-            };
-        }
-        if (LastY(player.location.x, player.location.y) >= pxh - 24) {
-            return new int[]{
-                player.xSend,
-                player.ySend
-            };
-        }
-        return new int[]{
-            player.location.x,
-            ysd
-        };
-    }
-
-    private boolean isTileTop(int tileMap) {
-        for (int i = 0; i < tileTop.length; i++) {
-            if (tileTop[i] == tileMap) {
+    public boolean hasWaypointAt(int x, int y) {
+        for (WayPoint waypoint : wayPoints) {
+            if (x >= waypoint.minX && x <= waypoint.maxX && y >= waypoint.minY && y <= waypoint.maxY) {
                 return true;
             }
         }
         return false;
     }
 
-    public final void readTileMap(int mapId) {
-        try {
-            try (DataInputStream dis = new DataInputStream(new FileInputStream("data/map/tile_map_data/" + mapId))) {
-                dis.readByte();
-                tmw = dis.readByte();
-                tmh = dis.readByte();
-                pxw = tmw * SIZE;
-                pxh = tmh * SIZE;
-                maps = new int[tmw * tmh];
-                for (int j = 0; j < maps.length; j++) {
-                    maps[j] = dis.readByte();
-                }
-                types = new int[maps.length];
-            }
-        } catch (IOException e) {
+    public Position recoverPosition(int x, int y) {
+        if (isPlayablePosition(x, y)) {
+            return new Position(x, y);
         }
+        int safeX = Math.max(0, Math.min(x, mapWidth - 1));
+        if (mapWidth > 2 * SIZE && (x != safeX || isEdgeWall(safeX / SIZE))) {
+            safeX = Math.max(SIZE, Math.min(safeX, mapWidth - SIZE - 1));
+        }
+        int safeY = Math.max(0, Math.min(y, mapHeight - 1));
+        if (y < mapHeight && isPlayablePosition(safeX, safeY)) {
+            return new Position(safeX, safeY);
+        }
+        return groundPosition(safeX, safeY);
     }
 
+    /** Finds a landable tile at or below a point, returning -1 for a void. */
+    public int findGroundY(int x, int fromY) {
+        if (x < 0 || x >= mapWidth || fromY >= mapHeight) {
+            return NO_GROUND;
+        }
+        int[] column = surfaces[x / SIZE];
+        int at = Arrays.binarySearch(column, Math.max(0, fromY));
+        at = at >= 0 ? at : -at - 1;
+        return at < column.length ? column[at] : NO_GROUND;
+    }
+
+    /** Places an actor on a nearby surface for an intentional grounded spawn or move. */
+    public Position groundPosition(int x, int y) {
+        if (mapWidth == 0 || mapHeight == 0) {
+            return new Position(x, y);
+        }
+        int safeX = Math.max(0, Math.min(x, mapWidth - 1));
+        int safeY = Math.max(0, Math.min(y, mapHeight - 1));
+        int column = safeX / SIZE;
+        int groundY = isEdgeWall(column) ? NO_GROUND : nearbyGroundY(safeX, safeY);
+        if (groundY != NO_GROUND) {
+            return new Position(safeX, groundY);
+        }
+        for (int offset = 1; offset < surfaces.length; offset++) {
+            int left = column - offset;
+            int right = column + offset;
+            if (left >= 0 && surfaces[left].length > 0 && !isEdgeWall(left)) {
+                int landX = left * SIZE + SIZE / 2;
+                return new Position(landX, nearbyGroundY(landX, safeY));
+            }
+            if (right < surfaces.length && surfaces[right].length > 0 && !isEdgeWall(right)) {
+                int landX = right * SIZE + SIZE / 2;
+                return new Position(landX, nearbyGroundY(landX, safeY));
+            }
+        }
+        return new Position(safeX, safeY);
+    }
+
+    public int yPhysicInTop(int x, int y) {
+        if (!isInside(x, y)) {
+            return y;
+        }
+        int column = x / SIZE;
+        int row = y / SIZE;
+        if (isTop(column, row)) {
+            return y;
+        }
+        for (int i = row + 1; i < tileMap.length; i++) {
+            if (isTop(column, i)) {
+                return i * SIZE;
+            }
+        }
+        return y;
+    }
+
+    private int nearbyGroundY(int x, int y) {
+        int groundY = findGroundY(x, y);
+        if (groundY != NO_GROUND) {
+            return groundY;
+        }
+        int[] column = surfaces[x / SIZE];
+        return column.length == 0 ? NO_GROUND : column[column.length - 1];
+    }
+
+    private boolean isEdgeWall(int column) {
+        int[] tiles = surfaces[column];
+        return surfaces.length > 2 && (column == 0 || column == surfaces.length - 1)
+                && tiles.length == 1 && tiles[0] == 0;
+    }
+
+    private int countWalkableRows(int columns) {
+        int height = tileMap.length;
+        // A uniform solid closing row is part of the map border. Keep real floors in the rows above it.
+        if (height > 2 && columns > 2 && tileMap[height - 1] != null
+                && tileMap[height - 1].length == columns
+                && isTop(0, height - 1)
+                && Arrays.stream(tileMap[height - 1]).allMatch(tile -> tile == tileMap[height - 1][0])) {
+            return height - 1;
+        }
+        return height;
+    }
+
+    private int[][] indexSurfaces(int columns) {
+        int[][] byColumn = new int[columns][];
+        int[] column = new int[walkableRows];
+        for (int x = 0; x < columns; x++) {
+            int size = 0;
+            for (int y = 0; y < walkableRows; y++) {
+                if (isTop(x, y) && (y == 0 || !isTop(x, y - 1))) {
+                    column[size++] = y * SIZE;
+                }
+            }
+            byColumn[x] = Arrays.copyOf(column, size);
+        }
+        return byColumn;
+    }
+
+    private boolean isTop(int column, int row) {
+        int tile = tileAt(column, row);
+        return tile >= 0 && topTileIds[tile];
+    }
+
+    private int tileAt(int column, int row) {
+        int[] tiles = tileMap[row];
+        return tiles != null && column < tiles.length ? tiles[column] & 0xff : -1;
+    }
 }

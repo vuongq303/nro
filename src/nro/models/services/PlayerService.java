@@ -152,61 +152,67 @@ public class PlayerService {
     }
 
     public void playerMove(Player player, int x, int y) {
-        if (player.zone == null) {
+        var marker = player.idMark;
+        if (marker == null) {
             return;
         }
-        if (!player.isDie()) {
+        Zone zone;
+        synchronized (marker) {
+            zone = player.zone;
+            if (zone == null || player.beforeDispose || player.isDie()) {
+                return;
+            }
             if (player.effectSkill.isCharging) {
                 EffectSkillService.gI().stopCharge(player);
             }
             if (player.effectSkill.useTroi) {
                 EffectSkillService.gI().removeUseTroi(player);
             }
+
+            Map map = zone.map;
+            if (!player.isBoss && !player.isPet && MapService.gI().isMapBlackBallWar(map.mapId)) {
+                boolean nearBorder = x < 24 || x > map.mapWidth - 24 || y < 0 || y > map.mapHeight - 24;
+                if ((nearBorder && !map.hasWaypointAt(x, y)) || map.yPhysicInTop(x, y) >= map.mapHeight - 24) {
+                    ChangeMapService.gI().changeMap(player, 21 + player.gender, 0, 200, 336);
+                    return;
+                }
+            }
+            boolean realPlayer = player.isPl();
+            if (!map.isPlayablePosition(x, y)) {
+                Map.Position recovered = map.recoverPosition(x, y);
+                x = recovered.x();
+                y = recovered.y();
+                if (realPlayer) {
+                    Service.gI().resetPoint(player, x, y);
+                }
+            }
+            if (!realPlayer && x == player.location.x && y == player.location.y) {
+                return;
+            }
             player.location.x = x;
             player.location.y = y;
             player.location.lastTimeplayerMove = System.currentTimeMillis();
-            switch (player.zone.map.mapId) {
-                case 85:
-                case 86:
-                case 87:
-                case 88:
-                case 89:
-                case 90:
-                case 91:
-                    if (!player.isBoss && !player.isPet) {
-                        if (x < 24 || x > player.zone.map.mapWidth - 24 || y < 0 || y > player.zone.map.mapHeight - 24) {
-                            if (MapService.gI().getWaypointPlayerIn(player) == null) {
-                                ChangeMapService.gI().changeMap(player, 21 + player.gender, 0, 200, 336);
-                                return;
-                            }
-                        }
-                        int yTop = player.zone.map.yPhysicInTop(player.location.x, player.location.y);
-                        if (yTop >= player.zone.map.mapHeight - 24) {
-                            ChangeMapService.gI().changeMap(player, 21 + player.gender, 0, 200, 336);
-                            return;
-                        }
-                    }
-                    break;
-            }
-            if (player.pet != null) {
-                player.pet.followMaster();
-            }
-            if (player.newPet != null) {
-                player.newPet.followMaster();
-            }
-            if (player.isPl()) {
-                try {
-                    int type = player.zone.map.tileMap[player.location.y / 24][player.location.x / 24];
-                    player.isFly = type == 0;
-                } catch (Exception e) {
-                }
+            if (realPlayer) {
+                player.isFly = map.isEmptyTile(x, y);
                 if (player.isFly && player.getMount() == -1) {
                     int mp = player.nPoint.mpg / (100 * (player.effectSkill.isMonkey ? 2 : 1));
                     hoiPhuc(player, 0, -mp);
                 }
             }
             MapService.gI().sendPlayerMove(player);
-            TaskService.gI().checkDoneTaskGoToMap(player, player.zone);
+        }
+        if (player.zone == zone && !player.beforeDispose) {
+            var pet = player.pet;
+            if (pet != null) {
+                pet.followMaster();
+            }
+            var newPet = player.newPet;
+            if (newPet != null) {
+                newPet.followMaster();
+            }
+        }
+        if (player.zone == zone && !player.beforeDispose) {
+            TaskService.gI().checkDoneTaskGoToMap(player, zone);
         }
     }
 

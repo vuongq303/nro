@@ -5,7 +5,6 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 import java.util.concurrent.BlockingDeque;
 import java.util.concurrent.LinkedBlockingDeque;
-import java.util.concurrent.TimeUnit;
 import lombok.NonNull;
 import nro.models.interfaces.IMessageSendCollect;
 import nro.models.interfaces.ISession;
@@ -15,7 +14,7 @@ public final class Sender implements Runnable {
     @NonNull
     private ISession session;
     @NonNull
-    private BlockingDeque<Message> messages;
+    private final BlockingDeque<Message> messages = new LinkedBlockingDeque<>();
     private DataOutputStream dos;
     private IMessageSendCollect sendCollect;
 
@@ -28,7 +27,6 @@ public final class Sender implements Runnable {
         }
         try {
             this.session = session;
-            this.messages = new LinkedBlockingDeque<Message>();
             this.setSocket(socket);
         } catch (Exception exception) {
         }
@@ -47,18 +45,21 @@ public final class Sender implements Runnable {
 
     @Override
     public void run() {
+        ISession current = this.session;
         try {
-            while (this.session.isConnected()) {
-                while (!this.messages.isEmpty()) {
-                    Message message = this.messages.poll(5L, TimeUnit.SECONDS);
-                    if (message == null) {
-                        continue;
+            while (current != null && current.isConnected()) {
+                Message message = this.messages.take();
+                try {
+                    if (!current.isConnected()) {
+                        return;
                     }
                     this.doSendMessage(message);
+                } finally {
                     message.cleanup();
                 }
-                TimeUnit.MILLISECONDS.sleep(10L);
             }
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
         } catch (Exception exception) {
         }
     }
@@ -96,7 +97,7 @@ public final class Sender implements Runnable {
 
     public void dispose() {
         this.session = null;
-        this.messages = null;
+        this.messages.clear();
         this.sendCollect = null;
         this.dos = null;
     }

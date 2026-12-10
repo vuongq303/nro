@@ -57,7 +57,7 @@ final class AdminBosses {
         }
         int zoneId = AdminOperations.integer(body, "zoneId", Integer.MAX_VALUE);
         Zone zone = AdminBossMaps.findZone(mapId, zoneId);
-        Position position = resolvePosition(body, zone);
+        Map.Position position = resolvePosition(body, zone);
         Boss boss = BossManager.gI().spawnAdminBoss(bossId, zone, position.x(), position.y());
         int x = boss.location.x;
         int y = boss.location.y;
@@ -73,35 +73,17 @@ final class AdminBosses {
         return result;
     }
 
-    private static Position resolvePosition(JsonObject body, Zone zone) {
+    private static Map.Position resolvePosition(JsonObject body, Zone zone) {
         Map map = zone.map;
-        boolean hasX = body.has("x");
         int maxX = Math.min(map.mapWidth - 1, Short.MAX_VALUE);
-        int x = hasX ? AdminOperations.integer(body, "x", Short.MAX_VALUE) : maxX / 2;
-        if (body.has("y")) {
-            int y = AdminOperations.integer(body, "y", Short.MAX_VALUE);
-            AdminBossMaps.validatePosition(zone, x, y);
-            return new Position(x, y);
+        int x = body.has("x") ? AdminOperations.integer(body, "x", Short.MAX_VALUE) : maxX / 2;
+        boolean hasY = body.has("y");
+        int y = hasY ? AdminOperations.integer(body, "y", Short.MAX_VALUE) : Math.min(100, map.mapHeight - 1);
+        AdminBossMaps.validatePosition(zone, x, y);
+        Map.Position position = hasY ? map.recoverPosition(x, y) : map.groundPosition(x, y);
+        if (!hasY && map.findGroundY(position.x(), position.y()) < 0) {
+            throw new IllegalArgumentException("Không tìm thấy vị trí có mặt đất phù hợp cho boss.");
         }
-
-        AdminBossMaps.validatePosition(zone, x, 0);
-        int y = findGround(map, x);
-        if (y >= 0) return new Position(x, y);
-        if (!hasX) {
-            for (int alternate = 0; alternate <= maxX; alternate += 24) {
-                y = findGround(map, alternate);
-                if (y >= 0) return new Position(alternate, y);
-            }
-        }
-        throw new IllegalArgumentException("Không tìm thấy mặt đất. Hãy chọn X khác hoặc nhập tọa độ Y.");
-    }
-
-    private static int findGround(Map map, int x) {
-        int y = map.yPhysicInTop(x, Math.min(100, map.mapHeight - 1));
-        if (y == 0) y = map.yPhysicInTop(x, 0);
-        return y > 0 && y < map.mapHeight && y <= Short.MAX_VALUE ? y : -1;
-    }
-
-    private record Position(int x, int y) {
+        return position;
     }
 }

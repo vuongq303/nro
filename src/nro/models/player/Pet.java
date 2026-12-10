@@ -785,13 +785,8 @@ public class Pet extends Player {
         int mY = master.location.y;
         int disX = this.location.x - mX;
         if (Math.sqrt(Math.pow(mX - this.location.x, 2) + Math.pow(mY - this.location.y, 2)) >= dis || disX < 50) {
-            if (disX < 0) {
-                this.location.x = mX - 50;
-            } else {
-                this.location.x = mX + 50;
-            }
-            this.location.y = mY;
-            PlayerService.gI().playerMove(this, this.location.x, this.location.y);
+            int targetX = mX + (disX < 0 ? -50 : 50);
+            PlayerService.gI().playerMove(this, targetX, mY);
         }
     }
 

@@ -4,6 +4,7 @@ import nro.models.data.LocalManager;
 import nro.models.database.PlayerDAO;
 import lombok.Getter;
 import nro.models.map.ItemMap;
+import nro.models.map.Zone;
 import nro.models.player.Player;
 import nro.models.network.SessionManager;
 import nro.models.interfaces.ISession;
@@ -70,9 +71,11 @@ public class Client implements Runnable {
     }
 
     private void remove(MySession session) {
-        if (session.player != null) {
-            this.remove(session.player);
-            session.player.dispose();
+        Player player = session.player;
+        if (player != null) {
+            session.player = null;
+            this.remove(player, session.userId);
+            player.dispose();
         }
         if (session.joinedGame) {
             session.joinedGame = false;
@@ -85,17 +88,35 @@ public class Client implements Runnable {
         ServerManager.gI().disconnect(session);
     }
 
-    private void remove(Player player) {
-        this.players_id.remove(player.id);
-        this.players_name.remove(player.name);
-        this.players_userId.remove(player.getSession().userId);
+    private void remove(Player player, int userId) {
+        if (this.players_id.get(player.id) == player) {
+            this.players_id.remove(player.id);
+        }
+        if (this.players_name.get(player.name) == player) {
+            this.players_name.remove(player.name);
+        }
+        if (this.players_userId.get(userId) == player) {
+            this.players_userId.remove(userId);
+        }
         this.players.remove(player);
         if (!player.beforeDispose) {
-            player.beforeDispose = true;
-            player.mapIdBeforeLogout = player.zone.map.mapId;
+            Zone lastZone;
+            synchronized (player.idMark) {
+                player.beforeDispose = true;
+                lastZone = player.zone;
+                if (lastZone != null) {
+                    player.mapIdBeforeLogout = lastZone.map.mapId;
+                } else {
+                    player.mapIdBeforeLogout = player.gender + 21;
+                    player.location.x = 300;
+                    player.location.y = 336;
+                }
+            }
             if (player.idNRNM != -1) {
-                ItemMap itemMap = new ItemMap(player.zone, player.idNRNM, 1, player.location.x, player.location.y, -1);
-                Service.gI().dropItemMap(player.zone, itemMap);
+                if (lastZone != null) {
+                    ItemMap itemMap = new ItemMap(lastZone, player.idNRNM, 1, player.location.x, player.location.y, -1);
+                    Service.gI().dropItemMap(lastZone, itemMap);
+                }
                 NgocRongNamecService.gI().pNrNamec[player.idNRNM - 353] = "";
                 NgocRongNamecService.gI().idpNrNamec[player.idNRNM - 353] = -1;
                 player.idNRNM = -1;
@@ -164,11 +185,10 @@ public class Client implements Runnable {
     }
 
     private void update() {
-        for (int i = SessionManager.gI().getSessions().size() - 1; i >= 0; i--) {
-            ISession s = SessionManager.gI().getSessions().get(i);
+        for (ISession s : SessionManager.gI().getSessions()) {
             MySession session = (MySession) s;
             if (session == null) {
-                SessionManager.gI().getSessions().remove(i);
+                SessionManager.gI().getSessions().remove(null);
                 continue;
             }
             if (session.timeWait > 0) {

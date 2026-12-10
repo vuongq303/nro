@@ -20,7 +20,7 @@ public class Session implements ISession {
     private final String ip;
     private byte[] KEYS = "NRO".getBytes();
     private boolean sentKey;
-    private boolean connected;
+    private volatile boolean connected;
 
     private Sender sender;
     private Collector collector;
@@ -173,6 +173,7 @@ public class Session implements ISession {
 
     @Override
     public void dispose() {
+        this.connected = false;
         if (this.sender != null) {
             this.sender.dispose();
         }

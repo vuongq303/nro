@@ -11,7 +11,11 @@ namespace Game2
 	{
 		protected static Controller me;
 
-		public Message messWait;
+		private Message pendingMapInfo;
+
+		private int requestedMapTemplateId = -1;
+
+		private volatile bool resetMapTemplateRequest;
 
 		public static bool isLoadingData = false;
 
@@ -38,6 +42,10 @@ namespace Game2
 
 		public void onConnectOK(bool isMain1)
 		{
+			if (isMain1)
+			{
+				resetMapTemplateRequest = true;
+			}
 			isMain = isMain1;
 			mSystem.onConnectOK();
 		}
@@ -81,6 +89,12 @@ namespace Game2
 
 		public void onMessage(Message msg)
 		{
+			if (resetMapTemplateRequest)
+			{
+				resetMapTemplateRequest = false;
+				requestedMapTemplateId = -1;
+				pendingMapInfo = null;
+			}
 			GameCanvas.debugSession.removeAllElements();
 			GameCanvas.debug("SA1", 2);
 			try
@@ -2642,6 +2656,7 @@ namespace Game2
 					GameScr.info1.addInfo(msg.reader().readUTF(), 0);
 					break;
 				case -24:
+					pendingMapInfo = null;
 					if (GameCanvas.currentScreen is GameScr)
 					{
 						GameCanvas.timeBreakLoading = mSystem.currentTimeMillis() + 3000;
@@ -2670,20 +2685,11 @@ namespace Game2
 					}
 					catch (Exception)
 					{
-						Service.gI().requestMaptemplate(TileMap.mapID);
-						messWait = msg;
+						pendingMapInfo = msg;
+						requestPendingMapTemplate();
 						return;
 					}
-					loadInfoMap(msg);
-					try
-					{
-						TileMap.isMapDouble = msg.reader().readByte() != 0;
-					}
-					catch (Exception)
-					{
-					}
-					GameScr.cmx = GameScr.cmtoX;
-					GameScr.cmy = GameScr.cmtoY;
+					finishMapInfo(msg);
 					break;
 				case -23:
 					LoadAuraNpcs(msg);
@@ -4674,6 +4680,47 @@ namespace Game2
 			Hint.clickNpc();
 		}
 
+		private void requestPendingMapTemplate()
+		{
+			// Template replies carry no map ID, so only one request can be pending.
+			if (requestedMapTemplateId == -1)
+			{
+				requestedMapTemplateId = TileMap.mapID;
+				Service.gI().requestMaptemplate(requestedMapTemplateId);
+			}
+		}
+
+		private void receiveMapTemplate(Message msg)
+		{
+			int completedMapId = requestedMapTemplateId;
+			requestedMapTemplateId = -1;
+			if (completedMapId == -1 || pendingMapInfo == null)
+			{
+				return;
+			}
+			if (completedMapId != TileMap.mapID)
+			{
+				requestPendingMapTemplate();
+				return;
+			}
+
+			Message mapInfo = pendingMapInfo;
+			pendingMapInfo = null;
+			TileMap.loadMapTemplate(msg.reader());
+			finishMapInfo(mapInfo);
+		}
+
+		private void finishMapInfo(Message msg)
+		{
+			loadInfoMap(msg);
+			if (msg.reader().available() > 0)
+			{
+				TileMap.isMapDouble = msg.reader().readByte() != 0;
+			}
+			GameScr.cmx = GameScr.cmtoX;
+			GameScr.cmy = GameScr.cmtoY;
+		}
+
 		public void loadInfoMap(Message msg)
 		{
 			try
@@ -5235,47 +5282,7 @@ namespace Game2
 					GameCanvas.debug("SA11", 2);
 					break;
 				case 10:
-					try
-					{
-						Char.isLoadingMap = true;
-						Res.outz("REQUEST MAP TEMPLATE");
-						GameCanvas.isLoading = true;
-						TileMap.maps = null;
-						TileMap.types = null;
-						GameCanvas.debug("SA99", 2);
-						TileMap.tmw = msg.reader().readByte();
-						TileMap.tmh = msg.reader().readByte();
-						TileMap.maps = new int[TileMap.tmw * TileMap.tmh];
-						Res.err("   M apsize= " + TileMap.tmw * TileMap.tmh);
-						for (int i = 0; i < TileMap.maps.Length; i++)
-						{
-							int num2 = msg.reader().readByte();
-							if (num2 < 0)
-							{
-								num2 += 256;
-							}
-							TileMap.maps[i] = (ushort)num2;
-						}
-						TileMap.types = new int[TileMap.maps.Length];
-						msg = messWait;
-						loadInfoMap(msg);
-						try
-						{
-							TileMap.isMapDouble = msg.reader().readByte() != 0;
-						}
-						catch (Exception ex)
-						{
-							Res.err(" 1 LOI TAI CASE REQUEST_MAPTEMPLATE " + ex.ToString());
-						}
-					}
-					catch (Exception ex2)
-					{
-						Res.err("2 LOI TAI CASE REQUEST_MAPTEMPLATE " + ex2.ToString());
-					}
-					msg.cleanup();
-					messWait.cleanup();
-					msg = (messWait = null);
-					GameScr.gI().switchToMe();
+					receiveMapTemplate(msg);
 					break;
 				case 12:
 					GameCanvas.debug("SA10", 2);

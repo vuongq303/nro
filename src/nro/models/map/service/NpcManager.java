@@ -3,6 +3,7 @@ package nro.models.map.service;
 import nro.models.consts.ConstNpc;
 import nro.models.consts.ConstTask;
 import nro.models.npc.Npc;
+import nro.models.map.Map;
 import nro.models.player.Player;
 import nro.models.server.Manager;
 import nro.models.services.TaskService;
@@ -34,29 +35,29 @@ public class NpcManager {
     }
 
     public static List<Npc> getNpcsByMapPlayer(Player player) {
-    List<Npc> list = new ArrayList<>();
-    if (player.zone != null) {
-        for (Npc npc : player.zone.map.npcs) {
-            // Điều kiện loại trừ NPC QUẢ TRỨNG
-            if (npc.tempId == ConstNpc.QUA_TRUNG && player.mabuEgg == null && player.zone.map.mapId == (21 + player.gender)) {
+        return getNpcsByMapPlayer(player, player.zone == null ? null : player.zone.map);
+    }
+
+    public static List<Npc> getNpcsByMapPlayer(Player player, Map map) {
+        List<Npc> list = new ArrayList<>();
+        if (map == null) {
+            return list;
+        }
+        for (Npc npc : map.npcs) {
+            if (npc.tempId == ConstNpc.QUA_TRUNG && player.mabuEgg == null && map.mapId == 21 + player.gender) {
                 continue;
-            } 
-            // Điều kiện loại trừ NPC dưa hấu
-            if (npc.tempId == ConstNpc.DUA_HAU && player.DuaHauEgg == null && player.zone.map.mapId == (21 + player.gender)) {
+            }
+            if (npc.tempId == ConstNpc.DUA_HAU && player.DuaHauEgg == null && map.mapId == 21 + player.gender) {
                 continue;
-            } 
-            // Điều kiện loại trừ NPC CALICK dựa vào nhiệm vụ
-            else if (npc.tempId == ConstNpc.CALICK && TaskService.gI().getIdTask(player) < ConstTask.TASK_21_0) {
+            }
+            if (npc.tempId == ConstNpc.CALICK && TaskService.gI().getIdTask(player) < ConstTask.TASK_21_0) {
                 continue;
-            } 
-            // Điều kiện loại trừ NPC QUOC_VUONG nếu sức mạnh của người chơi nhỏ hơn 17 tỷ
-            else if (npc.tempId == ConstNpc.QUOC_VUONG && player.nPoint.power < 17000000000L) {
+            }
+            if (npc.tempId == ConstNpc.QUOC_VUONG && player.nPoint.power < 17_000_000_000L) {
                 continue;
             }
             list.add(npc);
         }
+        return list;
     }
-    return list;
-}
-
 }

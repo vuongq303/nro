@@ -97,13 +97,8 @@ public class NewPet extends Player {
         int mY = master.location.y;
         int disX = this.location.x - mX;
         if (Math.sqrt(Math.pow(mX - this.location.x, 2) + Math.pow(mY - this.location.y, 2)) >= dis) {
-            if (disX < 0) {
-                this.location.x = mX - Util.nextInt(0, dis);
-            } else {
-                this.location.x = mX + Util.nextInt(0, dis);
-            }
-            this.location.y = mY;
-            PlayerService.gI().playerMove(this, this.location.x, this.location.y);
+            int offset = Util.nextInt(0, dis);
+            PlayerService.gI().playerMove(this, mX + (disX < 0 ? -offset : offset), mY);
         }
     }
 

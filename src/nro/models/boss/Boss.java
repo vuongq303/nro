@@ -44,6 +44,7 @@ import static nro.models.consts.BossType.TRUNGTHU_EVENT;
 import static nro.models.consts.BossType.YARDART;
 import nro.models.network.Message;
 import java.util.List;
+import nro.models.map.Map;
 import nro.models.map.Zone;
 import nro.models.mob.Mob;
 import nro.models.player.Pet;
@@ -477,8 +478,7 @@ public class Boss extends Player implements IBoss {
         AdminSpawnLocation placement = this.adminSpawnLocation;
         if (placement != null) {
             this.adminSpawnLocation = null;
-            this.zone = placement.zone();
-            ChangeMapService.gI().changeMap(this, this.zone, placement.x(), placement.y());
+            ChangeMapService.gI().changeMap(this, placement.zone(), placement.x(), placement.y());
             if (this.zone != placement.zone() || !this.zone.getBosses().contains(this)) {
                 throw new IllegalStateException("Boss không vào được khu đã chọn.");
             }
@@ -487,6 +487,9 @@ public class Boss extends Player implements IBoss {
         }
         if (zoneFinal != null) {
             joinMapByZone(zoneFinal);
+            if (this.zone != zoneFinal || !zoneFinal.getBosses().contains(this)) {
+                return;
+            }
             this.notifyJoinMap();
             this.changeStatus(BossStatus.CHAT_S);
             this.wakeupAnotherBossWhenAppear();
@@ -509,9 +512,8 @@ public class Boss extends Player implements IBoss {
                 if (this.currentLevel == 0) {
                     if (this.parentBoss == null) {
                         int zoneid = 0;
-                        //this.zone.map.mapId == 80 || this.zone.map.mapId == 103 || this.zone.map.mapId == 97 || this.zone.map.mapId == 102
-                        // Chỉ cho boss xuất hiện từ khu 2 trở lên ở map thường
-                        if (this.isZone01SpawnDisabled && this.zone.map.zones.size() > 2) {
+                        boolean skipFirstZones = this.isZone01SpawnDisabled && this.zone.map.zones.size() > 2;
+                        if (skipFirstZones) {
                             zoneid = Util.nextInt(2, this.zone.map.zones.size() - 1);
                             while (zoneid < this.zone.map.zones.size() && !this.zone.map.zones.get(zoneid).getBosses().isEmpty()) {
                                 zoneid++;
@@ -540,10 +542,10 @@ public class Boss extends Player implements IBoss {
                                 this.zone = this.zone.map.zones.get(0);
                             }
                         }
-                        if (BossManager.gI().isAdminEncounterZoneReserved(this, this.zone)) {
+                        if (!canJoinSpawnZone(this.zone)) {
                             this.zone = this.zone.map.zones.stream()
-                                    .filter(candidate -> !BossManager.gI().isAdminEncounterZoneReserved(this, candidate))
-                                    .filter(candidate -> candidate.getBosses().stream().noneMatch(boss -> boss.id == this.id))
+                                    .filter(candidate -> !skipFirstZones || candidate.zoneId >= 2)
+                                    .filter(this::canJoinSpawnZone)
                                     .findFirst().orElse(null);
                             if (this.zone == null) {
                                 this.changeStatus(BossStatus.REST);
@@ -552,16 +554,21 @@ public class Boss extends Player implements IBoss {
                                 return;
                             }
                         }
-                        int x = this.zone.map.mapWidth > 100 ? Util.nextInt(100, this.zone.map.mapWidth - 100) : Util.nextInt(100);
-                        int y = this.zone.map.yPhysicInTop(x, 100);
-                        ChangeMapService.gI().changeMap(this, this.zone, x, y);
+                        joinMapByZone(this.zone);
                     } else {
                         int x = adminCompanionX(this.parentBoss.location.x - (this.lv + 1) * 30);
-                        int y = this.zone.map.yPhysicInTop(x, 100);
-                        ChangeMapService.gI().changeMap(this, this.zone, x, y);
+                        Map.Position destination = this.zone.map.groundPosition(x, 100);
+                        ChangeMapService.gI().changeMap(this, this.zone, destination.x(), destination.y());
                     }
                 } else {
                     ChangeMapService.gI().changeMap(this, this.zone, this.location.x, this.location.y);
+                }
+                if (this.zone == null || !this.zone.getBosses().contains(this)) {
+                    this.zone = null;
+                    this.lastZone = null;
+                    this.lastTimeRest = System.currentTimeMillis();
+                    this.changeStatus(BossStatus.REST);
+                    return;
                 }
                 this.finishJoinMap(this.currentLevel == 0);
             } catch (Exception e) {
@@ -576,6 +583,10 @@ public class Boss extends Player implements IBoss {
         }
     }
 
+    private boolean canJoinSpawnZone(Zone destination) {
+        return destination.isBossCanJoin(this) && !BossManager.gI().isAdminEncounterZoneReserved(this, destination);
+    }
+
     private void finishJoinMap(boolean wakeCompanions) {
         if (wakeCompanions) {
             this.wakeupAnotherBossWhenAppear();
@@ -587,10 +598,10 @@ public class Boss extends Player implements IBoss {
 
     public void joinMapByZone(Zone zone) {
         if (zone != null) {
-            this.zone = zone;
-            int x = this.zone.map.mapWidth > 100 ? Util.nextInt(100, this.zone.map.mapWidth - 100) : Util.nextInt(100);
-            int y = this.zone.map.yPhysicInTop(x, 100);
-            ChangeMapService.gI().changeMap(this, this.zone, x, y);
+            int width = zone.map.mapWidth;
+            int x = width >= 200 ? Util.nextInt(100, width - 100) : Util.nextInt(Math.max(1, width));
+            Map.Position destination = zone.map.groundPosition(x, 100);
+            ChangeMapService.gI().changeMap(this, zone, destination.x(), destination.y());
         }
     }
 
@@ -670,7 +681,7 @@ public class Boss extends Player implements IBoss {
             this.lastTimeAttack = System.currentTimeMillis();
             try {
                 Player pl = getPlayerAttack();
-                if (pl == null || pl.isDie()) {
+                if (pl == null || pl.zone != this.zone || pl.isDie()) {
                     return;
                 }
                 this.playerSkill.skillSelect = this.playerSkill.skills.get(Util.nextInt(0, this.playerSkill.skills.size() - 1));
@@ -807,16 +818,19 @@ public class Boss extends Player implements IBoss {
 
     @Override
     public void moveToPlayer(Player pl) {
-        if (pl.location != null) {
+        if (pl != null && this.zone != null && pl.zone == this.zone && pl.location != null) {
             moveTo(pl.location.x, pl.location.y);
         }
     }
 
     @Override
     public void moveTo(int x, int y) {
-        byte dir = (byte) (this.location.x - x < 0 ? 1 : -1);
-        byte move = (byte) Util.nextInt(40, 60);
-        PlayerService.gI().playerMove(this, this.location.x + (dir == 1 ? move : -move), y + (Util.isTrue(3, 10) ? -50 : 0));
+        PlayerService.gI().playerMove(this, stepTowardX(x, Util.nextInt(40, 60)), y - (Util.isTrue(3, 10) ? 50 : 0));
+    }
+
+    protected final int stepTowardX(int x, int step) {
+        int dx = (int) Math.max(-step, Math.min(step, (long) x - this.location.x));
+        return this.location.x + dx;
     }
 
     public void chat(String text) {

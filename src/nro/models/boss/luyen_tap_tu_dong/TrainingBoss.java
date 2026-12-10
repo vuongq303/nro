@@ -14,6 +14,7 @@ import nro.models.services_dungeon.TrainingService;
 import nro.models.player.Player;
 import nro.models.services.EffectSkillService;
 import nro.models.map.service.MapService;
+import nro.models.map.Map;
 import nro.models.services.PlayerService;
 import nro.models.services.Service;
 import nro.models.services.SkillService;
@@ -81,26 +82,29 @@ public abstract class TrainingBoss extends Boss {
 
     protected void goToXY(int x, int y, boolean isTeleport) {
         if (!isTeleport) {
-            byte dir = (byte) (this.location.x - x < 0 ? 1 : -1);
-            byte move = (byte) Util.nextInt(50, 100);
-            PlayerService.gI().playerMove(this, this.location.x + (dir == 1 ? move : -move), y);
+            PlayerService.gI().playerMove(this, stepTowardX(x, Util.nextInt(50, 100)), y);
         } else {
             ChangeMapService.gI().changeMapYardrat(this, this.zone, x, y);
         }
     }
 
     protected void goToXY(int x, int y) {
-        byte dir = (byte) (this.location.x - x < 0 ? 1 : -1);
-        byte move = (byte) Util.nextInt(50, 100);
-        this.location.x = this.location.x + (dir == 1 ? move : -move);
-        this.location.y = y;
+        if (this.zone == null) {
+            return;
+        }
+        Map.Position destination = this.zone.map.recoverPosition(stepTowardX(x, Util.nextInt(50, 100)), y);
+        if (this.location.x == destination.x() && this.location.y == destination.y()) {
+            return;
+        }
+        this.location.x = destination.x();
+        this.location.y = destination.y();
         MapService.gI().sendPlayerMove(this);
     }
 
     @Override
     public void attack() {
         try {
-            if (playerAtt.location != null && playerAtt != null && playerAtt.zone != null && this.zone != null && this.zone.equals(playerAtt.zone)) {
+            if (playerAtt != null && playerAtt.location != null && this.zone != null && this.zone == playerAtt.zone) {
                 if (this.isDie()) {
                     return;
                 }

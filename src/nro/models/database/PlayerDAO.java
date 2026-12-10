@@ -3,6 +3,7 @@ package nro.models.database;
 import nro.models.data.LocalManager;
 import nro.models.item.Item;
 import nro.models.item.ItemTime;
+import nro.models.map.Zone;
 import nro.models.player.Friend;
 import nro.models.player.Fusion;
 import nro.models.player.Inventory;
@@ -483,7 +484,10 @@ public class PlayerDAO {
                     hp = 1;
                     mp = 1;
                 } else {
-                    if (MapService.gI().isMapDoanhTrai(mapId) || MapService.gI().isMapBlackBallWar(mapId) || ChangeMapService.gI().checkMapCanJoin(player, MapService.gI().getMapCanJoin(player, mapId, 0)) == null) {
+                    MapService maps = MapService.gI();
+                    Zone destination = ChangeMapService.gI().checkMapCanJoin(player, maps.getMapCanJoin(player, mapId, 0));
+                    if (maps.isMapDoanhTrai(mapId) || maps.isMapBlackBallWar(mapId)
+                            || destination == null || destination.map.mapId != mapId) {
                         mapId = player.gender + 21;
                         x = 300;
                         y = 336;

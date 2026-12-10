@@ -516,61 +516,89 @@ namespace Game2
 
 		public static void loadMapFromResource(int mapID)
 		{
-			DataInputStream dataInputStream = MyStream.readFile("/mymap/" + mapID);
-			tmw = (ushort)dataInputStream.read();
-			tmh = (ushort)dataInputStream.read();
-			maps = new int[dataInputStream.available()];
-			for (int i = 0; i < tmw * tmh; i++)
+			DataInputStream stream = MyStream.readFile("/mymap/" + mapID);
+			if (stream == null)
 			{
-				maps[i] = (ushort)dataInputStream.read();
+				throw new InvalidOperationException("Map resource is missing: " + mapID);
 			}
-			types = new int[maps.Length];
+			loadMapTemplate(stream.r);
+		}
+
+		internal static void loadMapTemplate(myReader reader)
+		{
+			int width = reader.readUnsignedByte();
+			int height = reader.readUnsignedByte();
+			int count = width * height;
+			if (count == 0 || reader.available() < count)
+			{
+				throw new InvalidOperationException("Invalid map template dimensions or incomplete tile data");
+			}
+
+			int[] mapTiles = new int[count];
+			for (int i = 0; i < count; i++)
+			{
+				mapTiles[i] = reader.readUnsignedByte();
+			}
+			int[] mapTypes = new int[count];
+			tmw = width;
+			tmh = height;
+			maps = mapTiles;
+			types = mapTypes;
+		}
+
+		private static int tileIndex(int x, int y)
+		{
+			if (types == null || x < 0 || x >= tmw || y < 0 || y >= tmh)
+			{
+				return -1;
+			}
+			int index = y * tmw + x;
+			return index < types.Length ? index : -1;
+		}
+
+		private static int pixelTileIndex(int px, int py)
+		{
+			if (px < 0 || py < 0)
+			{
+				return -1;
+			}
+			return tileIndex(px / size, py / size);
 		}
 
 		public static int tileTypeAt(int x, int y)
 		{
-			try
-			{
-				return types[y * tmw + x];
-			}
-			catch (Exception)
-			{
-				return 1000;
-			}
+			int index = tileIndex(x, y);
+			return index >= 0 ? types[index] : 1000;
 		}
 
 		public static int tileTypeAtPixel(int px, int py)
 		{
-			try
-			{
-				return types[py / size * tmw + px / size];
-			}
-			catch (Exception)
-			{
-				return 1000;
-			}
+			int index = pixelTileIndex(px, py);
+			return index >= 0 ? types[index] : 1000;
 		}
 
 		public static bool tileTypeAt(int px, int py, int t)
 		{
-			try
-			{
-				return (types[py / size * tmw + px / size] & t) == t;
-			}
-			catch (Exception)
-			{
-				return false;
-			}
+			int index = pixelTileIndex(px, py);
+			return index >= 0 && (types[index] & t) == t;
 		}
 
 		public static void setTileTypeAtPixel(int px, int py, int t)
 		{
-			types[py / size * tmw + px / size] |= t;
+			int index = pixelTileIndex(px, py);
+			if (index >= 0)
+			{
+				types[index] |= t;
+			}
 		}
 
 		public static void killTileTypeAt(int px, int py, int t)
 		{
-			types[py / size * tmw + px / size] &= ~t;
+			int index = pixelTileIndex(px, py);
+			if (index >= 0)
+			{
+				types[index] &= ~t;
+			}
 		}
 
 		public static int tileYofPixel(int py)

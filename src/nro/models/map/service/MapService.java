@@ -28,7 +28,11 @@ public class MapService {
     }
 
     public WayPoint getWaypointPlayerIn(Player player) {
-        for (WayPoint wp : player.zone.map.wayPoints) {
+        Zone current = player == null ? null : player.zone;
+        if (current == null || player.location == null) {
+            return null;
+        }
+        for (WayPoint wp : current.map.wayPoints) {
             if (player.location.x >= wp.minX && player.location.x <= wp.maxX && player.location.y >= wp.minY && player.location.y <= wp.maxY) {
                 return wp;
             }
@@ -89,235 +93,89 @@ public class MapService {
     }
 
     public Zone getMapCanJoin(Player player, int mapId, int zoneId) {
+        if (player == null) {
+            return null;
+        }
         if (isMapOffline(mapId)) {
-            return getMapById(mapId).zones.get(0);
+            return getZoneByMapIDAndZoneID(mapId, 0);
         }
 
-        if (this.isMapDoanhTrai(mapId) && (player.zone == null || player.clan == null || player.clan.doanhTrai == null)) {
-            Zone zone = getZone(21 + player.gender);
-            player.location.x = Util.nextInt(100, zone.map.mapWidth - 100);
-            player.location.y = zone.map.yPhysicInTop(player.location.x, 100);
-            return zone;
-        }
-
-        if (this.isMapBanDoKhoBau(mapId)) {
-            if (player.clan == null || player.clan.BanDoKhoBau == null || player.zone == null) {
-                // Đưa về zone mặc định an toàn
-                Zone zone = getZone(5);
-                player.location.x = Util.nextInt(100, zone.map.mapWidth - 100);
-                player.location.y = zone.map.yPhysicInTop(player.location.x, 100);
-                return zone;
+        Zone current = player.zone;
+        if (isMapDoanhTrai(mapId)) {
+            if (current == null || player.clan == null || player.clan.doanhTrai == null) {
+                return getZone(21 + player.gender);
             }
+            return dungeonDestination(current, player.clan.doanhTrai.getMapById(mapId),
+                    isMapDoanhTrai(current.map.mapId));
         }
-
-        if (this.isMapKhiGasHuyDiet(mapId) && (player.zone == null || player.clan == null || player.clan.KhiGasHuyDiet == null)) {
-            Zone zone = getZone(5);
-            player.location.x = Util.nextInt(100, zone.map.mapWidth - 100);
-            player.location.y = zone.map.yPhysicInTop(player.location.x, 100);
-            return zone;
-        }
-
-        if (this.isMapConDuongRanDoc(mapId) && (player.zone == null || player.clan == null || player.clan.ConDuongRanDoc == null)) {
-            Zone zone = getZone(48);
-            player.location.x = Util.nextInt(100, zone.map.mapWidth - 100);
-            player.location.y = zone.map.yPhysicInTop(player.location.x, 100);
-            return zone;
-        }
-
-        if (this.isMapDoanhTrai(mapId) && player.clan != null && player.clan.doanhTrai != null) {
-            if (this.isMapDoanhTrai(player.zone.map.mapId)) {
-                boolean allCharactersDead = true;
-
-                for (Mob mob : player.clan.doanhTrai.getMapById(mapId).mobs) {
-                    if (!mob.isDie()) {
-                        allCharactersDead = false;
-                        break;
-                    }
-                }
-
-                if (allCharactersDead) {
-                    for (Player boss : player.clan.doanhTrai.getMapById(mapId).getBosses()) {
-                        if (!boss.isDie()) {
-                            allCharactersDead = false;
-                            break;
-                        }
-                    }
-                }
-
-                if (allCharactersDead) {
-                    return player.clan.doanhTrai.getMapById(mapId);
-                }
-
-                for (Mob mob : player.zone.mobs) {
-                    if (!mob.isDie()) {
-                        return null;
-                    }
-                }
-
-                for (Player boss : player.zone.getBosses()) {
-                    if (!boss.isDie()) {
-                        return null;
-                    }
-                }
+        if (isMapBanDoKhoBau(mapId)) {
+            if (current == null || player.clan == null || player.clan.BanDoKhoBau == null) {
+                return getZone(5);
             }
-            return player.clan.doanhTrai.getMapById(mapId);
+            return dungeonDestination(current, player.clan.BanDoKhoBau.getMapById(mapId),
+                    isMapBanDoKhoBau(current.map.mapId));
         }
-
-        if (this.isMapBanDoKhoBau(mapId) && player.clan != null && player.clan.BanDoKhoBau != null) {
-            if (this.isMapBanDoKhoBau(player.zone.map.mapId)) {
-                boolean allCharactersDead = true;
-
-                for (Mob mob : player.clan.BanDoKhoBau.getMapById(mapId).mobs) {
-                    if (!mob.isDie()) {
-                        allCharactersDead = false;
-                        break;
-                    }
-                }
-
-                if (allCharactersDead) {
-                    for (Player boss : player.clan.BanDoKhoBau.getMapById(mapId).getBosses()) {
-                        if (!boss.isDie()) {
-                            allCharactersDead = false;
-                            break;
-                        }
-                    }
-                }
-
-                if (allCharactersDead) {
-                    return player.clan.BanDoKhoBau.getMapById(mapId);
-                }
-
-                for (Mob mob : player.zone.mobs) {
-                    if (!mob.isDie()) {
-                        return null;
-                    }
-                }
-
-                for (Player boss : player.zone.getBosses()) {
-                    if (!boss.isDie()) {
-                        return null;
-                    }
-                }
+        if (isMapKhiGasHuyDiet(mapId)) {
+            if (current == null || player.clan == null || player.clan.KhiGasHuyDiet == null) {
+                return getZone(5);
             }
-            return player.clan.BanDoKhoBau.getMapById(mapId);
+            return dungeonDestination(current, player.clan.KhiGasHuyDiet.getMapById(mapId),
+                    isMapKhiGasHuyDiet(current.map.mapId));
         }
-
-        if (this.isMapKhiGasHuyDiet(mapId) && player.clan != null && player.clan.KhiGasHuyDiet != null) {
-            if (this.isMapKhiGasHuyDiet(player.zone.map.mapId)) {
-                boolean allCharactersDead = true;
-
-                for (Mob mob : player.clan.KhiGasHuyDiet.getMapById(mapId).mobs) {
-                    if (!mob.isDie()) {
-                        allCharactersDead = false;
-                        break;
-                    }
-                }
-
-                if (allCharactersDead) {
-                    for (Player boss : player.clan.KhiGasHuyDiet.getMapById(mapId).getBosses()) {
-                        if (!boss.isDie()) {
-                            allCharactersDead = false;
-                            break;
-                        }
-                    }
-                }
-
-                if (allCharactersDead) {
-                    return player.clan.KhiGasHuyDiet.getMapById(mapId);
-                }
-
-                for (Mob mob : player.zone.mobs) {
-                    if (!mob.isDie()) {
-                        return null;
-                    }
-                }
-
-                for (Player boss : player.zone.getBosses()) {
-                    if (!boss.isDie()) {
-                        return null;
-                    }
-                }
+        if (isMapConDuongRanDoc(mapId)) {
+            if (current == null || player.clan == null || player.clan.ConDuongRanDoc == null) {
+                return getZone(48);
             }
-            return player.clan.KhiGasHuyDiet.getMapById(mapId);
+            return dungeonDestination(current, player.clan.ConDuongRanDoc.getMapById(mapId),
+                    isMapConDuongRanDoc(current.map.mapId));
         }
-
-        if (this.isMapConDuongRanDoc(mapId) && player.clan != null && player.clan.ConDuongRanDoc != null) {
-            if (this.isMapConDuongRanDoc(player.zone.map.mapId)) {
-                boolean allCharactersDead = true;
-
-                for (Mob mob : player.clan.ConDuongRanDoc.getMapById(mapId).mobs) {
-                    if (!mob.isDie()) {
-                        allCharactersDead = false;
-                        break;
-                    }
-                }
-
-                if (allCharactersDead) {
-                    for (Player boss : player.clan.ConDuongRanDoc.getMapById(mapId).getBosses()) {
-                        if (!boss.isDie()) {
-                            allCharactersDead = false;
-                            break;
-                        }
-                    }
-                }
-
-                if (allCharactersDead) {
-                    return player.clan.ConDuongRanDoc.getMapById(mapId);
-                }
-
-                for (Mob mob : player.zone.mobs) {
-                    if (!mob.isDie()) {
-                        return null;
-                    }
-                }
-
-                for (Player boss : player.zone.getBosses()) {
-                    if (!boss.isDie()) {
-                        return null;
-                    }
-                }
-            }
-            return player.clan.ConDuongRanDoc.getMapById(mapId);
-        }
-
-        //**********************************************************************
-        if (zoneId == -1) { //vào khu bất kỳ
-            return getZone(mapId);
-        } else {
-            return getZoneByMapIDAndZoneID(mapId, zoneId);
-        }
+        return zoneId == -1 ? getZone(mapId) : getZoneByMapIDAndZoneID(mapId, zoneId);
     }
-    
+
+    private Zone dungeonDestination(Zone current, Zone destination, boolean insideDungeon) {
+        if (destination == null || !insideDungeon || !hasLivingEnemies(destination)) {
+            return destination;
+        }
+        return hasLivingEnemies(current) ? null : destination;
+    }
+
+    private boolean hasLivingEnemies(Zone zone) {
+        for (Mob mob : zone.mobs) {
+            if (!mob.isDie()) {
+                return true;
+            }
+        }
+        for (Player boss : zone.getBosses()) {
+            if (!boss.isDie()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public List<Map> getAllMaps() {
-        return this.getAllMaps();
+        return List.copyOf(Manager.MAPS);
     }
 
     public Zone getZone(int mapId) {
         Map map = getMapById(mapId);
-        if (map == null) {
+        if (map == null || map.zones.isEmpty()) {
             return null;
         }
-
-        int z = Util.nextInt(0, map.zones.size() - 1);
-        //  int z = 0;
-        while (map.zones.get(z).getNumOfPlayers() >= map.zones.get(z).maxPlayer) {
-            z = Util.nextInt(0, map.zones.size() - 1);
-            //    z++;
+        int count = map.zones.size();
+        int first = Util.nextInt(count);
+        for (int offset = 0; offset < count; offset++) {
+            Zone zone = map.zones.get((first + offset) % count);
+            if (zone != null && !zone.isFullPlayer()) {
+                return zone;
+            }
         }
-        return map.zones.get(z);
+        return null;
     }
 
     public Zone getZoneByMapIDAndZoneID(int mapId, int zoneId) {
-        Zone zoneJoin = null;
-        try {
-            Map map = getMapById(mapId);
-            if (map != null) {
-                zoneJoin = map.zones.get(zoneId);
-            }
-        } catch (Exception e) {
-            Logger.logException(MapService.class, e);
-        }
-        return zoneJoin;
+        Map map = getMapById(mapId);
+        return map == null || zoneId < 0 || zoneId >= map.zones.size() ? null : map.zones.get(zoneId);
     }
 
     public Map getMapById(int mapId) {
@@ -603,15 +461,7 @@ public class MapService {
     }
 
     public void goToMap(Player player, Zone zoneJoin) {
-        Zone oldZone = player.zone;
-        if (oldZone != null) {
-            ChangeMapService.gI().exitMap(player);
-            if (player.mobMe != null) {
-                player.mobMe.goToMap(zoneJoin);
-            }
-        }
-        player.zone = zoneJoin;
-        player.zone.addPlayer(player);
+        ChangeMapService.gI().goToMap(player, zoneJoin);
     }
 
     public List<Player> getPlayersInMap(int mapId) {

@@ -23,6 +23,7 @@ import nro.models.utils.Logger;
 import nro.models.utils.Util;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import lombok.Getter;
 import lombok.Setter;
 import nro.models.Bot.BotAttackplayer;
@@ -53,6 +54,8 @@ public class Zone {
     @Getter
     private final List<Player> bosses; //boss
     private final List<Player> pets; //pet
+    private final Object membership = new Object();
+    private int pendingPlayerEntries;
 
     public final List<Mob> mobs;
     public final List<ItemMap> items;
@@ -82,7 +85,43 @@ public class Zone {
     private int nextMobId = 1000;
 
     public boolean isFullPlayer() {
-        return this.players.size() >= this.maxPlayer;
+        synchronized (membership) {
+            return this.players.size() + pendingPlayerEntries >= this.maxPlayer;
+        }
+    }
+
+    public PlayerEntry reservePlayerEntry() {
+        synchronized (membership) {
+            if (isFullPlayer()) {
+                return null;
+            }
+            pendingPlayerEntries++;
+            return new PlayerEntry();
+        }
+    }
+
+    public final class PlayerEntry implements AutoCloseable {
+        private boolean reserved = true;
+
+        private PlayerEntry() {
+        }
+
+        public void enter(Player player) {
+            synchronized (membership) {
+                Zone.this.addPlayer(player);
+                close();
+            }
+        }
+
+        @Override
+        public void close() {
+            synchronized (membership) {
+                if (reserved) {
+                    pendingPlayerEntries--;
+                    reserved = false;
+                }
+            }
+        }
     }
 
     public void addBot(BotAttackplayer bot) {
@@ -190,12 +229,12 @@ public class Zone {
         this.map = map;
         this.zoneId = zoneId;
         this.maxPlayer = maxPlayer;
-        this.nonInteractiveNPCs = new ArrayList<>();
-        this.humanoids = new ArrayList<>();
-        this.notBosses = new ArrayList<>();
-        this.players = new ArrayList<>();
-        this.bosses = new ArrayList<>();
-        this.pets = new ArrayList<>();
+        this.nonInteractiveNPCs = new CopyOnWriteArrayList<>();
+        this.humanoids = new CopyOnWriteArrayList<>();
+        this.notBosses = new CopyOnWriteArrayList<>();
+        this.players = new CopyOnWriteArrayList<>();
+        this.bosses = new CopyOnWriteArrayList<>();
+        this.pets = new CopyOnWriteArrayList<>();
         this.mobs = new ArrayList<>();
         this.items = new ArrayList<>();
         this.trapMaps = new ArrayList<>();
@@ -220,12 +259,15 @@ public class Zone {
     }
 
     public void addPlayer(Player player) {
-        if (player != null) {
+        synchronized (membership) {
+            if (player == null || player.zone != this) {
+                return;
+            }
             if (!this.humanoids.contains(player)) {
                 this.humanoids.add(player);
             }
 
-            if (player instanceof NonInteractiveNPC) {
+            if (player instanceof NonInteractiveNPC && !this.nonInteractiveNPCs.contains(player)) {
                 this.nonInteractiveNPCs.add(player);
             }
 
@@ -237,10 +279,10 @@ public class Zone {
                 this.players.add(player);
             }
 
-            if (player.isBoss) {
+            if (player.isBoss && !this.bosses.contains(player)) {
                 this.bosses.add(player);
             }
-            if (player.isPet || player.isNewPet) {
+            if ((player.isPet || player.isNewPet) && !this.pets.contains(player)) {
                 this.pets.add(player);
             }
 
@@ -248,21 +290,22 @@ public class Zone {
     }
 
     private void udPlayer() {
-        for (int i = this.notBosses.size() - 1; i >= 0; i--) {
-            Player pl = this.notBosses.get(i);
-            if (!pl.isPet && !pl.isBot && !pl.isNewPet) {
-                this.notBosses.get(i).update();
+        for (Player player : this.notBosses) {
+            if (player.zone == this && !player.isPet && !player.isBot && !player.isNewPet) {
+                player.update();
             }
         }
     }
 
     public void removePlayer(Player player) {
-        this.nonInteractiveNPCs.remove(player);
-        this.humanoids.remove(player);
-        this.notBosses.remove(player);
-        this.players.remove(player);
-        this.bosses.remove(player);
-        this.pets.remove(player);
+        synchronized (membership) {
+            this.nonInteractiveNPCs.remove(player);
+            this.humanoids.remove(player);
+            this.notBosses.remove(player);
+            this.players.remove(player);
+            this.bosses.remove(player);
+            this.pets.remove(player);
+        }
     }
 
     public ItemMap getItemMapByItemMapId(int itemId) {
@@ -285,18 +328,26 @@ public class Zone {
 
     public List<ItemMap> getItemMapsForPlayer(Player player) {
         List<ItemMap> list = new ArrayList<>();
-        for (ItemMap item : items) {
-            if (item.itemTemplate.id == 78) {
+        List<ItemMap> snapshot;
+        synchronized (this) {
+            snapshot = new ArrayList<>(items);
+        }
+        for (ItemMap item : snapshot) {
+            var template = item == null ? null : item.itemTemplate;
+            if (template == null) {
+                continue;
+            }
+            if (template.id == 78) {
                 if (TaskService.gI().getIdTask(player) != ConstTask.TASK_3_1) {
                     continue;
                 }
             }
-            if (item.itemTemplate.id == 74) {
+            if (template.id == 74) {
                 if (TaskService.gI().getIdTask(player) < ConstTask.TASK_3_0) {
                     continue;
                 }
             }
-            if (item.itemTemplate.id == 726 && item.playerId != player.id) {
+            if (template.id == 726 && item.playerId != player.id) {
                 continue;
             }
             list.add(item);
@@ -448,7 +499,7 @@ public class Zone {
 
     public void load_Me_To_Another(Player player) {
         try {
-            if (player.zone != null) {
+            if (player.zone == this) {
                 if (this.map.mapId == 164) {
                     return;
                 }
@@ -456,17 +507,15 @@ public class Zone {
                 if (MapService.gI().isMapOffline(this.map.mapId)) {
                     // Load boss
                     if (player instanceof TrainingBoss || player instanceof NonInteractiveNPC) {
-                        for (int i = players.size() - 1; i >= 0; i--) {
-                            Player pl = players.get(i);
-                            if (!player.equals(pl) && (player instanceof NonInteractiveNPC || ((TrainingBoss) player).playerAtt.equals(pl))) {
+                        for (Player pl : players) {
+                            if (pl.zone == this && !player.equals(pl) && (player instanceof NonInteractiveNPC || ((TrainingBoss) player).playerAtt.equals(pl))) {
                                 infoPlayer(pl, player);
                             }
                         }
                     }
                 } else {
-                    for (int i = players.size() - 1; i >= 0; i--) {
-                        Player pl = players.get(i);
-                        if (!player.equals(pl)) {
+                    for (Player pl : players) {
+                        if (pl.zone == this && !player.equals(pl)) {
                             infoPlayer(pl, player);
                         }
                     }
@@ -479,23 +528,21 @@ public class Zone {
 
     public void load_Another_To_Me(Player player) {
         try {
-            if (this.map.mapId == 164) {
+            if (player.zone != this || this.map.mapId == 164) {
                 return;
             }
 
             if (MapService.gI().isMapOffline(this.map.mapId)) {
                 // Load boss
-                for (int i = this.humanoids.size() - 1; i >= 0; i--) {
-                    Player pl = this.humanoids.get(i);
-                    if (pl != null && (pl instanceof NonInteractiveNPC
+                for (Player pl : this.humanoids) {
+                    if (pl.zone == this && (pl instanceof NonInteractiveNPC
                             || pl instanceof TrainingBoss && ((TrainingBoss) pl).playerAtt.equals(player))) {
                         infoPlayer(player, pl);
                     }
                 }
             } else {
-                for (int i = this.humanoids.size() - 1; i >= 0; i--) {
-                    Player pl = this.humanoids.get(i);
-                    if (pl != null && !player.equals(pl)) {
+                for (Player pl : this.humanoids) {
+                    if (pl.zone == this && !player.equals(pl)) {
                         infoPlayer(player, pl);
                     }
                 }
@@ -613,7 +660,21 @@ public class Zone {
     }
 
     public void mapInfo(Player pl) {
-        Message msg;
+        if (pl == null || pl.zone != this) {
+            return;
+        }
+        Message message = prepareMapInfo(pl, new Map.Position(pl.location.x, pl.location.y), pl.idMark.getIdSpaceShip());
+        if (message != null) {
+            try {
+                pl.sendMessage(message);
+            } finally {
+                message.cleanup();
+            }
+        }
+    }
+
+    public Message prepareMapInfo(Player pl, Map.Position position, byte spaceship) {
+        Message msg = null;
         try {
             msg = new Message(-24);
             msg.writer().writeByte(this.map.mapId);
@@ -624,87 +685,83 @@ public class Zone {
             msg.writer().writeUTF(this.map.mapName);
             msg.writer().writeByte(this.zoneId);
 
-            msg.writer().writeShort(pl.location.x);
-            msg.writer().writeShort(pl.location.y);
+            msg.writer().writeShort(position.x());
+            msg.writer().writeShort(position.y());
 
-            // waypoint
-            try {
-                List<WayPoint> wayPoints = this.map.wayPoints;
-                msg.writer().writeByte(wayPoints.size());
-                for (WayPoint wp : wayPoints) {
-                    msg.writer().writeShort(wp.minX);
-                    msg.writer().writeShort(wp.minY);
-                    msg.writer().writeShort(wp.maxX);
-                    msg.writer().writeShort(wp.maxY);
-                    msg.writer().writeBoolean(wp.isEnter);
-                    msg.writer().writeBoolean(wp.isOffline);
-                    msg.writer().writeUTF(wp.name);
-                }
-            } catch (Exception e) {
-                msg.writer().writeByte(0);
+            // Both clients read these counts as signed bytes.
+            List<WayPoint> wayPoints = this.map.wayPoints;
+            int waypointCount = Math.min(wayPoints.size(), Byte.MAX_VALUE);
+            msg.writer().writeByte(waypointCount);
+            for (int i = 0; i < waypointCount; i++) {
+                WayPoint wp = wayPoints.get(i);
+                msg.writer().writeShort(wp.minX);
+                msg.writer().writeShort(wp.minY);
+                msg.writer().writeShort(wp.maxX);
+                msg.writer().writeShort(wp.maxY);
+                msg.writer().writeBoolean(wp.isEnter);
+                msg.writer().writeBoolean(wp.isOffline);
+                msg.writer().writeUTF(wp.name);
             }
 
-            // mob
-            try {
-                List<Mob> mobs = new ArrayList<>();
-                for (Mob mob : this.mobs) {
-                    if (mob.isBigBoss() && mob.tempId != 70 && mob.isDie()) {
-                        continue;
+            List<Mob> visibleMobs = new ArrayList<>();
+            for (Mob mob : new ArrayList<>(this.mobs)) {
+                if (mob != null && (!mob.isBigBoss() || mob.tempId == 70 || !mob.isDie())) {
+                    visibleMobs.add(mob);
+                    if (visibleMobs.size() == Byte.MAX_VALUE) {
+                        break;
                     }
-                    mobs.add(mob);
                 }
-                msg.writer().writeByte(mobs.size());
-                for (Mob mob : mobs) {
-                    msg.writer().writeBoolean(false); //is disable
-                    msg.writer().writeBoolean(false); //is dont move
-                    msg.writer().writeBoolean(false); //is fire
-                    msg.writer().writeBoolean(false); //is ice
-                    msg.writer().writeBoolean(false); //is wind
-                    msg.writer().writeByte(mob.tempId);
-                    msg.writer().writeByte(0); // sys
-                    msg.writer().writeInt(mob.point.gethp());
-                    msg.writer().writeByte(mob.level);
-                    msg.writer().writeInt((mob.point.getHpFull()));
-                    msg.writer().writeShort(mob.location.x);
-                    msg.writer().writeShort(mob.location.y);
-                    msg.writer().writeByte(mob.status);
-                    msg.writer().writeByte(mob.lvMob);
-                    msg.writer().writeBoolean(mob.tempId == ConstMob.GAU_TUONG_CUOP || mob.tempId >= ConstMob.VOI_CHIN_NGA && mob.tempId <= ConstMob.PIANO); //is bigboss
-                }
-            } catch (Exception e) {
-                msg.writer().writeByte(0);
             }
-
+            msg.writer().writeByte(visibleMobs.size());
+            for (Mob mob : visibleMobs) {
+                msg.writer().writeBoolean(false); //is disable
+                msg.writer().writeBoolean(false); //is dont move
+                msg.writer().writeBoolean(false); //is fire
+                msg.writer().writeBoolean(false); //is ice
+                msg.writer().writeBoolean(false); //is wind
+                msg.writer().writeByte(mob.tempId);
+                msg.writer().writeByte(0); // sys
+                msg.writer().writeInt(mob.point.gethp());
+                msg.writer().writeByte(mob.level);
+                msg.writer().writeInt(mob.point.getHpFull());
+                msg.writer().writeShort(mob.location.x);
+                msg.writer().writeShort(mob.location.y);
+                msg.writer().writeByte(mob.status);
+                msg.writer().writeByte(mob.lvMob);
+                msg.writer().writeBoolean(mob.tempId == ConstMob.GAU_TUONG_CUOP
+                        || mob.tempId >= ConstMob.VOI_CHIN_NGA && mob.tempId <= ConstMob.PIANO);
+            }
             msg.writer().writeByte(0);
 
-            // npc
-            try {
-                List<Npc> npcs = NpcManager.getNpcsByMapPlayer(pl);
-                msg.writer().writeByte(npcs.size());
-                for (Npc npc : npcs) {
-                    msg.writer().writeByte(npc.status);
-                    msg.writer().writeShort(npc.cx);
-                    msg.writer().writeShort(npc.cy);
-                    msg.writer().writeByte(npc.tempId);
-                    msg.writer().writeShort(npc.avartar);
-                }
-            } catch (Exception e) {
-                msg.writer().writeByte(0);
+            List<Npc> npcs = NpcManager.getNpcsByMapPlayer(pl, map);
+            int npcCount = Math.min(npcs.size(), Byte.MAX_VALUE);
+            msg.writer().writeByte(npcCount);
+            for (int i = 0; i < npcCount; i++) {
+                Npc npc = npcs.get(i);
+                msg.writer().writeByte(npc.status);
+                msg.writer().writeShort(npc.cx);
+                msg.writer().writeShort(npc.cy);
+                msg.writer().writeByte(npc.tempId);
+                msg.writer().writeShort(npc.avartar);
             }
 
-            // item
-            try {
-                List<ItemMap> itemsMap = this.getItemMapsForPlayer(pl);
-                msg.writer().writeByte(itemsMap.size());
-                for (ItemMap it : itemsMap) {
-                    msg.writer().writeShort(it.itemMapId);
-                    msg.writer().writeShort(it.itemTemplate.id);
-                    msg.writer().writeShort(it.x);
-                    msg.writer().writeShort(it.y);
-                    msg.writer().writeInt((int) it.playerId);
+            List<MapDrop> drops = new ArrayList<>();
+            for (ItemMap item : getItemMapsForPlayer(pl)) {
+                var template = item.itemTemplate;
+                if (template != null) {
+                    drops.add(new MapDrop(item.itemMapId, template.id, item.x, item.y, (int) item.playerId));
+                    if (drops.size() == Byte.MAX_VALUE) {
+                        break;
+                    }
                 }
-            } catch (Exception e) {
-                msg.writer().writeByte(0);
+            }
+            msg.writer().writeByte(drops.size());
+            for (MapDrop drop : drops) {
+                msg.writer().writeShort(drop.id());
+                msg.writer().writeShort(drop.template());
+                msg.writer().writeShort(drop.x());
+                msg.writer().writeShort(drop.y());
+                msg.writer().writeInt(drop.owner());
             }
 
             // bg item
@@ -724,15 +781,19 @@ public class Zone {
             }
 
             msg.writer().writeByte(this.map.bgType);
-            msg.writer().writeByte(pl.idMark.getIdSpaceShip());
+            msg.writer().writeByte(spaceship);
             msg.writer().writeByte(this.map.mapId == 148 ? 1 : 0);
-            pl.sendMessage(msg);
-
-            msg.cleanup();
-
+            return msg;
         } catch (Exception e) {
-            Logger.logException(Service.class, e);
+            Logger.logException(Zone.class, e);
+            if (msg != null) {
+                msg.cleanup();
+            }
+            return null;
         }
+    }
+
+    private record MapDrop(int id, int template, int x, int y, int owner) {
     }
 
     public TrapMap isInTrap(Player player) {

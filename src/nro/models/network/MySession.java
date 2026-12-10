@@ -129,6 +129,14 @@ public class MySession extends Session {
                 this.pp = password;
                 pl = MrBlue.login(this, al);
                 if (pl != null) {
+                    if (pl.zone == null) {
+                        Service.gI().sendThongBaoOK(this, "Không thể tải bản đồ cho nhân vật.");
+                        if (pl.clan != null) {
+                            pl.clan.removeMemberOnline(null, pl);
+                        }
+                        pl.dispose();
+                        return;
+                    }
                     DataGame.sendSmallVersion(this);
                     DataGame.sendBgItemVersion(this);
 

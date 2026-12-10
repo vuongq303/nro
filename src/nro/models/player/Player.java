@@ -57,12 +57,10 @@ import nro.models.services.InventoryService;
 import nro.models.services_dungeon.NgocRongNamecService;
 import nro.models.server.Maintenance;
 import nro.models.services.shenron.Shenron_Event;
-import java.util.Calendar;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
-import java.util.concurrent.Executors;
 import nro.models.minigame.ChonAiDay_Gem;
 import nro.models.minigame.ChonAiDay_Gold;
 import nro.models.npc.DuaHauEgg;
@@ -83,7 +81,8 @@ public class Player implements Runnable {
     public Map<Integer, Long> activeEffects = new HashMap<>();
     @Setter
     @Getter
-    public MySession session;
+    public volatile MySession session;
+    private Thread updateThread;
     public long id;
     public String name;
     public byte gender;
@@ -109,7 +108,7 @@ public class Player implements Runnable {
     public long total_damage_maydam;
     public boolean powerReduced = false;
     public String originalName;
-    public boolean beforeDispose;
+    public volatile boolean beforeDispose;
 
     public int mbv = 0;
     public boolean baovetaikhoan;
@@ -406,8 +405,9 @@ public class Player implements Runnable {
     }
 
     public void sendMessage(Message msg) {
-        if (this.session != null) {
-            session.sendMessage(msg);
+        MySession currentSession = this.session;
+        if (currentSession != null) {
+            currentSession.sendMessage(msg);
         }
     }
 
@@ -418,15 +418,19 @@ public class Player implements Runnable {
     @Override
     public void run() {
         Functions.sleep(500);
-        while (!Maintenance.isRunning && session != null && session.isConnected() && this.name != null) {
+        MySession currentSession;
+        while (!Maintenance.isRunning && (currentSession = this.session) != null && currentSession.isConnected() && this.name != null) {
             long st = System.currentTimeMillis();
             update();
             Functions.sleep(Math.max(1000 - (System.currentTimeMillis() - st), 10));
         }
     }
 
-    public void start() {
-        Executors.newSingleThreadExecutor().submit(this, "Update player " + this.name);
+    public synchronized void start() {
+        if (updateThread == null || !updateThread.isAlive()) {
+            updateThread = new Thread(this, "Update player " + this.name);
+            updateThread.start();
+        }
     }
 
     public void update() {
@@ -515,13 +519,6 @@ public class Player implements Runnable {
                         this.achievement.done(ConstAchievement.HOAT_DONG_CHAM_CHI, 1000);
                     }
                     if (this.isPl()) {
-                        Calendar calendar = Calendar.getInstance();
-                        int hour = calendar.get(Calendar.HOUR_OF_DAY);
-                        if (hour >= 22 && hour < 23) {
-                            if (zone.map.mapId == 126) {
-                                //  ChangeMapService.gI().changeMapNonSpaceship(this, 19, 1000 + Util.nextInt(-100, 100), 360);
-                            }
-                        }
                         TaskService.gI().sendUpdateCountSubTask(this);
                         autoSendBadges();
                         BadgesTaskService.updateDoneTask(this);

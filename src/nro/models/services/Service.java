@@ -27,6 +27,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import nro.models.Bot.BotAttackplayer;
 import nro.models.database.PlayerDAO;
+import nro.models.map.Map;
 import nro.models.managers.MyClanTopBanDoKhoBau;
 import nro.models.managers.TopBanDoKhoBau;
 import nro.models.managers.TopConDuongRanDoc;
@@ -653,18 +654,31 @@ public class Service {
     }
 
     public void resetPoint(Player player, int x, int y) {
-        Message msg;
-        try {
-            player.location.x = x;
-            player.location.y = y;
-            msg = new Message(46);
-            msg.writer().writeShort(x);
-            msg.writer().writeShort(y);
-            player.sendMessage(msg);
-            msg.cleanup();
-
-        } catch (Exception e) {
-            e.printStackTrace();
+        var marker = player.idMark;
+        if (marker == null) {
+            return;
+        }
+        synchronized (marker) {
+            if (player.beforeDispose || player.location == null) {
+                return;
+            }
+            try {
+                Zone zone = player.zone;
+                if (zone != null && !zone.map.isPlayablePosition(x, y)) {
+                    Map.Position repaired = zone.map.recoverPosition(x, y);
+                    x = repaired.x();
+                    y = repaired.y();
+                }
+                player.location.x = x;
+                player.location.y = y;
+                Message msg = new Message(46);
+                msg.writer().writeShort(x);
+                msg.writer().writeShort(y);
+                player.sendMessage(msg);
+                msg.cleanup();
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
         }
     }
 
@@ -1670,20 +1684,7 @@ public class Service {
     }
 
     public void setPos(Player player, int x, int y) {
-        player.location.x = x;
-        player.location.y = y;
-        Message msg;
-        try {
-            msg = new Message(123);
-            msg.writer().writeInt((int) player.id);
-            msg.writer().writeShort(x);
-            msg.writer().writeShort(y);
-            msg.writer().writeByte(1);
-            sendMessAllPlayerInMap(player, msg);
-            msg.cleanup();
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
+        moveAndBroadcastPosition(player, x, y, 1);
     }
 
     public void setPos2(Player player, int x, int y) {
@@ -1702,19 +1703,37 @@ public class Service {
     }
 
     public void setPos0(Player player, int x, int y) {
-        player.location.x = x;
-        player.location.y = y;
-        Message msg;
-        try {
-            msg = new Message(123);
-            msg.writer().writeInt((int) player.id);
-            msg.writer().writeShort(x);
-            msg.writer().writeShort(y);
-            msg.writer().writeByte(0);
-            sendMessAllPlayerInMap(player, msg);
-            msg.cleanup();
-        } catch (Exception e) {
-            e.printStackTrace();
+        moveAndBroadcastPosition(player, x, y, 0);
+    }
+
+    private void moveAndBroadcastPosition(Player player, int x, int y, int effect) {
+        var marker = player.idMark;
+        if (marker == null) {
+            return;
+        }
+        synchronized (marker) {
+            if (player.beforeDispose || player.location == null) {
+                return;
+            }
+            Zone zone = player.zone;
+            if (zone != null && !zone.map.isPlayablePosition(x, y)) {
+                Map.Position repaired = zone.map.recoverPosition(x, y);
+                x = repaired.x();
+                y = repaired.y();
+            }
+            player.location.x = x;
+            player.location.y = y;
+            try {
+                Message msg = new Message(123);
+                msg.writer().writeInt((int) player.id);
+                msg.writer().writeShort(x);
+                msg.writer().writeShort(y);
+                msg.writer().writeByte(effect);
+                sendMessAllPlayerInMap(player, msg);
+                msg.cleanup();
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
         }
     }
 

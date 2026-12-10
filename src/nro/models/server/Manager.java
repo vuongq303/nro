@@ -39,9 +39,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.*;
 import java.util.concurrent.Callable;
-import java.util.concurrent.CompletionService;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutorCompletionService;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -196,49 +194,37 @@ public final class Manager {
         }
         new NonInteractiveNPC().initNonInteractiveNPC();
 
+        List<Callable<Void>> tasks = mapUpdateTasks();
         scheduler.scheduleAtFixedRate(() -> {
             try {
-                List<Callable<Void>> tasks = new ArrayList<>();
-                for (nro.models.map.Map map : MAPS) {
-                    List<Zone> batch = new ArrayList<>();
-                    for (Zone zone : map.zones) {
-                        batch.add(zone);
-                        if (batch.size() >= 10) {
-                            List<Zone> finalBatch = new ArrayList<>(batch);
-                            tasks.add(() -> {
-                                for (Zone z : finalBatch) {
-                                    z.update();
-                                }
-                                return null;
-                            });
-                            batch.clear();
-                        }
-                    }
-                    if (!batch.isEmpty()) {
-                        List<Zone> finalBatch = new ArrayList<>(batch);
-                        tasks.add(() -> {
-                            for (Zone z : finalBatch) {
-                                z.update();
-                            }
-                            return null;
-                        });
-                    }
-                }
-
-                CompletionService<Void> completionService = new ExecutorCompletionService<>(executor);
-                for (Callable<Void> task : tasks) {
-                    completionService.submit(task);
-                }
-                for (int i = 0; i < tasks.size(); i++) {
-                    completionService.take();
-                }
-
-            } catch (Exception e) {
-                e.printStackTrace();
+                executor.invokeAll(tasks);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
             }
         }, 0, 1, TimeUnit.SECONDS);
 
         Logger.success(Logger.RED + "Update maps thread started success!\n");
+    }
+
+    private static List<Callable<Void>> mapUpdateTasks() {
+        List<Callable<Void>> tasks = new ArrayList<>();
+        for (nro.models.map.Map map : MAPS) {
+            List<Zone> zones = List.copyOf(map.zones);
+            for (int start = 0; start < zones.size(); start += 10) {
+                List<Zone> batch = zones.subList(start, Math.min(start + 10, zones.size()));
+                tasks.add(() -> {
+                    for (Zone zone : batch) {
+                        try {
+                            zone.update();
+                        } catch (Exception e) {
+                            Logger.logException(Manager.class, e, "Lỗi update map " + map.mapName + ", khu " + zone.zoneId);
+                        }
+                    }
+                    return null;
+                });
+            }
+        }
+        return tasks;
     }
 
     public static void loadPart() {

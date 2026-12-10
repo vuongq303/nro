@@ -117,21 +117,20 @@ import nro.models.consts.BossStatus;
 import nro.models.map.Map;
 import nro.models.map.Zone;
 import nro.models.mob_bigboss.GauTuongCuop;
-import nro.models.server.Maintenance;
 import nro.models.server.ServerManager;
-import nro.models.utils.Functions;
 import nro.models.utils.Logger;
 
 public class BossManager implements Runnable {
 
     private static final int ADMIN_SPAWNS_PER_TICK = 4;
     private static final int ADMIN_SPAWN_WAIT_SECONDS = 8;
+    private static final long BOSS_TICK_MS = 1_500L;
     private static final Set<Integer> RESERVED_MAPS = Set.of(ConstMap.DAU_TRUONG, ConstMap.DAI_HOI_VO_THUAT,
             ConstMap.VO_DAI_HAT_MIT, ConstMap.DAI_HOI_VO_THUAT_113, ConstMap.DAI_HOI_VO_THUAT_129,
             ConstMap.VO_DAI_SIEU_CAP, 153);
     private static final ThreadLocal<AdminConstruction> ADMIN_CONSTRUCTION = new ThreadLocal<>();
 
-    private static BossManager instance;
+    private static final BossManager INSTANCE = new BossManager();
     public static byte ratioReward = 10;
 
     private record AdminSpawnRequest(AdminBossCatalog.Entry boss, Zone zone, int x, int y,
@@ -167,21 +166,10 @@ public class BossManager implements Runnable {
     private final List<AdminEncounter> adminEncounters = new CopyOnWriteArrayList<>();
 
     public static BossManager gI() {
-        if (instance == null) {
-            instance = new BossManager(new CopyOnWriteArrayList<>());
-        }
-        return instance;
+        return INSTANCE;
     }
 
-    public BossManager() {
-        this(new ArrayList<>());
-    }
-
-    private BossManager(List<Boss> bosses) {
-        this.bosses = bosses;
-    }
-
-    protected final List<Boss> bosses;
+    protected final List<Boss> bosses = new CopyOnWriteArrayList<>();
 
     public List<Boss> getBosses() {
         return this.bosses;
@@ -510,7 +498,7 @@ public class BossManager implements Runnable {
         if (entry.mode() == AdminBossCatalog.Mode.UNAVAILABLE) {
             throw new IllegalArgumentException(entry.reason());
         }
-        if (this != instance || !ServerManager.isRunning) {
+        if (this != INSTANCE || !ServerManager.isRunning) {
             throw new IllegalStateException("Máy chủ boss chưa sẵn sàng.");
         }
 
@@ -689,23 +677,37 @@ public class BossManager implements Runnable {
     @Override
     public void run() {
         while (ServerManager.isRunning) {
-            try {
-                long st = System.currentTimeMillis();
-                if (this == instance) {
+            long started = System.nanoTime();
+            if (this == INSTANCE) {
+                try {
                     this.removeFinishedAdminEncounters();
                     this.processAdminSpawns();
+                } catch (RuntimeException failure) {
+                    Logger.logException(BossManager.class, failure, "Lỗi xử lý yêu cầu thả boss");
                 }
-                for (Boss boss : this.bosses) {
-                    if (boss.adminSpawnFinished() || boss.isAdminSpawn() && !this.bosses.contains(boss)) {
-                        continue;
-                    }
+            }
+            for (Boss boss : this.bosses) {
+                if (boss.adminSpawnFinished() || boss.isAdminSpawn() && !this.bosses.contains(boss)) {
+                    continue;
+                }
+                try {
                     boss.update();
                     if (boss.adminSpawnFinished()) {
                         this.removeFinishedAdminEncounters();
                     }
+                } catch (RuntimeException failure) {
+                    if (boss.error < 5) {
+                        boss.error++;
+                        Logger.logException(BossManager.class, failure, "Lỗi cập nhật boss " + boss.id);
+                    }
                 }
-                Thread.sleep(Math.max(1L, 1500 - (System.currentTimeMillis() - st)));
-            } catch (Exception ignored) {
+            }
+            try {
+                long elapsed = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
+                Thread.sleep(Math.max(1L, BOSS_TICK_MS - elapsed));
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                return;
             }
         }
     }

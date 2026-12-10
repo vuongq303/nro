@@ -20,8 +20,10 @@ import nro.models.npc.Npc;
 import nro.models.task.SideTaskTemplate;
 import nro.models.task.SubTaskMain;
 import nro.models.task.TaskMain;
+import nro.models.task.TaskPlayer;
 import nro.models.server.Manager;
 import nro.models.network.Message;
+import nro.models.network.MySession;
 import nro.models.utils.Logger;
 import nro.models.utils.Util;
 import java.util.ArrayList;
@@ -128,14 +130,33 @@ public class TaskService {
     }
 
     public void sendUpdateCountSubTask(Player player) {
-        Message msg = null;
-        try {
-            msg = new Message(43);
-            msg.writer().writeShort(player.playerTask.taskMain.subTasks.get(player.playerTask.taskMain.index).count);
-            player.sendMessage(msg);
-        } catch (IOException e) {
-        } finally {
-            if (msg != null) {
+        TaskPlayer tasks = player.playerTask;
+        MySession session = player.getSession();
+        if (tasks == null || session == null || !session.isConnected()) {
+            return;
+        }
+        synchronized (tasks) {
+            TaskMain task = tasks.taskMain;
+            if (task == null || session != player.getSession()) {
+                return;
+            }
+            int id = task.id;
+            int step = task.index;
+            if (step < 0 || step >= task.subTasks.size()) {
+                return;
+            }
+            short count = task.subTasks.get(step).count;
+            TaskPlayer.Progress previous = tasks.lastSentProgress;
+            if (previous != null && previous.matches(session, id, step, count)) {
+                return;
+            }
+            Message msg = new Message(43);
+            try {
+                msg.writer().writeShort(count);
+                session.sendMessage(msg);
+                tasks.lastSentProgress = new TaskPlayer.Progress(session, id, step, count);
+            } catch (IOException e) {
+            } finally {
                 msg.cleanup();
             }
         }
