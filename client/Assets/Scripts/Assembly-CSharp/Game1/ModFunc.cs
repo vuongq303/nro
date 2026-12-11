@@ -243,7 +243,7 @@ namespace Game1
 
 		public bool isIntroOff;
 
-		public static bool isInventory;
+		public static bool isInventory = true;
 
 		public static bool isEffectInven = false;
 
@@ -619,7 +619,8 @@ namespace Game1
 			selectedButton = null;
 			dragStart = null;
 			isLockFocus = isShowMenuChat = isMenuVisible = false;
-			isInventory = isEffectInven = GiamDungLuong = AnPlayer = false;
+			isInventory = true;
+			isEffectInven = GiamDungLuong = AnPlayer = false;
 			isLogo = isLogoGif = isShowID = isVietnamese = isIntroOff = false;
 			isHighFps = false;
 			isfpscao = 60;
