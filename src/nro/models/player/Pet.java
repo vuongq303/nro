@@ -29,6 +29,7 @@ public class Pet extends Player {
 
     private static final short ARANGE_CAN_ATTACK = 300;
     private static final short ARANGE_ATT_SKILL1 = 50;
+    private static final long REVIVE_DELAY_MS = 60_000;
 
     private static final short[][] PET_ID = {{285, 286, 287}, {288, 289, 290}, {282, 283, 284}, {304, 305, 303}, {946, 947, 948}, {1743, 1744, 1745}, {876, 877, 878}};
 
@@ -319,7 +320,7 @@ public class Pet extends Player {
                 updatePower();
 
                 if (isDie()) {
-                    if (System.currentTimeMillis() - lastTimeDie > 120000) {
+                    if (System.currentTimeMillis() - lastTimeDie >= REVIVE_DELAY_MS) {
                         Service.gI().hsChar(this, nPoint.hpMax, nPoint.mpMax);
                     } else {
                         return;

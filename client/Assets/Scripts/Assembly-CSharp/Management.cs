@@ -5,6 +5,8 @@ using UnityEngine.Networking;
 
 public class Management
 {
+    private const int ServerConfigTimeoutSeconds = 10;
+
     public static bool isLogo = true;
 
     public const string ServerConfigUrl = "https://save-caf38-default-rtdb.firebaseio.com/.json";
@@ -19,9 +21,21 @@ public class Management
     {
         using (UnityWebRequest request = UnityWebRequest.Get(ServerConfigUrl))
         {
-            request.timeout = 10;
+            request.timeout = ServerConfigTimeoutSeconds;
             request.SetRequestHeader("Cache-Control", "no-cache");
-            yield return request.SendWebRequest();
+            float deadline = Time.realtimeSinceStartup + ServerConfigTimeoutSeconds;
+            UnityWebRequestAsyncOperation operation = request.SendWebRequest();
+            while (!operation.isDone && Time.realtimeSinceStartup < deadline)
+            {
+                yield return null;
+            }
+
+            if (!operation.isDone)
+            {
+                request.Abort();
+                onFailed("Không tải được cấu hình máy chủ. Kiểm tra kết nối mạng rồi thử lại.");
+                yield break;
+            }
 
             if (request.result != UnityWebRequest.Result.Success)
             {

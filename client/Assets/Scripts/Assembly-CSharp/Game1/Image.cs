@@ -5,9 +5,9 @@ namespace Game1
 {
 	public class Image
 	{
-		private const int INTERVAL = 5;
-
-		private const int MAXTIME = 500;
+		internal const int MaxEncodedBytes = 16 * 1024 * 1024;
+		private const long MaxRuntimePixels = 16 * 1024 * 1024;
+		private bool ownsTexture;
 
 		public Texture2D texture;
 
@@ -37,13 +37,14 @@ namespace Game1
 
 		public Color colorBlend = Color.black;
 
-		public Image() : this(new Texture2D(1, 1))
+		public Image() : this(new Texture2D(1, 1, TextureFormat.RGBA32, mipChain: false), true)
 		{
 		}
 
-		private Image(Texture2D texture)
+		private Image(Texture2D texture, bool ownsTexture)
 		{
 			this.texture = texture;
+			this.ownsTexture = ownsTexture;
 		}
 
 		public static Image createImage(string filename)
@@ -63,16 +64,24 @@ namespace Game1
 
 		public static Image createImage(sbyte[] imageData, int offset, int lenght)
 		{
-			if (offset + lenght > imageData.Length)
+			return createFromSignedBytes(imageData, offset, lenght, readable: true);
+		}
+
+		internal static Image createIcon(sbyte[] imageData)
+		{
+			return createFromSignedBytes(imageData, 0, imageData == null ? 0 : imageData.Length, readable: false);
+		}
+
+		private static Image createFromSignedBytes(sbyte[] imageData, int offset, int length, bool readable)
+		{
+			if (imageData == null || offset < 0 || length <= 0 || length > MaxEncodedBytes
+				|| offset > imageData.Length - length)
 			{
 				return null;
 			}
-			byte[] array = new byte[lenght];
-			for (int i = 0; i < lenght; i++)
-			{
-				array[i] = convertSbyteToByte(imageData[i + offset]);
-			}
-			return createImage(array);
+			byte[] array = new byte[length];
+			Buffer.BlockCopy(imageData, offset, array, 0, length);
+			return __createImage(array, readable);
 		}
 
 		public static byte convertSbyteToByte(sbyte var)
@@ -87,6 +96,15 @@ namespace Game1
 		public static Image createRGBImage(int[] rbg, int w, int h, bool bl)
 		{
 			Image image = createImage(w, h);
+			if (image == null)
+			{
+				return null;
+			}
+			if (rbg == null || rbg.Length != (long)w * h)
+			{
+				image.releaseOwnedTexture();
+				return null;
+			}
 			Color[] array = new Color[rbg.Length];
 			for (int i = 0; i < array.Length; i++)
 			{
@@ -146,38 +164,49 @@ namespace Game1
 			{
 				throw new Exception("NULL POINTER EXCEPTION AT Image __createImage " + filename);
 			}
-			Image image = new Image(texture2D);
+			Image image = new Image(texture2D, false);
 			image.w = image.texture.width;
 			image.h = image.texture.height;
 			setTextureQuality(image);
 			return image;
 		}
 
-		private static Image __createImage(byte[] imageData)
+		private static Image __createImage(byte[] imageData, bool readable = true)
 		{
-			if (imageData == null || imageData.Length == 0)
+			if (imageData == null || imageData.Length == 0 || imageData.Length > MaxEncodedBytes
+				|| !validPngDimensions(imageData))
 			{
-				Cout.LogError("Create Image from byte array fail");
 				return null;
 			}
 			Image image = new Image();
 			try
 			{
-				image.texture.LoadImage(imageData);
+				if (!image.texture.LoadImage(imageData, markNonReadable: !readable)
+					|| !validDimensions(image.texture.width, image.texture.height))
+				{
+					image.releaseOwnedTexture();
+					return null;
+				}
 				image.w = image.texture.width;
 				image.h = image.texture.height;
 				setTextureQuality(image);
 			}
 			catch (Exception)
 			{
-				Cout.LogError("CREAT IMAGE FROM ARRAY FAIL \n" + Environment.StackTrace);
+				image.releaseOwnedTexture();
+				return null;
 			}
 			return image;
 		}
 
 		private static Image __createImage(Image src, int x, int y, int w, int h, int transform)
 		{
-			Image image = new Image(new Texture2D(w, h));
+			if (src == null || src.texture == null || !src.texture.isReadable || !validDimensions(w, h)
+				|| x < 0 || y < 0 || x > src.texture.width - w || y > src.texture.height - h)
+			{
+				return null;
+			}
+			Image image = new Image(new Texture2D(w, h, TextureFormat.RGBA32, mipChain: false), true);
 			y = src.texture.height - y - h;
 			for (int i = 0; i < w; i++)
 			{
@@ -186,7 +215,7 @@ namespace Game1
 					int num = i;
 					if (transform == 2)
 					{
-						num = w - i;
+						num = w - 1 - i;
 					}
 					int num2 = j;
 					image.texture.SetPixel(i, j, src.texture.GetPixel(x + num, y + num2));
@@ -206,12 +235,74 @@ namespace Game1
 
 		public static Image __createImage(int w, int h)
 		{
-			Image obj = new Image(new Texture2D(w, h, TextureFormat.RGBA32, mipChain: false));
+			if (!validDimensions(w, h))
+			{
+				return null;
+			}
+			Image obj = new Image(new Texture2D(w, h, TextureFormat.RGBA32, mipChain: false), true);
 			setTextureQuality(obj);
 			obj.w = w;
 			obj.h = h;
 			obj.texture.Apply();
 			return obj;
+		}
+
+		internal void replaceOwnedTexture(Texture2D replacement)
+		{
+			if (texture != replacement)
+			{
+				releaseOwnedTexture();
+				texture = replacement;
+			}
+			ownsTexture = texture != null;
+			w = texture == null ? 0 : texture.width;
+			h = texture == null ? 0 : texture.height;
+			if (texture != null)
+			{
+				setTextureQuality(texture);
+			}
+		}
+
+		internal void releaseOwnedTexture()
+		{
+			if (!ownsTexture)
+			{
+				return;
+			}
+			if (texture != null)
+			{
+				UnityEngine.Object.Destroy(texture);
+			}
+			texture = null;
+			w = h = 0;
+			ownsTexture = false;
+		}
+
+		internal bool hasOwnedTexture()
+		{
+			return ownsTexture && texture != null;
+		}
+
+		private static bool validDimensions(long width, long height)
+		{
+			int limit = SystemInfo.maxTextureSize;
+			return width > 0 && height > 0 && width <= limit && height <= limit && width * height <= MaxRuntimePixels;
+		}
+
+		private static bool validPngDimensions(byte[] data)
+		{
+			if (data.Length < 8 || data[0] != 137 || data[1] != 80 || data[2] != 78 || data[3] != 71
+				|| data[4] != 13 || data[5] != 10 || data[6] != 26 || data[7] != 10)
+			{
+				return true;
+			}
+			return data.Length >= 24 && validDimensions(readUInt32(data, 16), readUInt32(data, 20));
+		}
+
+		private static uint readUInt32(byte[] data, int offset)
+		{
+			return (uint)data[offset] << 24 | (uint)data[offset + 1] << 16
+				| (uint)data[offset + 2] << 8 | data[offset + 3];
 		}
 
 		public int getWidth()

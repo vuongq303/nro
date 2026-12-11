@@ -1,3 +1,5 @@
+using UnityEngine;
+
 namespace Game1
 {
 	public class SplashScr : mScreen
@@ -9,6 +11,8 @@ namespace Game1
 		private bool requestedServerConfig;
 
 		private bool serverConfigLoaded;
+
+		private float connectionDeadline;
 
 		public static int nData = -1;
 
@@ -33,7 +37,7 @@ namespace Game1
 			{
 				RequestServerConfig();
 			}
-			if (splashScrStat == 30 && !isCheckConnect)
+			if (splashScrStat >= 30 && !isCheckConnect)
 			{
 				if (!serverConfigLoaded)
 				{
@@ -60,22 +64,38 @@ namespace Game1
 				}
 				else
 				{
-					ServerListScreen.LoadIP();
+					ConnectToServer();
 				}
 			}
 			splashScrStat++;
-			if (splashScrStat >= 150 && !Session_ME.connecting)
+			if (connectionDeadline > 0f && Time.realtimeSinceStartup >= connectionDeadline)
 			{
+				connectionDeadline = 0f;
 				if (Session_ME.gI().isConnected())
 				{
-					ServerListScreen.loadScreen = true;
 					GameCanvas.serverScreen.switchToMe();
 				}
 				else
 				{
-					mSystem.onDisconnected();
+					ShowConnectionFailure();
 				}
 			}
+		}
+
+		private void ConnectToServer()
+		{
+			GameCanvas.endDlg();
+			connectionDeadline = Time.realtimeSinceStartup + 15f;
+			ServerListScreen.LoadIP();
+		}
+
+		internal void ShowConnectionFailure()
+		{
+			connectionDeadline = 0f;
+			Session_ME.gI().clearSendingMessage();
+			Session_ME.gI().close();
+			GameCanvas.msgdlg.setInfo(mResources.maychutathoacmatsong, null, new Command("Thử lại", ConnectToServer), null);
+			GameCanvas.msgdlg.show();
 		}
 
 		private void RequestServerConfig()
@@ -102,7 +122,7 @@ namespace Game1
 				g.fillRect(0, 0, GameCanvas.w, GameCanvas.h);
 				ModFunc.PaintLogoGif(g, GameCanvas.w / 2, GameCanvas.h / 2, 3);
 			}
-			if (nData != -1)
+			if (nData >= 0 && maxData > 0)
 			{
 				g.setColor(0);
 				g.fillRect(0, 0, GameCanvas.w, GameCanvas.h);
@@ -122,6 +142,10 @@ namespace Game1
 				if (!serverConfigLoaded)
 				{
 					mFont.tahoma_7b_white.drawString(g, "Đang tải cấu hình máy chủ", GameCanvas.hw, GameCanvas.hh + 20, 2);
+				}
+				else if (connectionDeadline > 0f)
+				{
+					mFont.tahoma_7b_white.drawString(g, mResources.CONNECTING, GameCanvas.hw, GameCanvas.hh + 20, 2);
 				}
 				if (ServerListScreen.cmdDeleteRMS != null)
 				{

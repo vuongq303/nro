@@ -596,17 +596,9 @@ public class SkillService {
                 if (mobTarget instanceof GauTuongCuop) {
                     timeHold = 5000;
                 }
-                EffectSkillService.gI().setUseTroi(player, System.currentTimeMillis(), timeHold);
-                if (plTarget != null && (!plTarget.playerSkill.prepareQCKK && !plTarget.playerSkill.prepareLaze && !plTarget.playerSkill.prepareTuSat)) {
-                    player.effectSkill.plAnTroi = plTarget;
-                    EffectSkillService.gI().sendEffectPlayer(player, plTarget, EffectSkillService.TURN_ON_EFFECT, EffectSkillService.HOLD_EFFECT);
-                    EffectSkillService.gI().setAnTroi(plTarget, player, System.currentTimeMillis(), timeHold);
-                }
-                if (mobTarget != null) {
-                    player.effectSkill.mobAnTroi = mobTarget;
-                    EffectSkillService.gI().sendEffectMob(player, mobTarget, EffectSkillService.TURN_ON_EFFECT, EffectSkillService.HOLD_EFFECT);
-                    mobTarget.effectSkill.setTroi(System.currentTimeMillis(), timeHold);
-                }
+                Player holdTarget = plTarget != null && !plTarget.playerSkill.prepareQCKK
+                        && !plTarget.playerSkill.prepareLaze && !plTarget.playerSkill.prepareTuSat ? plTarget : null;
+                EffectSkillService.gI().startPlayerHold(player, holdTarget, mobTarget, timeHold);
                 affterUseSkill(player, player.playerSkill.skillSelect.template.id);
                 break;
         }
@@ -783,6 +775,9 @@ public class SkillService {
                     if (!player.isBoss && !player.isPet && !Util.canDoWithTime(player.playerSkill.lastTimePrepareTuSat, 1500)) {
                         player.playerSkill.skillSelect.lastTimeUseThisSkill = System.currentTimeMillis();
                         player.playerSkill.prepareTuSat = false;
+                        if (player.isPl()) {
+                            Service.gI().sendTimeSkill(player, player.playerSkill.skillSelect);
+                        }
                         return;
                     }
                     if (player.isBoss || player.isPet) {
@@ -1292,11 +1287,15 @@ public class SkillService {
                 }
             }
         }
-        player.playerSkill.skillSelect.lastTimeUseThisSkill = System.currentTimeMillis() - 1;
-        int coolDown = player.playerSkill.skillSelect.getCooldown();
-        long lastTimeUseSkill = System.currentTimeMillis() - ((long) coolDown * subTimeParam / 100);
+        Skill selected = player.playerSkill.skillSelect;
+        long now = System.currentTimeMillis();
+        selected.lastTimeUseThisSkill = now - 1;
+        int coolDown = selected.getCooldown();
         if (subTimeParam != 0) {
-            EffectSkillService.gI().setIntrinsic(player, skillId, coolDown, lastTimeUseSkill);
+            EffectSkillService.gI().setIntrinsic(player, skillId, coolDown, now - ((long) coolDown * subTimeParam / 100));
+        }
+        if (player.isPl()) {
+            Service.gI().sendTimeSkill(player, selected);
         }
     }
 

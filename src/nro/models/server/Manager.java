@@ -194,7 +194,10 @@ public final class Manager {
     }
 
     private void initMap() {
-        int[][] tileTyleTop = readTileIndexTileType(ConstMap.TILE_TOP);
+        int[][] tileTyleTop = MapService.gI().readTileIndexTileType(ConstMap.TILE_TOP);
+        if (tileTyleTop == null) {
+            throw new IllegalStateException("Không đọc được dữ liệu tileset để khởi tạo bản đồ");
+        }
         for (MapTemplate mapTemp : MAP_TEMPLATES) {
             int[][] tileMap = readTileMap(mapTemp.id);
             int[] tileTop = tileTyleTop[mapTemp.tileId - 1];
@@ -1069,39 +1072,6 @@ public final class Manager {
         if ((value = properties.get("server.daoautoupdater")) != null) {
             DAO_AUTO_UPDATER = String.valueOf(value).equalsIgnoreCase("true");
         }
-    }
-
-    /**
-     * @param tileTypeFocus tile type: top, bot, left, right...
-     * @return [tileMapId][tileType]
-     */
-    private int[][] readTileIndexTileType(int tileTypeFocus) {
-        int[][] tileIndexTileType = null;
-        try {
-            DataInputStream dis = new DataInputStream(new FileInputStream("data/map/tile_set_info"));
-            int numTileMap = dis.readByte();
-            tileIndexTileType = new int[numTileMap][];
-            for (int i = 0; i < numTileMap; i++) {
-                int numTileOfMap = dis.readByte();
-                for (int j = 0; j < numTileOfMap; j++) {
-                    int tileType = dis.readInt();
-                    int numIndex = dis.readByte();
-                    if (tileType == tileTypeFocus) {
-                        tileIndexTileType[i] = new int[numIndex];
-                    }
-                    for (int k = 0; k < numIndex; k++) {
-                        int typeIndex = dis.readByte();
-                        if (tileType == tileTypeFocus) {
-                            tileIndexTileType[i][k] = typeIndex;
-
-                        }
-                    }
-                }
-            }
-        } catch (IOException e) {
-            Logger.logException(MapService.class, e);
-        }
-        return tileIndexTileType;
     }
 
     /**

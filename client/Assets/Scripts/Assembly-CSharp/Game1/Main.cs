@@ -1,5 +1,4 @@
 using System;
-using System.Net.NetworkInformation;
 using System.Threading;
 using UnityEngine;
 
@@ -9,12 +8,15 @@ namespace Game1
 	{
         private void Awake()
         {
-            if (main != null)
+            if (main != null && main != this)
             {
+                enabled = false;
                 Destroy(gameObject);
                 return;
             }
+            main = this;
             DontDestroyOnLoad(gameObject);
+            Application.lowMemory += OnLowMemory;
         }
         public static Main main;
 
@@ -74,19 +76,23 @@ namespace Game1
 
 		private bool isRun;
 
+		private bool appPaused;
+
+		private bool startupFailed;
+
+		private AsyncOperation pendingMemoryCleanup;
+
+		private bool memoryCleanupRequested;
+
+		private double nextMemoryCleanup;
+
 		public static int waitTick;
 
 		public static int f;
 
-		public static bool isResume;
-
 		public static bool isMiniApp = true;
 
-		public static bool isQuitApp;
-
 		private Vector2 lastMousePos;
-
-		public static int a = 1;
 
 		public static bool isCompactDevice = true;
 
@@ -96,21 +102,13 @@ namespace Game1
 			{
 				return;
 			}
-			if (Thread.CurrentThread.Name != "Main")
+			if (Thread.CurrentThread.Name == null)
 			{
 				Thread.CurrentThread.Name = "Main";
 			}
 			mainThreadName = Thread.CurrentThread.Name;
 			isPC = Application.platform != RuntimePlatform.Android && Application.platform != RuntimePlatform.IPhonePlayer;
 			isIPhone = (IphoneVersionApp = Application.platform == RuntimePlatform.IPhonePlayer || Application.platform == RuntimePlatform.Android);
-			if (isIPhone)
-			{
-				isPC = false;
-			}
-			if (isIPhone)
-			{
-				isPC = false;
-			}
 			started = true;
 			if (isPC && !isIPhone)
 			{
@@ -126,6 +124,9 @@ namespace Game1
 			}
 			else if (isIPhone)
 			{
+				Screen.autorotateToPortrait = false;
+				Screen.autorotateToPortraitUpsideDown = false;
+				Screen.orientation = ScreenOrientation.AutoRotation;
 				Screen.fullScreen = true;
 				GameCanvas.isTouch = true;
 			}
@@ -151,7 +152,7 @@ namespace Game1
 
 		private void Update()
 		{
-			if (GameMidlet.gameCanvas == null)
+			if (appPaused || !isRun || GameMidlet.gameCanvas == null)
 			{
 				return;
 			}
@@ -166,17 +167,29 @@ namespace Game1
 				timefps = mSystem.currentTimeMillis();
 			}
 			fps++;
-			if (count >= 10)
-			{
-				updatePointerInput();
-			}
 			Session_ME.update();
 			Session_ME2.update();
+			updatePointerInput();
+			if (memoryCleanupRequested && Time.realtimeSinceStartupAsDouble >= nextMemoryCleanup
+				&& GameCanvas.currentScreen is GameScr && !Char.isLoadingMap && !GameCanvas.isLoading)
+			{
+				OnLowMemory();
+			}
 		}
 
 		private void OnGUI()
 		{
-			if (count < 10)
+			if (appPaused)
+			{
+				return;
+			}
+			if (startupFailed)
+			{
+				GUI.Box(new Rect(0, Screen.height / 2f - 24f, Screen.width, 48f),
+					"Không thể khởi động trò chơi. Vui lòng mở lại ứng dụng.");
+				return;
+			}
+			if (!isRun)
 			{
 				return;
 			}
@@ -198,24 +211,12 @@ namespace Game1
 		{
 			if (!isRun)
 			{
-				Screen.orientation = ScreenOrientation.AutoRotation;
 				Application.runInBackground = true;
 				base.useGUILayout = false;
-				isCompactDevice = detectCompactDevice();
-				if (main == null)
-				{
-					main = this;
-				}
-				isRun = true;
+				bool isApplePhone = Application.platform == RuntimePlatform.IPhonePlayer;
+				isCompactDevice = !isApplePhone || detectCompactDevice();
 				ScaleGUI.initScaleGUI();
-				if (isPC)
-				{
-					IMEI = SystemInfo.deviceUniqueIdentifier;
-				}
-				else
-				{
-					IMEI = GetMacAddress();
-				}
+				IMEI = SystemInfo.deviceUniqueIdentifier;
 				if (isPC && !isIPhone)
 				{
 					Screen.fullScreen = false;
@@ -236,11 +237,11 @@ namespace Game1
 				{
 					typeClient = 4;
 				}
-				if (iPhoneSettings.generation == iPhoneGeneration.iPodTouch4Gen)
+				if (isApplePhone && iPhoneSettings.generation == iPhoneGeneration.iPodTouch4Gen)
 				{
 					isIpod = true;
 				}
-				if (iPhoneSettings.generation == iPhoneGeneration.iPhone4)
+				if (isApplePhone && iPhoneSettings.generation == iPhoneGeneration.iPhone4)
 				{
 					isIphone4 = true;
 				}
@@ -256,26 +257,13 @@ namespace Game1
 				Key.mapKeyPC();
 				SoundMn.gI().loadSound(TileMap.mapID);
 				g.CreateLineMaterial();
+				nextMemoryCleanup = Time.realtimeSinceStartupAsDouble + 60;
+				isRun = true;
 			}
 		}
 
 		public static void setBackupIcloud(string path)
 		{
-		}
-
-		public string GetMacAddress()
-		{
-			_ = string.Empty;
-			NetworkInterface[] allNetworkInterfaces = NetworkInterface.GetAllNetworkInterfaces();
-			for (int i = 0; i < allNetworkInterfaces.Length; i++)
-			{
-				PhysicalAddress physicalAddress = allNetworkInterfaces[i].GetPhysicalAddress();
-				if (physicalAddress.ToString() != string.Empty)
-				{
-					return physicalAddress.ToString();
-				}
-			}
-			return string.Empty;
 		}
 
 		public void doClearRMS()
@@ -289,16 +277,21 @@ namespace Game1
 
 		public static void closeKeyBoard()
 		{
-			if (TouchScreenKeyboard.visible)
+			TouchScreenKeyboard keyboard = TField.kb;
+			TField.kb = null;
+			if (keyboard != null)
 			{
-				TField.kb.active = false;
-				TField.kb = null;
+				keyboard.active = false;
 			}
 		}
 
 		
 		private void FixedUpdate()
 		{
+			if (appPaused || startupFailed)
+			{
+				return;
+			}
 			Rms.update();
 			count++;
 			if (count >= 10)
@@ -314,7 +307,19 @@ namespace Game1
 					timeup = mSystem.currentTimeMillis();
 				}
 				up++;
-				setsizeChange();
+				if (!isRun)
+				{
+					try
+					{
+						setsizeChange();
+					}
+					catch (Exception exception)
+					{
+						startupFailed = true;
+						Debug.LogException(exception);
+						return;
+					}
+				}
 				ipKeyboard.update();
 				if (GameMidlet.gameCanvas != null)
 				{
@@ -326,10 +331,6 @@ namespace Game1
 				if (f > 8)
 				{
 					f = 0;
-				}
-				if (!isPC)
-				{
-					_ = 1 / a;
 				}
 			}
 		}
@@ -363,7 +364,7 @@ namespace Game1
 			}
 			if (isPC)
 			{
-				canvas.scrollMouse((int)(Input.GetAxis("Mouse ScrollWheel") * 10f));
+				canvas.scrollMouse((int)(Input.mouseScrollDelta.y * 10f));
 				canvas.pointerMouse(x, y - mGraphics.addYWhenOpenKeyBoard);
 			}
 		}
@@ -374,12 +375,13 @@ namespace Game1
 			{
 				return;
 			}
-			if (Input.anyKeyDown && Event.current.type == EventType.KeyDown)
+			Event inputEvent = Event.current;
+			if (inputEvent.type == EventType.KeyDown)
 			{
-				int num = MyKeyMap.map(Event.current.keyCode);
-				if (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift))
+				int num = MyKeyMap.map(inputEvent.keyCode);
+				if (inputEvent.shift)
 				{
-					switch (Event.current.keyCode)
+					switch (inputEvent.keyCode)
 					{
 					case KeyCode.Alpha2:
 						num = 64;
@@ -394,9 +396,9 @@ namespace Game1
 					GameMidlet.gameCanvas.keyPressedz(num);
 				}
 			}
-			if (Event.current.type == EventType.KeyUp)
+			if (inputEvent.type == EventType.KeyUp)
 			{
-				int num2 = MyKeyMap.map(Event.current.keyCode);
+				int num2 = MyKeyMap.map(inputEvent.keyCode);
 				if (num2 != 0)
 				{
 					GameMidlet.gameCanvas.keyReleasedz(num2);
@@ -407,49 +409,74 @@ namespace Game1
 		private void OnApplicationQuit()
 		{
 			GameCanvas.bRun = false;
+			if (isRun)
+			{
+				ModFunc.GI().StopSessionAutomation();
+				CrackBallScr.isAutoCrackBall = false;
+			}
 			Session_ME.gI().close();
 			Session_ME2.gI().close();
-			if (isPC)
+		}
+
+		private void OnDestroy()
+		{
+			if (main == this)
 			{
-				Application.Quit();
+				Application.lowMemory -= OnLowMemory;
+			}
+		}
+
+		private void OnLowMemory()
+		{
+			if (isRun && (pendingMemoryCleanup == null || pendingMemoryCleanup.isDone))
+			{
+				pendingMemoryCleanup = Resources.UnloadUnusedAssets();
+				nextMemoryCleanup = Time.realtimeSinceStartupAsDouble + 60;
+				memoryCleanupRequested = false;
+			}
+		}
+
+		internal void RequestMemoryCleanup()
+		{
+			memoryCleanupRequested = true;
+		}
+
+		private void OnApplicationFocus(bool focused)
+		{
+			if (isPC && !focused)
+			{
+				resetInput();
 			}
 		}
 
 		private void OnApplicationPause(bool paused)
 		{
-			isResume = false;
+			if (!isIPhone || appPaused == paused)
+			{
+				return;
+			}
+			appPaused = paused;
+			resetInput();
 			if (paused)
 			{
-				if (GameCanvas.isWaiting())
-				{
-					isQuitApp = true;
-				}
+				GameCanvas.closeKeyBoard();
 			}
-			else
+			else if (GameMidlet.gameCanvas != null)
 			{
-				isResume = true;
+				GameMidlet.gameCanvas.restartLoadingTimeout();
 			}
-			if (TouchScreenKeyboard.visible)
-			{
-				TField.kb.active = false;
-				TField.kb = null;
-			}
-			if (isQuitApp)
-			{
-				Application.Quit();
-			}
+		}
+
+		private static void resetInput()
+		{
+			GameCanvas.clearAllPointerEvent();
+			GameCanvas.clearKeyHold();
+			GameCanvas.clearKeyPressed();
 		}
 
 		public static void exit()
 		{
-			if (isPC)
-			{
-				main.OnApplicationQuit();
-			}
-			else
-			{
-				a = 0;
-			}
+			Application.Quit();
 		}
 
 		public static bool detectCompactDevice()

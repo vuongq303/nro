@@ -236,8 +236,7 @@ namespace Game1
 
 		public static void gcc()
 		{
-			Resources.UnloadUnusedAssets();
-			GC.Collect();
+			Main.main?.RequestMemoryCleanup();
 		}
 
 		public static void onConnectOK()

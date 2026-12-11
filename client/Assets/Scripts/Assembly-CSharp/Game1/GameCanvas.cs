@@ -297,7 +297,13 @@ namespace Game1
 
 		public int longTime;
 
-		public static long timeBreakLoading;
+		private const double LoadingTimeoutSeconds = 30;
+
+		private double loadingDeadline = -1;
+
+		private double nextUpdateErrorLog;
+
+		private double nextPaintErrorLog;
 
 		private static string thongBaoTest;
 
@@ -374,10 +380,6 @@ namespace Game1
 		public static ServerScr serverScr;
 
 		public bool resetToLoginScr;
-
-		public static long TIMEOUT;
-
-		public static int timeLoading = 15;
 
 		public static string acc;
 
@@ -666,8 +668,16 @@ namespace Game1
 					Hint.update();
 					SoundMn.gI().update();
 				}
+			}
+			catch (Exception exception)
+			{
+				logFrameError(exception, ref nextUpdateErrorLog);
+			}
+			try
+			{
 				Timer.update();
 				InfoDlg.update();
+				Controller.gI().updatePendingMapLoad();
 				if (resetToLoginScr)
 				{
 					resetToLoginScr = false;
@@ -731,20 +741,13 @@ namespace Game1
 					}
 					Controller.isConnectionFail = false;
 				}
-				if (Main.isResume)
-				{
-					Main.isResume = false;
-					if (currentDialog != null && currentDialog.left != null && currentDialog.left.actionListener != null)
-					{
-						currentDialog.left.performAction();
-					}
-				}
+				updateLoadingTimeout();
 				if (currentScreen == null || !(currentScreen is GameScr))
 				{
 					return;
 				}
 				xThongBaoTranslate += dir_ * 2;
-				if (xThongBaoTranslate - Panel.imgNew.getWidth() <= 60)
+				if (xThongBaoTranslate - mGraphics.getImageWidth(Panel.imgNew) <= 60)
 				{
 					dir_ = 0;
 					tickWaitThongBao++;
@@ -755,8 +758,59 @@ namespace Game1
 					}
 				}
 			}
-			catch (Exception)
+			catch (Exception exception)
 			{
+				logFrameError(exception, ref nextUpdateErrorLog);
+			}
+		}
+
+		private static void logFrameError(Exception exception, ref double nextLog)
+		{
+			double now = Time.realtimeSinceStartupAsDouble;
+			if (now >= nextLog)
+			{
+				nextLog = now + 5;
+				Debug.LogException(exception);
+			}
+		}
+
+		internal void restartLoadingTimeout()
+		{
+			loadingDeadline = -1;
+			Controller.gI().restartPendingMapDeadline();
+			if (ServerListScreen.isGetData)
+			{
+				serverScreen?.RefreshResourceDeadline();
+			}
+		}
+
+		private static bool isWaitingForMapOrLogin()
+		{
+			return Char.isLoadingMap || LoginScr.isContinueToLogin || ServerListScreen.waitToLogin || ServerListScreen.isWait;
+		}
+
+		private void updateLoadingTimeout()
+		{
+			bool loginDialog = (currentScreen is LoginScr || currentScreen is ServerListScreen
+				|| currentScreen is ChooseCharScr || currentScreen is CreateCharScr)
+				&& msgdlg != null && currentDialog == msgdlg && msgdlg.isWait;
+			bool waitingForWaypoint = currentScreen is GameScr && Char.ischangingMap;
+			if (currentScreen == null || currentScreen is SplashScr || ServerListScreen.isGetData
+				|| LoginScr.timeLogin > 0 || (!isWaitingForMapOrLogin() && !loginDialog && !waitingForWaypoint))
+			{
+				loadingDeadline = -1;
+				return;
+			}
+			double now = Time.realtimeSinceStartupAsDouble;
+			if (loadingDeadline < 0)
+			{
+				loadingDeadline = now + LoadingTimeoutSeconds;
+				return;
+			}
+			if (now >= loadingDeadline)
+			{
+				doResetToLoginScr((mScreen)serverScreen ?? loginScr);
+				startOKDlg("Máy chủ phản hồi quá lâu. Vui lòng thử đăng nhập lại.");
 			}
 		}
 
@@ -786,6 +840,16 @@ namespace Game1
 
 		public void onDisconnected()
 		{
+			if (currentScreen is SplashScr splash)
+			{
+				splash.ShowConnectionFailure();
+				return;
+			}
+			if (serverScreen != null && currentScreen == serverScreen && ServerListScreen.isGetData)
+			{
+				serverScreen.cancel();
+				return;
+			}
 			if (Controller.isConnectionFail)
 			{
 				Controller.isConnectionFail = false;
@@ -795,13 +859,6 @@ namespace Game1
 			Session_ME2.gI().clearSendingMessage();
 			Session_ME.gI().close();
 			Session_ME2.gI().close();
-			if (Controller.isLoadingData)
-			{
-				instance.resetToLoginScrz();
-				startOK(mResources.pls_restart_game_error, 8885, null);
-				Controller.isDisconnected = false;
-				return;
-			}
 			if (currentScreen != serverScreen)
 			{
 				startOKDlg(mResources.maychutathoacmatsong);
@@ -822,20 +879,19 @@ namespace Game1
 
 		public void onConnectionFail()
 		{
-			if (currentScreen == SplashScr.instance)
+			if (serverScreen != null && currentScreen == serverScreen && ServerListScreen.isGetData)
 			{
-				startOK(mResources.pls_restart_game_error, 8885, null);
+				serverScreen.cancel();
+				return;
+			}
+			if (currentScreen is SplashScr splash)
+			{
+				splash.ShowConnectionFailure();
 				return;
 			}
 			Session_ME.gI().clearSendingMessage();
 			Session_ME2.gI().clearSendingMessage();
 			ServerListScreen.isWait = false;
-			if (Controller.isLoadingData)
-			{
-				startOK(mResources.pls_restart_game_error, 8885, null);
-				Controller.isConnectionFail = false;
-				return;
-			}
 			isResume = true;
 			LoginScr.isContinueToLogin = false;
 			if (loginScr != null)
@@ -863,15 +919,6 @@ namespace Game1
 				ServerListScreen.testConnect = 0;
 			}
 			mSystem.endKey();
-		}
-
-		public static bool isWaiting()
-		{
-			if (!InfoDlg.isShow && (msgdlg == null || !msgdlg.info.Equals(mResources.PLEASEWAIT)) && !Char.isLoadingMap)
-			{
-				return LoginScr.isContinueToLogin;
-			}
-			return true;
 		}
 
 		public static void connect()
@@ -916,10 +963,23 @@ namespace Game1
 		public void doResetToLoginScr(mScreen screen)
 		{
 			ModFunc.GI().StopSessionAutomation();
+			ControlEffectTimer.Reset();
+			loadingDeadline = -1;
+			isLoading = false;
+			Char.isLoadingMap = false;
+			Char.ischangingMap = false;
+			Char.isLockKey = false;
+			LoginScr.isContinueToLogin = false;
+			ServerListScreen.isWait = ServerListScreen.waitToLogin = false;
+			if (currentScreen is CrackBallScr wheel)
+			{
+				wheel.stopAutoCrackBall();
+			}
+			Session_ME.gI().close();
+			Session_ME2.gI().close();
 			try
 			{
 				SoundMn.gI().stopAll();
-				LoginScr.isContinueToLogin = false;
 				TileMap.lastType = (TileMap.bgType = 0);
 				Char.clearMyChar();
 				GameScr.clearGameScr();
@@ -958,14 +1018,12 @@ namespace Game1
 				{
 					SmallImage.clearHastable();
 				}
-				Session_ME.gI().close();
-				Session_ME2.gI().close();
-				screen.switchToMe();
 			}
 			catch (Exception ex)
 			{
-				Cout.println("Loi tai doResetToLoginScr " + ex.ToString());
+				logFrameError(ex, ref nextUpdateErrorLog);
 			}
+			screen?.switchToMe();
 			ServerListScreen.isAutoConect = true;
 			ServerListScreen.countDieConnect = 0;
 			ServerListScreen.testConnect = -1;
@@ -996,6 +1054,10 @@ namespace Game1
 			try
 			{
 				int num = layer - 1;
+				if (imgBG == null || num < 0 || num >= imgBG.Length)
+				{
+					return;
+				}
 				if (num == imgBG.Length - 1 && (GameScr.gI().isRongThanXuatHien || GameScr.gI().isFireWorks))
 				{
 					g.setColor(GameScr.gI().mautroi);
@@ -1012,7 +1074,7 @@ namespace Game1
 				}
 				else
 				{
-					if (imgBG == null || imgBG[num] == null)
+					if (imgBG[num] == null || bgW[num] <= 0)
 					{
 						return;
 					}
@@ -1074,9 +1136,10 @@ namespace Game1
 						}
 						if (layer == 3 && TileMap.mapID == 1)
 						{
-							for (int k = 0; k < TileMap.pxh / mGraphics.getImageHeight(imgCaycot); k++)
+							int treeHeight = mGraphics.getImageHeight(imgCaycot);
+							for (int y = 0; treeHeight > 0 && y < TileMap.pxh; y += treeHeight)
 							{
-								g.drawImage(imgCaycot, -(GameScr.cmx >> layerSpeed[2]) + 300, k * mGraphics.getImageHeight(imgCaycot) - (cmy >> 3), 0);
+								g.drawImage(imgCaycot, -(GameScr.cmx >> layerSpeed[2]) + 300, y - (cmy >> 3), 0);
 							}
 						}
 					}
@@ -1497,6 +1560,17 @@ namespace Game1
 			}
 		}
 
+		private static void releaseBackgroundLayers(Image[] layers)
+		{
+			if (layers != null)
+			{
+				foreach (Image layer in layers)
+				{
+					layer?.releaseOwnedTexture();
+				}
+			}
+		}
+
 		public static void loadBG(int typeBG)
 		{
 			try
@@ -1512,7 +1586,7 @@ namespace Game1
 				}
 				BackgroudEffect.clearImage();
 				randomRaintEff(typeBG);
-				if ((TileMap.lastBgID == typeBG && TileMap.lastType == TileMap.bgType) || typeBG == -1)
+				if (typeBG < 0 || (TileMap.lastBgID == typeBG && TileMap.lastType == TileMap.bgType))
 				{
 					return;
 				}
@@ -1525,10 +1599,20 @@ namespace Game1
 				typeBg = typeBG;
 				isBoltEff = false;
 				GameScr.firstY = GameScr.cmy;
+				releaseBackgroundLayers(imgBG);
+				releaseBackgroundLayers(imgSunSpec);
+				imgCloud?.releaseOwnedTexture();
+				imgSun?.releaseOwnedTexture();
+				imgSun2?.releaseOwnedTexture();
+				imgCaycot?.releaseOwnedTexture();
+				tam?.releaseOwnedTexture();
 				imgBG = null;
+				imgSunSpec = null;
 				imgCloud = null;
 				imgSun = null;
+				imgSun2 = null;
 				imgCaycot = null;
+				tam = null;
 				GameScr.firstY = -1;
 				switch (typeBg)
 				{
@@ -1618,6 +1702,7 @@ namespace Game1
 				}
 				else
 				{
+					Image sky = null;
 					try
 					{
 						string path = "/bg/b" + typeBg + 3 + ".png";
@@ -1626,13 +1711,17 @@ namespace Game1
 							path = "/bg/b" + typeBg + 3 + "-" + TileMap.bgType + ".png";
 						}
 						int[] data = new int[1];
-						Image image = loadImageRMS(path);
-						image.getRGB(ref data, 0, 1, mGraphics.getRealImageWidth(image) / 2, 0, 1, 1);
+						sky = loadImageRMS(path);
+						sky.getRGB(ref data, 0, 1, mGraphics.getRealImageWidth(sky) / 2, 0, 1, 1);
 						skyColor = data[0];
 					}
 					catch (Exception)
 					{
 						skyColor = StaticObj.SKYCOLOR[StaticObj.SKYCOLOR.Length - 1];
+					}
+					finally
+					{
+						sky?.releaseOwnedTexture();
 					}
 				}
 				colorTop = new int[StaticObj.SKYCOLOR.Length];
@@ -1654,12 +1743,13 @@ namespace Game1
 				colorTop = new int[nBg];
 				if (TileMap.bgType == 100)
 				{
-					imgBG[0] = loadImageRMS("/bg/b100.png");
-					imgBG[1] = loadImageRMS("/bg/b100.png");
-					imgBG[2] = loadImageRMS("/bg/b82-1.png");
-					imgBG[3] = loadImageRMS("/bg/b93.png");
+					string[] paths = { "/bg/b100.png", "/bg/b100.png", "/bg/b82-1.png", "/bg/b93.png" };
 					for (int j = 0; j < nBg; j++)
 					{
+						if (j < paths.Length)
+						{
+							imgBG[j] = loadImageRMS(paths[j]);
+						}
 						if (imgBG[j] != null)
 						{
 							int[] data2 = new int[1];
@@ -1718,7 +1808,6 @@ namespace Game1
 					GameScr.gW / 2 - 120
 				};
 				cloudY = new int[5] { 130, 100, 150, 140, 80 };
-				imgSunSpec = null;
 				if (typeBg != 0)
 				{
 					if (typeBg == 2)
@@ -2342,38 +2431,9 @@ namespace Game1
 						effect.paint(g);
 					}
 				}
-				if (Char.isLoadingMap || LoginScr.isContinueToLogin || ServerListScreen.waitToLogin || ServerListScreen.isWait)
+				if (isWaitingForMapOrLogin())
 				{
 					paintChangeMap(g);
-					if (timeLoading > 0 && LoginScr.timeLogin <= 0)
-					{
-						startWaitDlg();
-						if (mSystem.currentTimeMillis() - TIMEOUT >= 1000)
-						{
-							timeLoading--;
-							Res.outz("[COUNT] == " + timeLoading);
-							if (timeLoading == 0)
-							{
-								timeLoading = 15;
-							}
-							TIMEOUT = mSystem.currentTimeMillis();
-						}
-					}
-					if (mSystem.currentTimeMillis() > timeBreakLoading)
-					{
-						timeBreakLoading = mSystem.currentTimeMillis() + 30000;
-						if (currentScreen != null)
-						{
-							if (currentScreen is GameScr)
-							{
-								GameScr.gI().switchToMe();
-							}
-							else if (!(currentScreen is SplashScr) && currentScreen is LoginScr)
-							{
-								gI().resetToLoginScrz();
-							}
-						}
-					}
 				}
 				debug("PE", 1);
 				resetTrans(g);
@@ -2388,8 +2448,9 @@ namespace Game1
 					g.setClip(0, 0, w, h);
 				}
             }
-			catch (Exception)
+			catch (Exception exception)
 			{
+				logFrameError(exception, ref nextPaintErrorLog);
 			}
 		}
 
@@ -2577,14 +2638,16 @@ namespace Game1
 
 		public static void resizeImage(Image img)
 		{
-			int num = img.w / 4;
-			int num2 = img.h / 4;
-			int targetX = num * mGraphics.zoomLevel;
-			int targetY = num2 * mGraphics.zoomLevel;
-			img.texture = Resize(img.texture, targetX, targetY);
-			img.w = img.texture.width;
-			img.h = img.texture.height;
-			Image.setTextureQuality(img.texture);
+			if (img?.texture == null || img.w <= 0 || img.h <= 0)
+			{
+				return;
+			}
+			int targetX = System.Math.Max(1, img.w * mGraphics.zoomLevel / 4);
+			int targetY = System.Math.Max(1, img.h * mGraphics.zoomLevel / 4);
+			if (targetX != img.w || targetY != img.h)
+			{
+				img.replaceOwnedTexture(Resize(img.texture, targetX, targetY));
+			}
 		}
 
 		public static string cutPng(string str)
@@ -3017,8 +3080,14 @@ namespace Game1
 			isPointerDown = false;
 			isPointerJustDown = false;
 			isPointerJustRelease = false;
-			GameScr.gI().lastSingleClick = 0L;
-			GameScr.gI().isPointerDowning = false;
+			isPointerMove = false;
+			keyAsciiPress = 0;
+			mScreen.keyTouch = -1;
+			if (GameScr.instance != null)
+			{
+				GameScr.instance.lastSingleClick = 0L;
+				GameScr.instance.isPointerDowning = false;
+			}
 		}
 	}
 }

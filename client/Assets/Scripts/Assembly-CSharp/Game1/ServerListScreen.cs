@@ -61,7 +61,11 @@ namespace Game1
 
 		public static Command cmdDownload;
 
-		private Command cmdStart;
+		private const float ResourceTimeoutSeconds = 30f;
+
+		private float resourceDeadline;
+
+		private bool resourceRequestSent;
 
 		public string dataSize;
 
@@ -129,6 +133,7 @@ namespace Game1
 				nCmdPlay = 1;
 			}
 			cmd = new Command[(Main.isIPhone || mGraphics.zoomLevel <= 4) ? (4 + nCmdPlay) : (3 + nCmdPlay)];
+			selected = Mathf.Clamp(selected, 0, cmd.Length - 1);
 			int num = GameCanvas.hh - 15 * cmd.Length + 28;
 			for (int i = 0; i < cmd.Length; i++)
 			{
@@ -352,6 +357,20 @@ namespace Game1
 
 		public override void update()
 		{
+			if (isGetData)
+			{
+				if (Time.realtimeSinceStartup >= resourceDeadline)
+				{
+					ResourceDownloadFailed();
+					return;
+				}
+				if (!resourceRequestSent && testConnect == 2 && Session_ME.gI().isConnected())
+				{
+					resourceRequestSent = true;
+					Service.gI().updateData();
+					Service.gI().getResource(1, null);
+				}
+			}
 			if (ModFunc.AutoLogin())
 			{
 				return;
@@ -407,10 +426,6 @@ namespace Game1
 				}
 			}
 			GameScr.cmx++;
-			if (!loadScreen && (bigOk || percent == 100))
-			{
-				cmdDownload = null;
-			}
 			base.update();
 			if (Char.isLoadingMap || !loadScreen || !isAutoConect || GameCanvas.currentScreen != this || testConnect == 2)
 			{
@@ -498,24 +513,14 @@ namespace Game1
 			{
 				if (GameCanvas.keyPressed[8])
 				{
-					int num = ((mGraphics.zoomLevel <= 1) ? 4 : 2);
 					GameCanvas.keyPressed[8] = false;
-					selected++;
-					if (selected > num)
-					{
-						selected = 0;
-					}
+					selected = (selected + 1) % cmd.Length;
 					processInput();
 				}
 				if (GameCanvas.keyPressed[2])
 				{
-					int num2 = ((mGraphics.zoomLevel <= 1) ? 4 : 2);
 					GameCanvas.keyPressed[2] = false;
-					selected--;
-					if (selected < 0)
-					{
-						selected = num2;
-					}
+					selected = (selected + cmd.Length - 1) % cmd.Length;
 					processInput();
 				}
 			}
@@ -534,14 +539,19 @@ namespace Game1
 
 		public override void switchToMe()
 		{
+			int cachedVersion = GetCachedResourceVersion();
+			if (!loadScreen && cachedVersion < 0)
+			{
+				ShowResourceScreen();
+				return;
+			}
 			EffectManager.remove();
 			GameScr.cmy = 0;
 			GameScr.cmx = 0;
 			initCommand();
 			isWait = false;
 			GameCanvas.loginScr = null;
-			string text = Rms.loadRMSString("ResVersion");
-			if (((text == null || !(text != string.Empty)) ? (-1) : int.Parse(text)) > 0)
+			if (cachedVersion >= 0)
 			{
 				loadScreen = true;
 				GameCanvas.loadBG(1);
@@ -561,13 +571,18 @@ namespace Game1
 
 		public void switchToMe2()
 		{
+			int cachedVersion = GetCachedResourceVersion();
+			if (!loadScreen && cachedVersion < 0)
+			{
+				ShowResourceScreen();
+				return;
+			}
 			GameScr.cmy = 0;
 			GameScr.cmx = 0;
 			initCommand();
 			isWait = false;
 			GameCanvas.loginScr = null;
-			string text = Rms.loadRMSString("ResVersion");
-			if (((text == null || !(text != string.Empty)) ? (-1) : int.Parse(text)) > 0)
+			if (cachedVersion >= 0)
 			{
 				loadScreen = true;
 				GameCanvas.loadBG(1);
@@ -586,17 +601,28 @@ namespace Game1
 
 		public void cancel()
 		{
-			if (GameCanvas.serverScreen == null)
-			{
-				GameCanvas.serverScreen = new ServerListScreen();
-			}
-			demPercent = 0;
-			percent = 0;
-			stopDownload = true;
-			GameCanvas.serverScreen.show2();
-			isGetData = false;
-			cmdDownload.isFocus = true;
-			center = new Command(string.Empty, this, 2, null);
+			Controller.isLoadingData = false;
+			Session_ME.gI().clearSendingMessage();
+			Session_ME2.gI().clearSendingMessage();
+			Session_ME.gI().close();
+			Session_ME2.gI().close();
+			ShowResourceScreen();
+		}
+
+		internal void ResourceDownloadFailed()
+		{
+			cancel();
+			GameCanvas.startOKDlg("Tải dữ liệu game bị gián đoạn. Hãy kiểm tra kết nối rồi bấm Tải dữ liệu để thử lại.");
+		}
+
+		internal static int GetCachedResourceVersion()
+		{
+			return int.TryParse(Rms.loadRMSString("ResVersion"), out int version) && version >= 0 ? version : -1;
+		}
+
+		internal void RefreshResourceDeadline()
+		{
+			resourceDeadline = Time.realtimeSinceStartup + ResourceTimeoutSeconds;
 		}
 
 		public void perform(int idAction, object p)
@@ -604,7 +630,6 @@ namespace Game1
 			switch (idAction)
 			{
 			case 1:
-			case 4:
 				Session_ME.gI().close();
 				isAutoConect = false;
 				countDieConnect = 0;
@@ -614,11 +639,18 @@ namespace Game1
 				Rms.clearAll();
 				switchToMe();
 				return;
+			case 4:
+				cancel();
+				return;
 			case 2:
+				if (isGetData)
+				{
+					return;
+				}
 				stopDownload = false;
 				cmdDownload = new Command(mResources.huy, this, 4, null);
 				cmdDownload.x = GameCanvas.w / 2 - mScreen.cmdW / 2;
-				cmdDownload.y = GameCanvas.hh + 65;
+				cmdDownload.y = Mathf.Min(GameCanvas.hh + 65, GameCanvas.h - mScreen.cmdH);
 				right = null;
 				if (!GameCanvas.isTouch)
 				{
@@ -626,17 +658,10 @@ namespace Game1
 					cmdDownload.y = GameCanvas.h - mScreen.cmdH - 1;
 				}
 				center = new Command(string.Empty, this, 4, null);
-				if (!isGetData)
-				{
-					Service.gI().updateData();
-					Service.gI().getResource(1, null);
-					if (!GameCanvas.isTouch)
-					{
-						cmdDownload.isFocus = true;
-						center = new Command(string.Empty, this, 4, null);
-					}
-					isGetData = true;
-				}
+				cmdDownload.isFocus = !GameCanvas.isTouch;
+				isGetData = true;
+				RefreshResourceDeadline();
+				GameCanvas.connect();
 				return;
 			case 3:
 			{
@@ -825,7 +850,7 @@ namespace Game1
 				{
 					cmdDownload.y = GameCanvas.h - 26;
 				}
-				cmdDownload.performAction();
+				center = new Command(string.Empty, this, 2, null);
 			}
 			if (!GameCanvas.isTouch)
 			{
@@ -836,6 +861,17 @@ namespace Game1
 
 		public void show2()
 		{
+			if (GameCanvas.currentScreen == this && isGetData)
+			{
+				return;
+			}
+			ShowResourceScreen();
+			perform(2, null);
+		}
+
+		private void ShowResourceScreen()
+		{
+			GameCanvas.endDlg();
 			GameScr.cmx = 0;
 			GameScr.cmy = 0;
 			initCommand();
@@ -843,9 +879,15 @@ namespace Game1
 			percent = 0;
 			bigOk = false;
 			isGetData = false;
+			stopDownload = true;
+			resourceRequestSent = false;
+			resourceDeadline = 0f;
+			flagServer = 0;
 			p = 0;
 			demPercent = 0;
+			nBig = -1;
 			strWait = mResources.PLEASEWAIT;
+			GameCanvas.isLoading = false;
 			Char.isLoadingMap = false;
 			init();
 			base.switchToMe();

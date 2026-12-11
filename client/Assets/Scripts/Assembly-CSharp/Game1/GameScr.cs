@@ -1447,6 +1447,11 @@ namespace Game1
 			}
 		}
 
+		internal static SkillPaint findSkillAnimation(int id)
+		{
+			return sks != null && (uint)id < (uint)sks.Length ? sks[id] : null;
+		}
+
 		public void readSkill()
 		{
 			DataInputStream dataInputStream = null;
@@ -3495,16 +3500,13 @@ namespace Game1
 			}
 			if (GameCanvas.gameTick % 5 == 0 && auto > 0 && Char.myCharz().currentMovePoint == null)
 			{
-				if (Char.myCharz().myskill != null && (Char.myCharz().myskill.template.isUseAlone() || Char.myCharz().myskill.paintCanNotUseSkill))
+				Skill selected = Char.myCharz().myskill;
+				if (selected?.template == null || selected.template.isUseAlone() || selected.isOnCooldown())
 				{
 					return;
 				}
 				if ((Char.myCharz().mobFocus != null && Char.myCharz().mobFocus.status != 1 && Char.myCharz().mobFocus.status != 0 && Char.myCharz().charFocus == null) || (Char.myCharz().charFocus != null && Char.myCharz().isMeCanAttackOtherPlayer(Char.myCharz().charFocus)))
 				{
-					if (Char.myCharz().myskill.paintCanNotUseSkill)
-					{
-						return;
-					}
 					doFire(isFireByShortCut: false, skipWaypoint: true);
 				}
 			}
@@ -3659,7 +3661,7 @@ namespace Game1
 			{
 				for (int l = 0; l < onScreenSkill.Length; l++)
 				{
-					if (onScreenSkill[l] == null || onScreenSkill[l].paintCanNotUseSkill || onScreenSkill[l].template.id == 10 || onScreenSkill[l].template.id == 11 || onScreenSkill[l].template.id == 14 || onScreenSkill[l].template.id == 23 || onScreenSkill[l].template.id == 7 || Char.myCharz().skillInfoPaint() != null || onScreenSkill[l].template.isSkillSpec())
+					if (onScreenSkill[l] == null || onScreenSkill[l].isOnCooldown() || onScreenSkill[l].template.id == 10 || onScreenSkill[l].template.id == 11 || onScreenSkill[l].template.id == 14 || onScreenSkill[l].template.id == 23 || onScreenSkill[l].template.id == 7 || Char.myCharz().skillInfoPaint() != null || onScreenSkill[l].template.isSkillSpec())
 					{
 						continue;
 					}
@@ -3685,7 +3687,7 @@ namespace Game1
 			}
 			for (int m = 0; m < keySkill.Length; m++)
 			{
-				if (keySkill[m] == null || keySkill[m].paintCanNotUseSkill || keySkill[m].template.id == 10 || keySkill[m].template.id == 11 || keySkill[m].template.id == 14 || keySkill[m].template.id == 23 || keySkill[m].template.id == 7 || Char.myCharz().skillInfoPaint() != null)
+				if (keySkill[m] == null || keySkill[m].isOnCooldown() || keySkill[m].template.id == 10 || keySkill[m].template.id == 11 || keySkill[m].template.id == 14 || keySkill[m].template.id == 23 || keySkill[m].template.id == 7 || Char.myCharz().skillInfoPaint() != null)
 				{
 					continue;
 				}
@@ -3754,7 +3756,7 @@ namespace Game1
 					else
 					{
 						bool flag = TileMap.tileTypeAt(Char.myCharz().cx, Char.myCharz().cy, 2);
-						Char.myCharz().setSkillPaint(sks[Char.myCharz().myskill.skillId], (!flag) ? 1 : 0);
+						Char.myCharz().setSkillPaint(findSkillAnimation(Char.myCharz().myskill.skillId), flag ? 0 : 1);
 						if (flag)
 						{
 							Char.myCharz().delayFall = 20;
@@ -3830,7 +3832,8 @@ namespace Game1
 
 		public void doSelectSkill(Skill skill, bool isShortcut)
 		{
-			if (Char.myCharz().isCreateDark || isCharging() || Char.myCharz().taskMaint.taskId <= 1 || ModFunc.isShowMenuChat)
+			if (skill?.template == null || Char.myCharz().isCreateDark || isCharging()
+				|| Char.myCharz().taskMaint.taskId <= 1 || ModFunc.isShowMenuChat)
 			{
 				return;
 			}
@@ -3846,6 +3849,15 @@ namespace Game1
 			}
 			if (Char.myCharz().isUseSkillSpec())
 			{
+				if (!checkSkillValid(skill))
+				{
+					return;
+				}
+				if (skill.isOnCooldown())
+				{
+					skill.paintCanNotUseSkill = true;
+					return;
+				}
 				Char.myCharz().sendNewAttack(skill.template.id);
 				saveRMSCurrentSkill(skill.template.id);
 				lastSkill = skill;
@@ -3860,10 +3872,6 @@ namespace Game1
 				return;
 			}
 			selectedIndexSkill = -1;
-			if (skill == null)
-			{
-				return;
-			}
 			if (lastSkill != skill)
 			{
 				Service.gI().selectSkill(skill.template.id);
@@ -4958,15 +4966,10 @@ namespace Game1
 				}
 				if (Char.myCharz().isFusion)
 				{
-					Char.myCharz().tFusion++;
 					if (GameCanvas.gameTick % 3 == 0)
 					{
 						g.setColor(16777215);
 						g.fillRect(0, 0, GameCanvas.w, GameCanvas.h);
-					}
-					if (Char.myCharz().tFusion >= 100)
-					{
-						Char.myCharz().fusionComplete();
 					}
 				}
 				for (int num17 = 0; num17 < vCharInMap.size(); num17++)
@@ -4981,15 +4984,10 @@ namespace Game1
 					}
 					if (char6 != null && char6.isFusion && Char.isCharInScreen(char6))
 					{
-						char6.tFusion++;
 						if (GameCanvas.gameTick % 3 == 0)
 						{
 							g.setColor(16777215);
 							g.fillRect(0, 0, GameCanvas.w, GameCanvas.h);
-						}
-						if (char6.tFusion >= 100)
-						{
-							char6.fusionComplete();
 						}
 					}
 				}
@@ -5099,6 +5097,7 @@ namespace Game1
 				{
 					((ItemTime)textTime.elementAt(num25)).paintText(g, cmdMenu.x + ((Char.vItemTime.size() == 0) ? 25 : 5), ((Char.vItemTime.size() == 0) ? 45 : 90) + num25 * 12);
 				}
+				ControlEffectTimer.Paint(g);
 				paintXoSo(g);
 				if (mResources.language == 1)
 				{
@@ -5804,8 +5803,11 @@ namespace Game1
                             {
                                 num4 = 27;
                             }
-                            mFont.tahoma_7b_dark.drawString(g, array3[i], GameScr.xSkill + GameScr.xS[i] + 14, GameScr.yS[i] + num4, mFont.CENTER);
-                            mFont.tahoma_7b_white.drawString(g, array3[i], GameScr.xSkill + GameScr.xS[i] + 14, GameScr.yS[i] + num4 + 1, mFont.CENTER);
+                            if (i < array3.Length)
+                            {
+                                mFont.tahoma_7b_dark.drawString(g, array3[i], GameScr.xSkill + GameScr.xS[i] + 14, GameScr.yS[i] + num4, mFont.CENTER);
+                                mFont.tahoma_7b_white.drawString(g, array3[i], GameScr.xSkill + GameScr.xS[i] + 14, GameScr.yS[i] + num4 + 1, mFont.CENTER);
+                            }
                         }
                         else if (!GameCanvas.isTouch)
                         {
@@ -5849,11 +5851,14 @@ namespace Game1
                                     g.drawRegion(Mob.imgHP, 0, 12, 9, 6, 0, GameScr.xSkill + GameScr.xS[i] + 8, GameScr.yS[i] - 7, 0);
                                 }
                             }
-                            skill.paint(GameScr.xSkill + GameScr.xS[i] + 13, GameScr.yS[i] + 13, g);
+                            int slotX = GameScr.xSkill + GameScr.xS[i] + 13;
+                            int slotY = GameScr.yS[i] + 13;
+                            long remainingCooldown = skill.paint(slotX, slotY, g);
                             if ((i == this.selectedIndexSkill && !this.isPaintUI() && GameCanvas.gameTick % 10 > 5) || i == this.keyTouchSkill)
                             {
-                                g.drawImage(ItemMap.imageFlare, GameScr.xSkill + GameScr.xS[i] + 13, GameScr.yS[i] + 14, 3);
+                                g.drawImage(ItemMap.imageFlare, slotX, slotY + 1, 3);
                             }
+                            skill.paintCooldownLabel(slotX, slotY, g, remainingCooldown);
                         }
                     }
                 }
@@ -7115,12 +7120,26 @@ namespace Game1
 
 		public static void addEffectEnd(int type, int subtype, int typePaint, int x, int y, int levelPaint, int dir, short timeRemove, Point[] listObj, sbyte level)
 		{
-			addEffect2Vector(new Effect_End(type, subtype, typePaint, x, y, levelPaint, dir, timeRemove, listObj, level));
+			try
+			{
+				addEffect2Vector(new Effect_End(type, subtype, typePaint, x, y, levelPaint, dir, timeRemove, listObj, level));
+			}
+			catch (Exception error)
+			{
+				Cout.LogWarning("Không tải được hiệu ứng kỹ năng: " + error.Message);
+			}
 		}
 
 		public static void addEffectEnd_Target(int type, int subtype, int typePaint, Char charUse, Point target, int levelPaint, short timeRemove, short range, sbyte level)
 		{
-			addEffect2Vector(new Effect_End(type, subtype, typePaint, charUse.clone(), target, levelPaint, timeRemove, range, level));
+			try
+			{
+				addEffect2Vector(new Effect_End(type, subtype, typePaint, charUse.clone(), target, levelPaint, timeRemove, range, level));
+			}
+			catch (Exception error)
+			{
+				Cout.LogWarning("Không tải được hiệu ứng kỹ năng: " + error.Message);
+			}
 		}
 
 		public static void addEffect2Vector(Effect_End eff)

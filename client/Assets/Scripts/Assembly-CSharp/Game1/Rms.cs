@@ -1,5 +1,4 @@
 ﻿using System;
-using System.IO;
 using System.Threading;
 using UnityEngine;
 
@@ -7,35 +6,37 @@ namespace Game1
 {
     public class Rms
     {
-        public static int status;
+        private static readonly object RequestLock = new object();
 
-        public static sbyte[] data;
+        private static Request pendingRequest;
 
-        public static string filename;
-
-        private const int INTERVAL = 5;
-
-        private const int MAXTIME = 500;
+        private sealed class Request
+        {
+            public string Name;
+            public sbyte[] Data;
+            public bool Write;
+            public bool Completed;
+        }
 
         public static void saveRMS(string filename, sbyte[] data)
         {
-            if (Thread.CurrentThread.Name == Main.mainThreadName)
+            if (Main.mainThreadName != null && Thread.CurrentThread.Name == Main.mainThreadName)
             {
                 __saveRMS(filename, data);
             }
             else
             {
-                _saveRMS(filename, data);
+                RunOnMainThread(new Request { Name = filename, Data = data, Write = true });
             }
         }
 
         public static sbyte[] loadRMS(string filename)
         {
-            if (Thread.CurrentThread.Name == Main.mainThreadName)
+            if (Main.mainThreadName != null && Thread.CurrentThread.Name == Main.mainThreadName)
             {
                 return __loadRMS(filename);
             }
-            return _loadRMS(filename);
+            return RunOnMainThread(new Request { Name = filename });
         }
 
         public static string loadRMSString(string fileName)
@@ -91,77 +92,74 @@ namespace Game1
             }
         }
 
-        private static void _saveRMS(string filename, sbyte[] data)
+        private static sbyte[] RunOnMainThread(Request request)
         {
-            if (status != 0)
+            lock (RequestLock)
             {
-                Debug.LogError("Cannot save RMS " + filename + " because current is saving " + Rms.filename);
-                return;
-            }
-            Rms.filename = filename;
-            Rms.data = data;
-            status = 2;
-            int i;
-            for (i = 0; i < 500; i++)
-            {
-                Thread.Sleep(5);
-                if (status == 0)
+                if (pendingRequest != null)
                 {
-                    break;
+                    Debug.LogWarning("RMS is busy: " + request.Name);
+                    return null;
                 }
-            }
-            if (i == 500)
-            {
-                Debug.LogError("TOO LONG TO SAVE RMS " + filename);
-            }
-        }
-
-        private static sbyte[] _loadRMS(string filename)
-        {
-            if (status != 0)
-            {
-                Debug.LogError("Cannot load RMS " + filename + " because current is loading " + Rms.filename);
+                pendingRequest = request;
+                Monitor.Wait(RequestLock, 2500);
+                if (request.Completed)
+                {
+                    return request.Data;
+                }
+                if (pendingRequest == request)
+                {
+                    pendingRequest = null;
+                }
+                Debug.LogWarning("RMS request timed out: " + request.Name);
                 return null;
             }
-            Rms.filename = filename;
-            data = null;
-            status = 3;
-            int i;
-            for (i = 0; i < 500; i++)
-            {
-                Thread.Sleep(5);
-                if (status == 0)
-                {
-                    break;
-                }
-            }
-            if (i == 500)
-            {
-                Debug.LogError("TOO LONG TO LOAD RMS " + filename);
-            }
-            return data;
         }
 
         public static void update()
         {
-            if (status == 2)
+            Request request;
+            lock (RequestLock)
             {
-                status = 1;
-                __saveRMS(filename, data);
-                status = 0;
+                request = pendingRequest;
+                if (request == null)
+                {
+                    return;
+                }
             }
-            else if (status == 3)
+            try
             {
-                status = 1;
-                data = __loadRMS(filename);
-                status = 0;
+                if (request.Write)
+                {
+                    __saveRMS(request.Name, request.Data);
+                }
+                else
+                {
+                    request.Data = __loadRMS(request.Name);
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("RMS request failed: " + request.Name + ": " + ex.Message);
+            }
+            finally
+            {
+                lock (RequestLock)
+                {
+                    request.Completed = true;
+                    if (pendingRequest == request)
+                    {
+                        pendingRequest = null;
+                        Monitor.Pulse(RequestLock);
+                    }
+                }
             }
         }
 
         public static int loadRMSInt(string file)
         {
             sbyte[] array = loadRMS(file);
-            if (array == null)
+            if (array == null || array.Length == 0)
             {
                 return -1;
             }
@@ -170,12 +168,7 @@ namespace Game1
 
         public static int loadRMSVersion(string file)
         {
-            sbyte[] array = loadRMS(file);
-            if (array == null)
-            {
-                return -1;
-            }
-            return array[0];
+            return loadRMSInt(file);
         }
 
         public static void saveRMSInt(string file, int x)
@@ -202,28 +195,22 @@ namespace Game1
 
         private static void __saveRMS(string filename, sbyte[] data)
         {
-            string value = ByteArrayToString(ArrayCast.cast(data));
+            string value = ByteArrayToString(data);
             PlayerPrefs.SetString(filename + TabType.Tab1, value);
         }
 
         private static sbyte[] __loadRMS(string filename)
         {
-            string @string = PlayerPrefs.GetString(filename + TabType.Tab1);
-            byte[] array;
             try
             {
-                array = StringToByteArray(@string);
+                string value = PlayerPrefs.GetString(filename + TabType.Tab1);
+                return value.Length == 0 ? null : StringToByteArray(value);
             }
             catch (Exception ex)
             {
                 Debug.LogError("PARSE RMS STRING FAIL " + ex.StackTrace);
                 return null;
             }
-            if (array.Length == 0)
-            {
-                return null;
-            }
-            return ArrayCast.cast(array);
         }
 
         public static void clearAll()
@@ -236,7 +223,7 @@ namespace Game1
             PlayerPrefs.DeleteKey(path);
         }
 
-        public static string ByteArrayToString(byte[] bytes)
+        private static string ByteArrayToString(sbyte[] bytes)
         {
             if (bytes == null)
             {
@@ -248,23 +235,24 @@ namespace Game1
             {
                 for (int i = 0; i < data.Length; i++)
                 {
-                    chars[i * 2] = digits[data[i] >> 4];
-                    chars[i * 2 + 1] = digits[data[i] & 15];
+                    byte value = unchecked((byte)data[i]);
+                    chars[i * 2] = digits[value >> 4];
+                    chars[i * 2 + 1] = digits[value & 15];
                 }
             });
         }
 
-        public static byte[] StringToByteArray(string hex)
+        private static sbyte[] StringToByteArray(string hex)
         {
             if ((hex.Length & 1) != 0)
             {
                 throw new FormatException("Incomplete hexadecimal byte.");
             }
 
-            byte[] bytes = new byte[hex.Length / 2];
+            sbyte[] bytes = new sbyte[hex.Length / 2];
             for (int i = 0; i < bytes.Length; i++)
             {
-                bytes[i] = (byte)((HexValue(hex[i * 2]) << 4) | HexValue(hex[i * 2 + 1]));
+                bytes[i] = unchecked((sbyte)((HexValue(hex[i * 2]) << 4) | HexValue(hex[i * 2 + 1])));
             }
             return bytes;
         }

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Game1.Assets.src.e;
 using Game1.Assets.src.f;
 using Game1.Assets.src.g;
@@ -15,7 +16,15 @@ namespace Game1
 
 		private int requestedMapTemplateId = -1;
 
+		private long mapTemplateDeadline;
+
 		private volatile bool resetMapTemplateRequest;
+
+		private static readonly string[] ControlEffectNames =
+		{
+			null, "Thái dương hạ san", "Choáng dịch chuyển", "Thôi miên", "Trói", "Hóa đá",
+			"Bình Mafuba", "Bị giữ trong bụng Mabư", "Biến khỉ"
+		};
 
 		public static bool isLoadingData = false;
 
@@ -45,6 +54,7 @@ namespace Game1
 			if (isMain1)
 			{
 				resetMapTemplateRequest = true;
+				ControlEffectTimer.Reset();
 			}
 			isMain = isMain1;
 			mSystem.onConnectOK();
@@ -58,8 +68,45 @@ namespace Game1
 
 		public void onDisconnected(bool isMain1)
 		{
+			if (isMain1)
+			{
+				resetMapTemplateRequest = true;
+				ControlEffectTimer.Reset();
+			}
 			isMain = isMain1;
 			mSystem.onDisconnected();
+		}
+
+		internal static void applyControlEffectSnapshot(myReader reader)
+		{
+			if (reader.available() < 2 || reader.readUnsignedByte() != 1)
+			{
+				return;
+			}
+			int count = reader.readUnsignedByte();
+			if (count > 32 || reader.available() != count * 5)
+			{
+				return;
+			}
+
+			var effects = new List<(string Name, int RemainingMilliseconds)>(count);
+			bool interruptsCast = false;
+			for (int i = 0; i < count; i++)
+			{
+				int effectId = reader.readUnsignedByte();
+				int remaining = reader.readInt();
+				if (effectId > 0 && effectId < ControlEffectNames.Length && (remaining > 0 || remaining == -1))
+				{
+					effects.Add((ControlEffectNames[effectId], remaining));
+					// Mafuba has a separate visual state and does not cancel a running special cast here.
+					interruptsCast |= effectId != 6;
+				}
+			}
+			ControlEffectTimer.ApplySnapshot(effects.ToArray());
+			if (interruptsCast)
+			{
+				Char.myCharz().interruptSpecialSkillPaint();
+			}
 		}
 
 		public void requestItemPlayer(Message msg)
@@ -92,8 +139,7 @@ namespace Game1
 			if (resetMapTemplateRequest)
 			{
 				resetMapTemplateRequest = false;
-				requestedMapTemplateId = -1;
-				pendingMapInfo = null;
+				clearPendingMapLoad();
 			}
 			GameCanvas.debugSession.removeAllElements();
 			GameCanvas.debug("SA1", 2);
@@ -102,10 +148,12 @@ namespace Game1
 				Char @char = null;
 				MyVector myVector = new MyVector();
 				int num = 0;
-				GameCanvas.timeLoading = 15;
 				Controller2.readMessage(msg);
 				switch (msg.command)
 				{
+				case -48:
+					applyControlEffectSnapshot(msg.reader());
+					break;
 				case -112:
 				{
 					sbyte num65 = msg.reader().readByte();
@@ -549,16 +597,16 @@ namespace Game1
 					break;
 				}
 				case -94:
-					while (msg.reader().available() > 0)
+					while (msg.reader().available() >= 6)
 					{
 						short num124 = msg.reader().readShort();
 						int num125 = msg.reader().readInt();
 						for (int num126 = 0; num126 < Char.myCharz().vSkill.size(); num126++)
 						{
 							Skill skill = (Skill)Char.myCharz().vSkill.elementAt(num126);
-							if (skill != null && skill.skillId == num124 && num125 < skill.coolDown)
+							if (skill != null && skill.skillId == num124)
 							{
-								skill.lastTimeUseThisSkill = mSystem.currentTimeMillis() - (skill.coolDown - num125);
+								skill.applyServerCooldown(num125);
 							}
 						}
 					}
@@ -879,28 +927,8 @@ namespace Game1
 					break;
 				}
 				case -82:
-				{
-					sbyte b39 = msg.reader().readByte();
-					TileMap.tileIndex = new int[b39][][];
-					TileMap.tileType = new int[b39][];
-					for (int num147 = 0; num147 < b39; num147++)
-					{
-						sbyte b40 = msg.reader().readByte();
-						TileMap.tileType[num147] = new int[b40];
-						TileMap.tileIndex[num147] = new int[b40][];
-						for (int num148 = 0; num148 < b40; num148++)
-						{
-							TileMap.tileType[num147][num148] = msg.reader().readInt();
-							sbyte b41 = msg.reader().readByte();
-							TileMap.tileIndex[num147][num148] = new int[b41];
-							for (int num149 = 0; num149 < b41; num149++)
-							{
-								TileMap.tileIndex[num147][num148][num149] = msg.reader().readByte();
-							}
-						}
-					}
+					TileMap.loadTileSetInfo(msg.reader());
 					break;
-				}
 				case -81:
 				{
 					sbyte b32 = msg.reader().readByte();
@@ -1083,14 +1111,15 @@ namespace Game1
 				}
 				case -77:
 				{
-					short num19 = msg.reader().readShort();
-					SmallImage.newSmallVersion = new sbyte[num19];
-					SmallImage.maxSmall = num19;
-					SmallImage.imgNew = new Small[num19];
-					for (int num20 = 0; num20 < num19; num20++)
+					myReader reader = msg.reader();
+					int count = reader.readShort();
+					if (count < 0 || count > reader.available())
 					{
-						SmallImage.newSmallVersion[num20] = msg.reader().readByte();
+						break;
 					}
+					sbyte[] versions = new sbyte[count];
+					reader.readFully(ref versions);
+					SmallImage.resetCache(versions);
 					break;
 				}
 				case -76:
@@ -1151,18 +1180,19 @@ namespace Game1
 					sbyte b42 = msg.reader().readByte();
 					if (b42 == 0)
 					{
-						int num150 = msg.reader().readInt();
-						string text5 = Rms.loadRMSString("ResVersion");
-						int num151 = ((text5 == null || !(text5 != string.Empty)) ? (-1) : int.Parse(text5));
+						int serverVersion = msg.reader().readInt();
+						int cachedVersion = ServerListScreen.GetCachedResourceVersion();
 						if (Session_ME.gI().isCompareIPConnect())
 						{
-							if (num151 == -1 || num151 != num150)
+							if (cachedVersion < 0 || cachedVersion != serverVersion)
 							{
 								GameCanvas.serverScreen.show2();
 							}
 							else
 							{
 								SmallImage.loadBigRMS();
+								isLoadingData = false;
+								ServerListScreen.isGetData = false;
 								ServerListScreen.loadScreen = true;
 								if (GameCanvas.currentScreen != GameCanvas.loginScr)
 								{
@@ -1181,42 +1211,88 @@ namespace Game1
 					}
 					if (b42 == 1)
 					{
+						if (!ServerListScreen.isGetData || ServerListScreen.nBig >= 0)
+						{
+							break;
+						}
+						if (msg.reader().available() < 2)
+						{
+							GameCanvas.serverScreen.ResourceDownloadFailed();
+							break;
+						}
 						ServerListScreen.strWait = mResources.downloading_data;
 						ServerListScreen.nBig = msg.reader().readShort();
+						if (ServerListScreen.nBig < 0)
+						{
+							GameCanvas.serverScreen.ResourceDownloadFailed();
+							break;
+						}
+						GameCanvas.serverScreen.RefreshResourceDeadline();
 						Service.gI().getResource(2, null);
 					}
 					if (b42 == 2)
 					{
+						if (!ServerListScreen.isGetData)
+						{
+							break;
+						}
 						try
 						{
+							if (ServerListScreen.demPercent >= ServerListScreen.nBig)
+							{
+								GameCanvas.serverScreen.ResourceDownloadFailed();
+								break;
+							}
+							string[] path = Res.split(msg.reader().readUTF(), "/", 0);
+							string filename = "x" + mGraphics.zoomLevel + path[path.Length - 1];
+							int resourceLength = msg.reader().readInt();
+							if (resourceLength < 0 || resourceLength > msg.reader().available())
+							{
+								GameCanvas.serverScreen.ResourceDownloadFailed();
+								break;
+							}
+							sbyte[] resource = new sbyte[resourceLength];
+							msg.reader().read(ref resource, 0, resourceLength);
+							Rms.saveRMS(filename, resource);
 							isLoadingData = true;
-							GameCanvas.endDlg();
 							ServerListScreen.demPercent++;
 							ServerListScreen.percent = ServerListScreen.demPercent * 100 / ServerListScreen.nBig;
-							string[] array14 = Res.split(msg.reader().readUTF(), "/", 0);
-							string filename = "x" + mGraphics.zoomLevel + array14[array14.Length - 1];
-							int num152 = msg.reader().readInt();
-							sbyte[] data3 = new sbyte[num152];
-							msg.reader().read(ref data3, 0, num152);
-							Rms.saveRMS(filename, data3);
+							GameCanvas.serverScreen.RefreshResourceDeadline();
 						}
-						catch (Exception)
+						catch (Exception ex)
 						{
-							GameCanvas.startOK(mResources.pls_restart_game_error, 8885, null);
+							Debug.LogWarning("Resource download failed: " + ex.Message);
+							GameCanvas.serverScreen.ResourceDownloadFailed();
 						}
 					}
 					if (b42 == 3)
 					{
+						if (!ServerListScreen.isGetData)
+						{
+							break;
+						}
+						if (ServerListScreen.demPercent != ServerListScreen.nBig || msg.reader().available() < 4)
+						{
+							GameCanvas.serverScreen.ResourceDownloadFailed();
+							break;
+						}
+						int version = msg.reader().readInt();
+						if (version < 0)
+						{
+							GameCanvas.serverScreen.ResourceDownloadFailed();
+							break;
+						}
 						Rms.saveRMSInt("musicSize", ModFunc.musicCount);
 						ModFunc.InitMusic();
 						isLoadingData = false;
-						Rms.saveRMSString("ResVersion", msg.reader().readInt() + string.Empty);
+						Rms.saveRMSString("ResVersion", version.ToString());
 						Service.gI().getResource(3, null);
 						GameCanvas.endDlg();
 						SmallImage.loadBigRMS();
-						mSystem.gcc();
 						ServerListScreen.bigOk = true;
 						ServerListScreen.loadScreen = true;
+						ServerListScreen.isGetData = false;
+						ServerListScreen.percent = 100;
 						GameScr.gI().loadGameScr();
 						if (GameCanvas.currentScreen != GameCanvas.loginScr)
 						{
@@ -1292,21 +1368,17 @@ namespace Game1
 					break;
 				case -67:
 				{
-					int num59 = msg.reader().readInt();
-					try
+					myReader reader = msg.reader();
+					int id = reader.readInt();
+					int length = reader.readInt();
+					if (!SmallImage.validId(id) || length <= 0 || length > SmallImage.MaxIconPacketBytes
+						|| length > reader.available())
 					{
-						sbyte[] arr = NinjaUtil.readByteArray(msg);
-						Image image = createImage(arr);
-						SmallImage.imgNew[num59].img = image;
-						if (mGraphics.zoomLevel > 1)
-						{
-							SmallImage.imageRaw.Add(num59, image);
-						}
+						break;
 					}
-					catch (Exception)
-					{
-						SmallImage.imgNew[num59].img = Image.createRGBImage(new int[1], 1, 1, bl: true);
-					}
+					sbyte[] data = new sbyte[length];
+					reader.readFully(ref data);
+					SmallImage.receiveImage(id, data);
 					break;
 				}
 				case -65:
@@ -1430,10 +1502,6 @@ namespace Game1
 						for (int num24 = 0; num24 < b8; num24++)
 						{
 							array3[num24] = msg.reader().readShort();
-							if (array3[num24] > 0)
-							{
-								SmallImage.vKeys.addElement(array3[num24] + string.Empty);
-							}
 						}
 					}
 					short iD;
@@ -1455,10 +1523,6 @@ namespace Game1
 							}
 							catch
 							{
-							}
-							if (array3[num25] > 0)
-							{
-								SmallImage.vKeys.addElement(array3[num25] + string.Empty);
 							}
 						}
 					}
@@ -1911,7 +1975,7 @@ namespace Game1
 						{
 						}
 						@char = ((Char.myCharz().charID != num36) ? GameScr.findCharInMap(num36) : Char.myCharz());
-						@char.SetSkillPaint_NEW(num37, isFly, typeFrame, typePaint, dir, timeGong, typeItem, level);
+						@char?.SetSkillPaint_NEW(num37, isFly, typeFrame, typePaint, dir, timeGong, typeItem, level);
 					}
 					if (b9 == 21)
 					{
@@ -1964,7 +2028,7 @@ namespace Game1
 						catch (Exception)
 						{
 						}
-						@char.SetSkillPaint_STT(1, num37, targetDame, timeDame, rangeDame, typePaint2, array4, typeItem2, level2);
+						@char?.SetSkillPaint_STT(1, num37, targetDame, timeDame, rangeDame, typePaint2, array4, typeItem2, level2);
 					}
 					if (b9 == 0)
 					{
@@ -2657,40 +2721,7 @@ namespace Game1
 					GameScr.info1.addInfo(msg.reader().readUTF(), 0);
 					break;
 				case -24:
-					pendingMapInfo = null;
-					if (GameCanvas.currentScreen is GameScr)
-					{
-						GameCanvas.timeBreakLoading = mSystem.currentTimeMillis() + 3000;
-					}
-					else
-					{
-						GameCanvas.timeBreakLoading = mSystem.currentTimeMillis() + 30000;
-					}
-					Char.isLoadingMap = true;
-					GameScr.gI().magicTree = null;
-					GameCanvas.isLoading = true;
-					GameScr.resetAllvector();
-					GameCanvas.endDlg();
-					TileMap.vGo.removeAllElements();
-					PopUp.vPopups.removeAllElements();
-					TileMap.mapID = msg.reader().readUnsignedByte();
-					TileMap.planetID = msg.reader().readByte();
-					TileMap.tileID = msg.reader().readByte();
-					TileMap.bgID = msg.reader().readByte();
-					TileMap.typeMap = msg.reader().readByte();
-					TileMap.mapName = msg.reader().readUTF();
-					TileMap.zoneID = msg.reader().readByte();
-					try
-					{
-						TileMap.loadMapFromResource(TileMap.mapID);
-					}
-					catch (Exception)
-					{
-						pendingMapInfo = msg;
-						requestPendingMapTemplate();
-						return;
-					}
-					finishMapInfo(msg);
+					receiveMapInfo(msg);
 					break;
 				case -23:
 					LoadAuraNpcs(msg);
@@ -3332,7 +3363,6 @@ namespace Game1
 				case 46:
 					GameCanvas.debug("SA5", 2);
 					Cout.LogWarning("Controler RESET_POINT  " + Char.ischangingMap);
-					Char.isLockKey = false;
 					Char.myCharz().setResetPoint(msg.reader().readShort(), msg.reader().readShort());
 					break;
 				case 47:
@@ -3819,6 +3849,7 @@ namespace Game1
 					break;
 				}
 				case -17:
+					ControlEffectTimer.Reset();
 					Char.myCharz().meDead = true;
 					Char.myCharz().cPk = msg.reader().readByte();
 					Char.myCharz().startDie(msg.reader().readShort(), msg.reader().readShort());
@@ -3834,6 +3865,7 @@ namespace Game1
 					Char.myCharz().countKill = 0;
 					break;
 				case -16:
+					ControlEffectTimer.Reset();
 					if (Char.myCharz().wdx != 0 || Char.myCharz().wdy != 0)
 					{
 						Char.myCharz().cx = Char.myCharz().wdx;
@@ -4608,6 +4640,8 @@ namespace Game1
 
 		public void loadCurrMap(sbyte teleport3)
 		{
+			TileMap.loadMap(TileMap.tileID);
+			TileMap.loadMainTile();
 			GameScr.gI().auto = 0;
 			GameScr.isChangeZone = false;
 			CreateCharScr.instance = null;
@@ -4621,8 +4655,6 @@ namespace Game1
 				GameScr.gI().initSelectChar();
 			}
 			GameScr.loadCamera(fullmScreen: false, (teleport3 != 1) ? (-1) : Char.myCharz().cx, (teleport3 == 0) ? (-1) : 0);
-			TileMap.loadMainTile();
-			TileMap.loadMap(TileMap.tileID);
 			Char.myCharz().cvx = 0;
 			Char.myCharz().statusMe = 4;
 			Char.myCharz().currentMovePoint = null;
@@ -4686,12 +4718,102 @@ namespace Game1
 			ModFunc.GI().canUpdate = true;
 		}
 
+		private void clearPendingMapLoad()
+		{
+			pendingMapInfo = null;
+			requestedMapTemplateId = -1;
+			mapTemplateDeadline = 0;
+		}
+
+		internal void restartPendingMapDeadline()
+		{
+			if (requestedMapTemplateId >= 0)
+			{
+				mapTemplateDeadline = mSystem.currentTimeMillis() + 15000;
+			}
+		}
+
+		internal void updatePendingMapLoad()
+		{
+			if (resetMapTemplateRequest)
+			{
+				resetMapTemplateRequest = false;
+				clearPendingMapLoad();
+			}
+			if (pendingMapInfo != null && requestedMapTemplateId >= 0 && mSystem.currentTimeMillis() >= mapTemplateDeadline)
+			{
+				failMapLoad("Máy chủ không gửi dữ liệu bản đồ.");
+			}
+		}
+
+		private void failMapLoad(string reason)
+		{
+			clearPendingMapLoad();
+			Char.isLoadingMap = false;
+			Char.ischangingMap = false;
+			GameCanvas.isLoading = false;
+			GameCanvas.gI().doResetToLoginScr(GameCanvas.serverScreen);
+			GameCanvas.startOKDlg("Không thể tải bản đồ.\n" + reason + "\nHãy đăng nhập lại.");
+		}
+
+		private void receiveMapInfo(Message msg)
+		{
+			pendingMapInfo = null;
+			ControlEffectTimer.Reset();
+			try
+			{
+				myReader reader = msg.reader();
+				int mapId = reader.readUnsignedByte();
+				sbyte planetId = reader.readByte();
+				int tileId = reader.readUnsignedByte();
+				int bgId = reader.readByte();
+				int mapType = reader.readByte();
+				string mapName = reader.readUTF();
+				int zoneId = reader.readUnsignedByte();
+
+				Char.isLoadingMap = true;
+				GameCanvas.isLoading = true;
+				GameScr.isPaintOther = false;
+				GameScr.gI().magicTree = null;
+				GameScr.resetAllvector();
+				GameCanvas.endDlg();
+				TileMap.vGo.removeAllElements();
+				PopUp.vPopups.removeAllElements();
+				TileMap.mapID = mapId;
+				TileMap.planetID = planetId;
+				TileMap.tileID = tileId;
+				TileMap.bgID = bgId;
+				TileMap.typeMap = mapType;
+				TileMap.mapName = mapName;
+				TileMap.zoneID = zoneId;
+				TileMap.isMapDouble = false;
+
+				try
+				{
+					TileMap.loadMapFromResource(mapId);
+				}
+				catch (Exception)
+				{
+					pendingMapInfo = msg;
+					requestPendingMapTemplate();
+					return;
+				}
+				finishMapInfo(msg);
+			}
+			catch (Exception ex)
+			{
+				Cout.LogError("Không tải được thông tin bản đồ: " + ex);
+				failMapLoad("Dữ liệu bản đồ không hợp lệ.");
+			}
+		}
+
 		private void requestPendingMapTemplate()
 		{
 			// Template replies carry no map ID, so only one request can be pending.
 			if (requestedMapTemplateId == -1)
 			{
 				requestedMapTemplateId = TileMap.mapID;
+				restartPendingMapDeadline();
 				Service.gI().requestMaptemplate(requestedMapTemplateId);
 			}
 		}
@@ -4700,6 +4822,7 @@ namespace Game1
 		{
 			int completedMapId = requestedMapTemplateId;
 			requestedMapTemplateId = -1;
+			mapTemplateDeadline = 0;
 			if (completedMapId == -1 || pendingMapInfo == null)
 			{
 				return;
@@ -4712,8 +4835,16 @@ namespace Game1
 
 			Message mapInfo = pendingMapInfo;
 			pendingMapInfo = null;
-			TileMap.loadMapTemplate(msg.reader());
-			finishMapInfo(mapInfo);
+			try
+			{
+				TileMap.loadMapTemplate(msg.reader());
+				finishMapInfo(mapInfo);
+			}
+			catch (Exception ex)
+			{
+				Cout.LogError("Không tải được mẫu bản đồ " + completedMapId + ": " + ex);
+				failMapLoad("Dữ liệu bản đồ không hợp lệ.");
+			}
 		}
 
 		private void finishMapInfo(Message msg)
@@ -4858,8 +4989,6 @@ namespace Game1
 					}
 				}
 				num = msg.reader().readByte();
-				string empty = string.Empty;
-				empty = empty + "item: " + num;
 				for (int k = 0; k < num; k++)
 				{
 					short itemMapID = msg.reader().readShort();
@@ -4886,7 +5015,6 @@ namespace Game1
 					{
 						GameScr.vItemMap.addElement(itemMap);
 					}
-					empty = empty + itemTemplateID + ",";
 				}
 				TileMap.vCurrItem.removeAllElements();
 				if (mGraphics.zoomLevel == 1)
@@ -4897,15 +5025,14 @@ namespace Game1
 				if (!GameCanvas.lowGraphic || (GameCanvas.lowGraphic && TileMap.isVoDaiMap()) || TileMap.mapID == 45 || TileMap.mapID == 46 || TileMap.mapID == 47 || TileMap.mapID == 48)
 				{
 					short num5 = msg.reader().readShort();
-					empty = "item high graphic: ";
 					for (int m = 0; m < num5; m++)
 					{
 						short id = msg.reader().readShort();
 						short num6 = msg.reader().readShort();
 						short num7 = msg.reader().readShort();
-						if (TileMap.getBIById(id) != null)
+						BgItem bIById = TileMap.getBIById(id);
+						if (bIById != null)
 						{
-							BgItem bIById = TileMap.getBIById(id);
 							BgItem bgItem = new BgItem();
 							bgItem.id = id;
 							bgItem.idImage = bIById.idImage;
@@ -4940,7 +5067,8 @@ namespace Game1
 									sbyte[] array = Rms.loadRMS(mGraphics.zoomLevel + "bgItem" + bgItem.idImage);
 									if (array != null)
 									{
-										if (BgItem.newSmallVersion != null && array.Length % 127 != BgItem.newSmallVersion[bgItem.idImage])
+										if (BgItem.newSmallVersion != null && bgItem.idImage >= 0 && bgItem.idImage < BgItem.newSmallVersion.Length
+											&& array.Length % 127 != BgItem.newSmallVersion[bgItem.idImage])
 										{
 											flag2 = true;
 										}
@@ -4981,7 +5109,6 @@ namespace Game1
 							bgItem.changeColor();
 							TileMap.vCurrItem.addElement(bgItem);
 						}
-						empty = empty + id + ",";
 					}
 					for (int n = 0; n < BgItem.vKeysLast.size(); n++)
 					{
@@ -5034,11 +5161,10 @@ namespace Game1
 				sbyte teleport = msg.reader().readByte();
 				loadCurrMap(teleport);
 				Char.isLoadingMap = false;
-				Resources.UnloadUnusedAssets();
 			}
-			catch (Exception)
+			catch (Exception ex)
 			{
-				AutoXmap.FixBlackScreen();
+				throw new InvalidOperationException("Invalid map contents for " + TileMap.mapID, ex);
 			}
 		}
 
@@ -5373,6 +5499,7 @@ namespace Game1
 				case 0:
 				{
 					ModFunc.GI().CompleteLogin();
+					ControlEffectTimer.Reset();
 					RadarScr.list = new MyVector();
 					Teleport.vTeleport.removeAllElements();
 					GameScr.vCharInMap.removeAllElements();
@@ -6051,14 +6178,21 @@ namespace Game1
 		{
 			try
 			{
-				string text = msg.reader().readUTF();
-				sbyte nFrame = msg.reader().readByte();
-				sbyte[] array = NinjaUtil.readByteArray(msg);
-				Image img = createImage(array);
-				ImgByName.SetImage(text, img, nFrame);
-				if (array != null)
+				myReader reader = msg.reader();
+				string text = reader.readUTF();
+				sbyte nFrame = reader.readByte();
+				int length = reader.readInt();
+				if (length <= 0 || length > Image.MaxEncodedBytes || length > reader.available())
 				{
-					ImgByName.saveRMS(text, nFrame, array);
+					return;
+				}
+				sbyte[] data = new sbyte[length];
+				reader.readFully(ref data);
+				Image img = Image.createImage(data, 0, data.Length);
+				if (img != null)
+				{
+					ImgByName.SetImage(text, img, nFrame);
+					ImgByName.saveRMS(text, nFrame, data);
 				}
 			}
 			catch (Exception)

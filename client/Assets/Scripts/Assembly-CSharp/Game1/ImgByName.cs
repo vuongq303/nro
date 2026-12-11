@@ -10,7 +10,10 @@ namespace Game1
 
 		public static void SetImage(string name, Image img, sbyte nFrame)
 		{
-			hashImagePath.put(string.Empty + name, new MainImage(img, nFrame));
+			if (img != null)
+			{
+				hashImagePath.put(name, new MainImage(img, nFrame > 0 ? nFrame : (sbyte)1));
+			}
 		}
 
 		public static MainImage getImagePath(string nameImg, MyHashTable hash)
@@ -52,7 +55,7 @@ namespace Game1
 			try
 			{
 				result = new MainImage();
-				result.nFrame = array[0];
+				result.nFrame = array[0] > 0 ? array[0] : (sbyte)1;
 				result.img = Image.createImage(array, 1, array.Length - 1);
 				_ = result.img;
 				return result;
@@ -70,7 +73,7 @@ namespace Game1
 			int i = 0;
 			try
 			{
-				dataOutputStream.writeByte(nFrame);
+				dataOutputStream.writeByte(nFrame > 0 ? nFrame : (sbyte)1);
 				for (i = 0; i < data.Length; i++)
 				{
 					dataOutputStream.writeByte(data[i]);

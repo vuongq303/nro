@@ -88,9 +88,7 @@ namespace Game1
 
 		public static int[] toOfflineId = new int[3] { 0, 7, 14 };
 
-		public static int[][] tileType;
-
-		public static int[][][] tileIndex;
+		private static int[][] tileFlagsBySprite;
 
 		public static Image imgLight = GameCanvas.loadImage("/bg/light.png");
 
@@ -218,38 +216,48 @@ namespace Game1
 			}
 		}
 
-		public static void setTile(int index, int[] mapsArr, int type)
+		internal static void loadTileSetInfo(myReader reader)
 		{
-			for (int i = 0; i < mapsArr.Length; i++)
+			int setCount = reader.readUnsignedByte();
+			if (setCount == 0)
 			{
-				if (maps[index] == mapsArr[i])
-				{
-					types[index] |= type;
-					break;
-				}
+				throw new InvalidOperationException("Empty tileset definitions");
 			}
+			int[][] sets = new int[setCount][];
+			for (int i = 0; i < sets.Length; i++)
+			{
+				int[] spriteFlags = new int[256];
+				int ruleCount = reader.readUnsignedByte();
+				for (int j = 0; j < ruleCount; j++)
+				{
+					int flags = reader.readInt();
+					int spriteCount = reader.readUnsignedByte();
+					for (int k = 0; k < spriteCount; k++)
+					{
+						spriteFlags[reader.readUnsignedByte()] |= flags;
+					}
+				}
+				sets[i] = spriteFlags;
+			}
+			tileFlagsBySprite = sets;
 		}
 
 		public static void loadMap(int tileId)
 		{
+			if (tileFlagsBySprite == null || tileId < 1 || tileId > tileFlagsBySprite.Length)
+			{
+				throw new InvalidOperationException("Missing tileset " + tileId);
+			}
+			if (maps == null || types == null || maps.Length != tmw * tmh || types.Length != maps.Length)
+			{
+				throw new InvalidOperationException("Invalid map tile arrays");
+			}
 			pxh = tmh * size;
 			pxw = tmw * size;
-			Res.outz("load tile ID= " + tileID);
-			int num = tileId - 1;
-			try
+			int[] spriteFlags = tileFlagsBySprite[tileId - 1];
+			for (int i = 0; i < maps.Length; i++)
 			{
-				for (int i = 0; i < tmw * tmh; i++)
-				{
-					for (int j = 0; j < tileType[num].Length; j++)
-					{
-						setTile(i, tileIndex[num][j], tileType[num][j]);
-					}
-				}
-			}
-			catch (Exception)
-			{
-				Cout.println("Error Load Map");
-				GameMidlet.instance.exit();
+				types[i] = spriteFlags[maps[i]];
 			}
 		}
 
@@ -323,6 +331,7 @@ namespace Game1
 			else
 			{
 				image = GameCanvas.loadImageRMS("/t/" + tileID + ".png");
+				imgTile = null;
 				if (image != null)
 				{
 					Rms.DeleteStorage("$");
@@ -334,37 +343,32 @@ namespace Game1
 
 		public static void paintTile(mGraphics g, int frame, int indexX, int indexY)
 		{
-			if (imgTile != null)
-			{
-				if (imgTile.Length == 1)
-				{
-					g.drawRegion(imgTile[0], 0, frame * size, size, size, 0, indexX * size, indexY * size, 0);
-				}
-				else
-				{
-					g.drawImage(imgTile[frame], indexX * size, indexY * size, 0);
-				}
-			}
+			paintTile(g, frame, indexX * size, indexY * size, size, size);
 		}
 
 		public static void paintTile(mGraphics g, int frame, int x, int y, int w, int h)
 		{
-			if (imgTile != null)
+			if (imgTile == null || frame < 0)
 			{
-				if (imgTile.Length == 1)
+				return;
+			}
+			if (imgTile.Length == 1)
+			{
+				Image atlas = imgTile[0];
+				if (atlas != null && w <= atlas.getWidth() && (frame + 1) * w <= atlas.getHeight())
 				{
-					g.drawRegion(imgTile[0], 0, frame * w, w, w, 0, x, y, 0);
+					g.drawRegion(atlas, 0, frame * w, w, w, 0, x, y, 0);
 				}
-				else
-				{
-					g.drawImage(imgTile[frame], x, y, 0);
-				}
+			}
+			else if (frame < imgTile.Length)
+			{
+				g.drawImage(imgTile[frame], x, y, 0);
 			}
 		}
 
 		public static void paintTilemap(mGraphics g)
 		{
-			if (ModFunc.GiamDungLuong || Char.isLoadingMap)
+			if (ModFunc.GiamDungLuong || Char.isLoadingMap || maps == null)
 			{
 				return;
 			}
@@ -373,24 +377,25 @@ namespace Game1
 			{
 				((ItemMap)GameScr.vItemMap.elementAt(i)).paintAuraItemEff(g);
 			}
-			for (int j = GameScr.gssx; j < GameScr.gssxe; j++)
+			int startY = System.Math.Max(0, GameScr.gssy);
+			int endY = System.Math.Min(tmh, GameScr.gssye);
+			int startX = System.Math.Max(1, GameScr.gssx);
+			int endX = System.Math.Min(tmw - 1, GameScr.gssxe);
+			for (int j = startX; j < endX; j++)
 			{
-				for (int k = GameScr.gssy; k < GameScr.gssye; k++)
+				for (int k = startY; k < endY; k++)
 				{
-					if (j == 0 || j == tmw - 1)
-					{
-						continue;
-					}
 					int num = maps[k * tmw + j] - 1;
-					if ((tileTypeAt(j, k) & 0x100) == 256)
+					int flags = tileTypeAt(j, k);
+					if ((flags & 0x100) == 256)
 					{
 						continue;
 					}
-					if ((tileTypeAt(j, k) & 0x20) == 32)
+					if ((flags & 0x20) == 32)
 					{
 						g.drawRegion(imgWaterfall, 0, 24 * (GameCanvas.gameTick % 8 >> 1), 24, 24, 0, j * size, k * size, 0);
 					}
-					else if ((tileTypeAt(j, k) & 0x80) == 128)
+					else if ((flags & 0x80) == 128)
 					{
 						g.drawRegion(imgTopWaterfall, 0, 24 * (GameCanvas.gameTick % 8 >> 1), 24, 24, 0, j * size, k * size, 0);
 					}
@@ -400,13 +405,13 @@ namespace Game1
 						{
 							continue;
 						}
-						if (tileID == 2 && (tileTypeAt(j, k) & 0x200) == 512 && num != -1)
+						if (tileID == 2 && (flags & 0x200) == 512 && num != -1)
 						{
 							paintTile(g, num, j * size, k * size, 24, 1);
 							paintTile(g, num, j * size, k * size + 1, 24, 24);
 						}
 						_ = tileID;
-						if ((tileTypeAt(j, k) & 0x10) == 16)
+						if ((flags & 0x10) == 16)
 						{
 							bx = j * size - GameScr.cmx;
 							dbx = bx - GameScr.gW2;
@@ -414,7 +419,7 @@ namespace Game1
 							fx = dfx + GameScr.gW2;
 							paintTile(g, num, fx + GameScr.cmx, k * size, 24, 24);
 						}
-						else if ((tileTypeAt(j, k) & 0x200) == 512)
+						else if ((flags & 0x200) == 512)
 						{
 							if (num != -1)
 							{
@@ -429,9 +434,9 @@ namespace Game1
 					}
 				}
 			}
-			if (GameScr.cmx < 24)
+			if (tmw > 1 && GameScr.cmx < 24)
 			{
-				for (int l = GameScr.gssy; l < GameScr.gssye; l++)
+				for (int l = startY; l < endY; l++)
 				{
 					int num2 = maps[l * tmw + 1] - 1;
 					if (num2 != -1)
@@ -440,12 +445,12 @@ namespace Game1
 					}
 				}
 			}
-			if (GameScr.cmx <= GameScr.cmxLim)
+			if (tmw < 2 || GameScr.cmx <= GameScr.cmxLim)
 			{
 				return;
 			}
 			int num3 = tmw - 2;
-			for (int m = GameScr.gssy; m < GameScr.gssye; m++)
+			for (int m = startY; m < endY; m++)
 			{
 				int num4 = maps[m * tmw + num3] - 1;
 				if (num4 != -1)

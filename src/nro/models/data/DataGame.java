@@ -18,6 +18,7 @@ import nro.models.network.Message;
 import nro.models.player.NPoint;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.WeakHashMap;
@@ -368,16 +369,30 @@ public class DataGame {
         }
     }
 
-    public static void sendTileSetInfo(MySession session) {
-        Message msg;
+    public static byte[] readTileSetInfo() throws IOException {
         try {
-            final byte[] data = FileIO.readFile("data/map/tile_set_info");
+            return Files.readAllBytes(Path.of("data/map/tile_set_Info"));
+        } catch (NoSuchFileException e) {
+            return Files.readAllBytes(Path.of("data/map/tile_set_info"));
+        }
+    }
+
+    public static void sendTileSetInfo(MySession session) {
+        Message msg = null;
+        try {
+            byte[] data = readTileSetInfo();
+            if (data.length == 0) {
+                throw new IOException("Tệp dữ liệu tileset trống");
+            }
             msg = new Message(-82);
             msg.writer().write(data);
             session.sendMessage(msg);
-            msg.cleanup();
-        } catch (Exception e) {
-            e.printStackTrace();
+        } catch (IOException e) {
+            Logger.logException(DataGame.class, e);
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 

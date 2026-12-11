@@ -157,10 +157,18 @@ namespace Game1
 
 		public void paint(mGraphics g)
 		{
+			if (arrp?.imgId == null)
+			{
+				return;
+			}
 			int dx = axTo - ax;
 			int num = ayTo - ay;
 			int num2 = findDirIndexFromAngle(Res.angle(dx, -num));
-			SmallImage.drawSmallImage(g, arrp.imgId[FRAME[num2]], ax, ay, TRANSFORM[num2], mGraphics.VCENTER | mGraphics.HCENTER);
+			int frame = FRAME[num2];
+			if ((uint)frame < (uint)arrp.imgId.Length)
+			{
+				SmallImage.drawSmallImage(g, arrp.imgId[frame], ax, ay, TRANSFORM[num2], mGraphics.VCENTER | mGraphics.HCENTER);
+			}
 		}
 
 		public static int findDirIndexFromAngle(int angle)

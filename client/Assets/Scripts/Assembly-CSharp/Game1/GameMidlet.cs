@@ -54,7 +54,6 @@ namespace Game1
 				return;
 			}
 			GameCanvas.bRun = false;
-			mSystem.gcc();
 			notifyDestroyed();
 		}
 

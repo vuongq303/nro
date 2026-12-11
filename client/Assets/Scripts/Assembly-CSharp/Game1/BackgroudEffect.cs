@@ -82,8 +82,6 @@ namespace Game1
 
 		public static short id_water1;
 
-		public static Image water3 = null;
-
 		public static bool isFog;
 
 		public static bool isPaintFar;
@@ -191,10 +189,7 @@ namespace Game1
 				}
 				if (typeEff == 15)
 				{
-					if (SmallImage.imgNew[11120] == null)
-					{
-						SmallImage.createImage(11120);
-					}
+					SmallImage.createImage(11120);
 					PIXEL = 16;
 				}
 				sum = Res.random(15, 25);
@@ -476,10 +471,7 @@ namespace Game1
 			{
 				g.drawImage((i >= num / 2) ? water1 : water2, x[i], y[i] + yWater, 0);
 			}
-			if (id_water1 != 0 && water3 == null)
-			{
-				water3 = SmallImage.imgNew[id_water1].img;
-			}
+			Image water3 = id_water1 != 0 ? SmallImage.getCachedImage(id_water1) : null;
 			if (water3 != null)
 			{
 				for (int j = 0; j < num / 2; j++)
@@ -759,18 +751,7 @@ namespace Game1
 				case 7:
 				case 11:
 				case 15:
-					if (typeEff == 15)
-					{
-						if (SmallImage.imgNew[11120] != null && SmallImage.imgNew[11120].img != null)
-						{
-							imgLacay = SmallImage.imgNew[11120].img;
-						}
-						if (imgLacay == null)
-						{
-							break;
-						}
-					}
-					paintLacay1(g, imgLacay);
+					paintLacay1(g, typeEff == 15 ? SmallImage.getCachedImage(11120) : imgLacay);
 					break;
 				case 3:
 				case 4:
@@ -856,18 +837,7 @@ namespace Game1
 			case 7:
 			case 11:
 			case 15:
-				if (typeEff == 15)
-				{
-					if (SmallImage.imgNew[11120] != null && SmallImage.imgNew[11120].img != null)
-					{
-						imgLacay = SmallImage.imgNew[11120].img;
-					}
-					if (imgLacay == null)
-					{
-						break;
-					}
-				}
-				paintLacay2(g, imgLacay);
+				paintLacay2(g, typeEff == 15 ? SmallImage.getCachedImage(11120) : imgLacay);
 				break;
 			case 3:
 			case 4:

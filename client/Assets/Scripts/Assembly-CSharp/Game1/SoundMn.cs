@@ -495,6 +495,7 @@ namespace Game1
 
 		public void update()
 		{
+			Sound.update();
 		}
 
 		public void closeSound()

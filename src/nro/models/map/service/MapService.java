@@ -1,6 +1,7 @@
 package nro.models.map.service;
 
 import nro.models.consts.ConstMap;
+import nro.models.data.DataGame;
 import nro.models.map.Map;
 import nro.models.map.WayPoint;
 import nro.models.map.Zone;
@@ -11,8 +12,10 @@ import nro.models.network.Message;
 import nro.models.services.Service;
 import nro.models.utils.Logger;
 import nro.models.utils.Util;
+import java.io.ByteArrayInputStream;
 import java.io.DataInputStream;
 import java.io.FileInputStream;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -45,16 +48,14 @@ public class MapService {
      * @return [tileMapId][tileType]
      */
     public int[][] readTileIndexTileType(int tileTypeFocus) {
-        int[][] tileIndexTileType = null;
-        try {
-            DataInputStream dis = new DataInputStream(new FileInputStream("data/map/tile_set_info"));
-            int numTileMap = dis.readByte();
-            tileIndexTileType = new int[numTileMap][];
+        try (DataInputStream dis = new DataInputStream(new ByteArrayInputStream(DataGame.readTileSetInfo()))) {
+            int numTileMap = dis.readUnsignedByte();
+            int[][] tileIndexTileType = new int[numTileMap][];
             for (int i = 0; i < numTileMap; i++) {
-                int numTileOfMap = dis.readByte();
+                int numTileOfMap = dis.readUnsignedByte();
                 for (int j = 0; j < numTileOfMap; j++) {
                     int tileType = dis.readInt();
-                    int numIndex = dis.readByte();
+                    int numIndex = dis.readUnsignedByte();
                     if (tileType == tileTypeFocus) {
                         tileIndexTileType[i] = new int[numIndex];
                     }
@@ -66,10 +67,11 @@ public class MapService {
                     }
                 }
             }
-        } catch (Exception e) {
+            return tileIndexTileType;
+        } catch (IOException e) {
             Logger.logException(MapService.class, e);
+            return null;
         }
-        return tileIndexTileType;
     }
 
     //tilemap for paint

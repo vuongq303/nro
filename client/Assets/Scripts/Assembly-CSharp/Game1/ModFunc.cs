@@ -99,7 +99,9 @@ namespace Game1
 
 		public long lastAutoWakeUp;
 
-		public bool isAutoPhaLe;
+		public volatile bool isAutoPhaLe;
+
+		private volatile bool pauseCrystalSale;
 
 		public bool isAutoVQMM;
 
@@ -588,6 +590,7 @@ namespace Game1
 			autoLogin = null;
 			dangLogin = false;
 			isAutoPhaLe = false;
+			pauseCrystalSale = false;
 			itemPhale = null;
 			maxPhale = currPhale = -1;
 			isAutoVQMM = false;
@@ -699,17 +702,20 @@ namespace Game1
 		public void AutoAttack()
 		{
 			Char @char = Char.myCharz();
-			if (!Char.isLoadingMap && !@char.stone && !@char.meDead && @char.statusMe != 14 && @char.statusMe != 5 && @char.myskill.template.type == 1 && @char.myskill.template.id != 10 && @char.myskill.template.id != 11 && !@char.myskill.paintCanNotUseSkill && mSystem.currentTimeMillis() - lastAutoAttack > 500)
+			Skill skill = @char.myskill;
+			if (!Char.isLoadingMap && !@char.stone && !@char.meDead && @char.statusMe != 14 && @char.statusMe != 5
+				&& skill?.template != null && skill.template.type == 1 && skill.template.id != 10
+				&& skill.template.id != 11 && !skill.isOnCooldown() && mSystem.currentTimeMillis() - lastAutoAttack > 500)
 			{
 				if (GameScr.gI().isMeCanAttackMob(@char.mobFocus) && Res.abs(@char.mobFocus.xFirst - @char.cx) < @char.myskill.dx * 2)
 				{
 					AttackMob(@char.mobFocus);
-					SetUsedSkill(@char.myskill);
+					SetUsedSkill(skill);
 				}
 				else if (@char.isMeCanAttackOtherPlayer(@char.charFocus) && Res.abs(@char.charFocus.cx - @char.cx) < @char.myskill.dx * 2)
 				{
 					AttackChar();
-					SetUsedSkill(@char.myskill);
+					SetUsedSkill(skill);
 				}
 				lastAutoAttack = mSystem.currentTimeMillis();
 			}
@@ -907,12 +913,12 @@ namespace Game1
 				Thread.Sleep(1000);
 				return;
 			}
-			if (Input.GetKey(KeyCode.Q))
+			if (pauseCrystalSale)
 			{
 				GameScr.info1.addInfo("Dừng bán vàng", 0);
 				return;
 			}
-			while (!token.IsCancellationRequested && isAutoPhaLe && Char.myCharz().xu <= 60000000000L && !Input.GetKey(KeyCode.Q))
+			while (!token.IsCancellationRequested && isAutoPhaLe && Char.myCharz().xu <= 60000000000L && !pauseCrystalSale)
 			{
 				if (FindItemIndex(457) == -1)
 				{
@@ -938,6 +944,10 @@ namespace Game1
 		public static Item FindItemBagWithIndexUI(int index)
 		{
 			Item[] arrItemBag = Char.myCharz().arrItemBag;
+			if (arrItemBag == null)
+			{
+				return null;
+			}
 			foreach (Item item in arrItemBag)
 			{
 				if (item != null && item.indexUI == index)
@@ -1171,6 +1181,7 @@ namespace Game1
 			UpdateTouch();
 			AutoItem.Update();
 			ShowBoss.UpdateNotifications();
+			pauseCrystalSale = isAutoPhaLe && Input.GetKey(KeyCode.Q);
 			long num = mSystem.currentTimeMillis();
 			if (isPeanPet && num - lastPeanPet >= 3000)
 			{
@@ -1181,14 +1192,9 @@ namespace Game1
 					lastPeanPet = num;
 				}
 			}
-			if (isAutoPhaLe && itemPhale != null)
-			{
-				currPhale = GetCurrPhaLe(FindItemBagWithIndexUI(itemPhale.indexUI));
-			}
-			else
-			{
-				currPhale = -1;
-			}
+			Item selectedCrystal = itemPhale;
+			Item crystalItem = isAutoPhaLe && selectedCrystal != null ? FindItemBagWithIndexUI(selectedCrystal.indexUI) : null;
+			currPhale = crystalItem?.itemOption != null ? GetCurrPhaLe(crystalItem) : -1;
 			if (isAutoChat && num - lastAutoChat >= 4000)
 			{
 				AutoChat();

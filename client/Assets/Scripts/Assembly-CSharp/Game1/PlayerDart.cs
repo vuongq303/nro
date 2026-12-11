@@ -2,6 +2,8 @@ namespace Game1
 {
 	public class PlayerDart
 	{
+		private const int MaxLifetimeTicks = 160;
+
 		public Char charBelong;
 
 		public DartInfo info;
@@ -38,12 +40,15 @@ namespace Game1
 		{
 			skillPaint = sp;
 			this.charBelong = charBelong;
-			info = GameScr.darts[dartType];
-			va = info.va;
+			info = DartInfo.fromCatalog(dartType);
+			va = info?.initialSpeed() ?? 0;
 			this.x = x;
 			this.y = y;
 			IMapObject mapObject = (IMapObject)charBelong.attackMobFocus() ?? charBelong.attackCharFocus();
-			setAngle(Res.angle(mapObject.getX() - x, mapObject.getY() - y));
+			if (mapObject != null && info != null)
+			{
+				setAngle(Res.angle(mapObject.getX() - x, mapObject.getY() - y));
+			}
 		}
 
 		public void setAngle(int angle)
@@ -61,32 +66,39 @@ namespace Game1
 			}
 			Char targetChar = charBelong.attackCharFocus();
 			IMapObject mapObject2 = (IMapObject)charBelong.attackMobFocus() ?? targetChar;
-			if (mapObject2 == null)
+			if (mapObject2 == null || info == null || ++life >= MaxLifetimeTicks)
 			{
 				endMe();
 				return;
 			}
-			for (int i = 0; i < info.nUpdate; i++)
+			int updates = info.updatesPerTick();
+			int tailFrames = info.tailFrames();
+			for (int i = 0; i < updates; i++)
 			{
-				if (info.tail.Length != 0)
+				if (tailFrames != 0)
 				{
 					darts.addElement(new SmallDart(x, y));
 				}
 				int num = ((charBelong.getX() <= mapObject2.getX()) ? (-10) : 10);
 				dx = mapObject2.getX() + num - x;
 				dy = mapObject2.getY() - mapObject2.getH() / 2 - y;
-				life++;
 				if (Res.abs(dx) < 20 && Res.abs(dy) < 20)
 				{
-					if (targetChar != null && targetChar.me)
+					try
 					{
-						targetChar.doInjure(targetChar.damHP, 0L, targetChar.isCrit, targetChar.isMob);
+						if (targetChar != null && targetChar.me)
+						{
+							targetChar.doInjure(targetChar.damHP, 0L, targetChar.isCrit, targetChar.isMob);
+						}
 					}
-					endMe();
+					finally
+					{
+						endMe();
+					}
 					return;
 				}
 				int num2 = Res.angle(dx, dy);
-				if (Math.abs(num2 - angle) < 90 || dx * dx + dy * dy > 4096)
+				if (Math.abs(num2 - angle) < 90 || (long)dx * dx + (long)dy * dy > 4096)
 				{
 					if (Math.abs(num2 - angle) < 15)
 					{
@@ -116,73 +128,57 @@ namespace Game1
 				y += num4;
 				dy &= 1023;
 			}
-			for (int j = 0; j < darts.size(); j++)
-			{
-				SmallDart obj = (SmallDart)darts.elementAt(j);
-				obj.index++;
-				if (obj.index >= info.tail.Length)
-				{
-					darts.removeElementAt(j);
-				}
-			}
+			info.ageTrail(darts);
 		}
 
 		private void endMe()
 		{
-			if (!charBelong.isUseSkillAfterCharge && x >= GameScr.cmx && x <= GameScr.cmx + GameCanvas.w)
+			isActive = false;
+			bool charged = charBelong.isUseSkillAfterCharge;
+			try
 			{
-				SoundMn.gI().explode_1();
-			}
-			charBelong.setAttack();
-			if (charBelong.me)
-			{
-				charBelong.saveLoadPreviousSkill();
-			}
-			if (charBelong.isUseSkillAfterCharge)
-			{
-				charBelong.isUseSkillAfterCharge = false;
-				if (charBelong.isLockMove && charBelong.me && charBelong.statusMe != 14 && charBelong.statusMe != 5)
+				charBelong.setAttack();
+				if (charBelong.me)
 				{
-					charBelong.isLockMove = false;
+					charBelong.saveLoadPreviousSkill();
 				}
-				GameScr.gI().activeSuperPower(x, y);
+				if (charged)
+				{
+					GameScr.gI().activeSuperPower(x, y);
+				}
+				else if (x >= GameScr.cmx && x <= GameScr.cmx + GameCanvas.w)
+				{
+					SoundMn.gI().explode_1();
+				}
 			}
-			charBelong.dart = null;
-			charBelong.isCreateDark = false;
-			charBelong.skillPaint = null;
-			charBelong.skillPaintRandomPaint = null;
+			finally
+			{
+				darts.removeAllElements();
+				if (ReferenceEquals(charBelong.dart, this))
+				{
+					if (charged)
+					{
+						charBelong.isUseSkillAfterCharge = false;
+						if (charBelong.isLockMove && charBelong.me && charBelong.statusMe != 14 && charBelong.statusMe != 5)
+						{
+							charBelong.isLockMove = false;
+						}
+					}
+					charBelong.dart = null;
+					charBelong.isCreateDark = false;
+					charBelong.skillPaint = null;
+					charBelong.skillPaintRandomPaint = null;
+				}
+			}
 		}
 
 		public void paint(mGraphics g)
 		{
-			if (!isActive)
+			if (!isActive || info == null)
 			{
 				return;
 			}
-			int num = MonsterDart.findDirIndexFromAngle(360 - angle);
-			int num2 = MonsterDart.FRAME[num];
-			int transform = MonsterDart.TRANSFORM[num];
-			for (int i = darts.size() / 2; i < darts.size(); i++)
-			{
-				SmallDart smallDart = (SmallDart)darts.elementAt(i);
-				SmallImage.drawSmallImage(g, info.tailBorder[smallDart.index], smallDart.x, smallDart.y, 0, 3);
-			}
-			int num3 = GameCanvas.gameTick % info.headBorder.Length;
-			SmallImage.drawSmallImage(g, info.headBorder[num3][num2], x, y, transform, 3);
-			for (int j = 0; j < darts.size(); j++)
-			{
-				SmallDart smallDart2 = (SmallDart)darts.elementAt(j);
-				SmallImage.drawSmallImage(g, info.tail[smallDart2.index], smallDart2.x, smallDart2.y, 0, 3);
-			}
-			SmallImage.drawSmallImage(g, info.head[num3][num2], x, y, transform, 3);
-			for (int k = 0; k < darts.size(); k++)
-			{
-				SmallDart smallDart3 = (SmallDart)darts.elementAt(k);
-				if (Res.abs(MonsterDart.r.nextInt(100)) < info.xdPercent)
-				{
-					SmallImage.drawSmallImage(g, (GameCanvas.gameTick % 2 != 0) ? info.xd2[smallDart3.index] : info.xd1[smallDart3.index], smallDart3.x, smallDart3.y, 0, 3);
-				}
-			}
+			info.paint(g, darts, angle, x, y);
 			g.setColor(16711680);
 		}
 	}

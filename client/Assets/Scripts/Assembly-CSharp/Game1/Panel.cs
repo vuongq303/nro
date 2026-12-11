@@ -4270,9 +4270,10 @@ else
             {
                 return;
             }
-            if (TileMap.lastPlanetId != TileMap.planetID)
+            if (imgMap == null || TileMap.lastPlanetId != TileMap.planetID)
             {
                 Res.outz("LOAD TAM HINH");
+                releaseMapImage();
                 imgMap = GameCanvas.loadImageRMS("/img/map" + TileMap.planetID + ".png");
                 TileMap.lastPlanetId = TileMap.planetID;
             }
@@ -4303,8 +4304,12 @@ else
             yMap = getYMap() + yScroll;
             xMapTask = getXMapTask() + xScroll;
             yMapTask = getYMapTask() + yScroll;
-            Resources.UnloadUnusedAssets();
-            GC.Collect();
+        }
+
+        private static void releaseMapImage()
+        {
+            imgMap?.releaseOwnedTexture();
+            imgMap = null;
         }
 
         private void setTabTask()
@@ -7832,7 +7837,7 @@ paintScrollArrow(g);
             SoundMn.gI().buttonClose();
             GameScr.isPaint = true;
             TileMap.lastPlanetId = -1;
-            imgMap = null;
+            releaseMapImage();
             mSystem.gcc();
             isClanOption = false;
             isClose = true;
@@ -7878,11 +7883,7 @@ paintScrollArrow(g);
             SoundMn.gI().buttonClose();
             GameScr.isPaint = true;
             TileMap.lastPlanetId = -1;
-            if (imgMap != null)
-            {
-                imgMap.texture = null;
-                imgMap = null;
-            }
+            releaseMapImage();
             mSystem.gcc();
             isClanOption = false;
             if (type != 4)
@@ -9918,11 +9919,7 @@ else
 
         private void doFireMap()
         {
-            if (imgMap != null)
-            {
-                imgMap.texture = null;
-                imgMap = null;
-            }
+            releaseMapImage();
             TileMap.lastPlanetId = -1;
             mSystem.gcc();
             SmallImage.loadBigRMS();

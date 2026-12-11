@@ -141,14 +141,18 @@ internal sealed class GameWebSocketStream : Stream
                 return;
             }
 
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(12));
             try
             {
                 socket.SendAsync(new ArraySegment<byte>(writeBuffer.GetBuffer(), 0, size),
-                    WebSocketMessageType.Binary, true, CancellationToken.None).GetAwaiter().GetResult();
+                    WebSocketMessageType.Binary, true, timeout.Token).GetAwaiter().GetResult();
             }
             finally
             {
-                writeBuffer.SetLength(0);
+                if (Volatile.Read(ref disposed) == 0)
+                {
+                    writeBuffer.SetLength(0);
+                }
             }
         }
     }
@@ -161,13 +165,9 @@ internal sealed class GameWebSocketStream : Stream
     {
         if (disposing && Interlocked.Exchange(ref disposed, 1) == 0)
         {
-            // Abort before waiting for the writer so its pending send can finish.
+            // Cancel the pending I/O without waiting on the writer from Unity's main thread.
             socket.Abort();
             socket.Dispose();
-            lock (writeLock)
-            {
-                writeBuffer.Dispose();
-            }
         }
         base.Dispose(disposing);
     }

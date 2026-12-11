@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using System.Threading;
 using UnityEngine;
 
@@ -5,13 +7,11 @@ namespace Game1
 {
     public class Sound
     {
-        public static int status;
-
-        public static int postem;
-
-        private static string filenametemp;
-
-        private static float volumetem;
+        private const int MaxPendingRequests = 64;
+        private const int RequestsPerUpdate = 16;
+        private static readonly Queue<Action> pending = new Queue<Action>();
+        private static string[] clipPaths;
+        private static bool[] attemptedLoads;
 
         public static bool isSound = true;
 
@@ -24,8 +24,6 @@ namespace Game1
         public static AudioSource SoundBGLoop;
 
         public static AudioClip[] music;
-
-        public static GameObject[] player;
 
         public static sbyte MBClick = 1;
 
@@ -97,31 +95,101 @@ namespace Game1
 
         public static void init()
         {
-            GameObject gameObject = new GameObject();
-            gameObject.name = "Audio Player";
-            gameObject.transform.position = Vector3.zero;
-            gameObject.AddComponent<AudioListener>();
-            SoundBGLoop = gameObject.AddComponent<AudioSource>();
+            dispatch(ensureAudioSources);
+        }
+
+        private static void ensureAudioSources()
+        {
+            if (SoundRun != null && SoundBGLoop != null)
+            {
+                return;
+            }
+            GameObject audioPlayer = new GameObject("Audio Player");
+            audioPlayer.transform.position = Vector3.zero;
+            if (UnityEngine.Object.FindObjectOfType<AudioListener>() == null)
+            {
+                audioPlayer.AddComponent<AudioListener>();
+            }
+            SoundRun = audioPlayer.AddComponent<AudioSource>();
+            SoundBGLoop = audioPlayer.AddComponent<AudioSource>();
         }
 
         public static void init(int[] musicID, int[] sID)
         {
-            if (player == null && music == null)
+            dispatch(() =>
             {
-                init();
-                l1 = musicID.Length;
-                player = new GameObject[musicID.Length + sID.Length];
-                music = new AudioClip[musicID.Length + sID.Length];
-                for (int i = 0; i < player.Length; i++)
+                ensureAudioSources();
+                if (music != null)
                 {
-                    getAssetSoundFile((i >= l1) ? ("/sound/" + (i - l1)) : ("/music/" + i), i);
+                    return;
+                }
+                l1 = musicID.Length;
+                music = new AudioClip[musicID.Length + sID.Length];
+                clipPaths = new string[music.Length];
+                attemptedLoads = new bool[music.Length];
+                for (int i = 0; i < clipPaths.Length; i++)
+                {
+                    clipPaths[i] = Main.res + (i >= l1 ? "/sound/" + (i - l1) : "/music/" + i);
+                }
+            });
+        }
+
+        public static void update()
+        {
+            for (int i = 0; i < RequestsPerUpdate; i++)
+            {
+                Action request;
+                lock (pending)
+                {
+                    if (pending.Count == 0)
+                    {
+                        return;
+                    }
+                    request = pending.Dequeue();
+                }
+                request();
+            }
+        }
+
+        private static void dispatch(Action request)
+        {
+            if (Main.mainThreadName != null && Thread.CurrentThread.Name == Main.mainThreadName)
+            {
+                request();
+                return;
+            }
+            lock (pending)
+            {
+                if (pending.Count < MaxPendingRequests)
+                {
+                    pending.Enqueue(request);
                 }
             }
         }
 
+        private static bool validClip(int id)
+        {
+            return music != null && id >= 0 && id < music.Length;
+        }
+
+        private static AudioClip getClip(int id)
+        {
+            if (!validClip(id))
+            {
+                return null;
+            }
+            if (!attemptedLoads[id] && !string.IsNullOrEmpty(clipPaths[id]))
+            {
+                attemptedLoads[id] = true;
+                music[id] = Resources.Load<AudioClip>(clipPaths[id]);
+            }
+            return music[id];
+        }
+
         public static void playSound(int id, float volume)
         {
-            play(id + l1, volume);
+            // Calculate the offset after any queued initialization has completed.
+            dispatch(() => startClip(volume, id + l1));
         }
 
         public static void playSound1(int id, float volume)
@@ -131,226 +199,122 @@ namespace Game1
 
         public static void getAssetSoundFile(string fileName, int pos)
         {
-            stop(pos);
-            _ = string.Empty;
             load(Main.res + fileName, pos);
         }
 
         public static void stopAllz()
         {
-            for (int i = 0; i < music.Length; i++)
+            dispatch(() =>
             {
-                stop(i);
-            }
-            for (int j = 0; j < l1; j++)
-            {
-                sTopSoundBG(j);
-            }
+                if (SoundRun != null)
+                {
+                    SoundRun.Stop();
+                }
+                if (SoundBGLoop != null)
+                {
+                    SoundBGLoop.Stop();
+                }
+            });
         }
 
         public static void play(int id, float volume)
         {
-            if (!isNotPlay && GameCanvas.isPlaySound)
-            {
-                start(volume, id);
-            }
+            start(volume, id);
         }
 
         public static bool isPlayingSound()
         {
-            if (SoundRun == null)
-            {
-                return false;
-            }
-            return SoundRun.GetComponent<AudioSource>().isPlaying;
+            return (SoundRun != null && SoundRun.isPlaying) || (SoundBGLoop != null && SoundBGLoop.isPlaying);
         }
 
-        public static void playMus(int type, float vl, bool loop)
+        public static void playMus(int type, float volume, bool loop)
         {
-            if (!isNotPlay)
-            {
-                vl -= 0.3f;
-                if (vl <= 0f)
-                {
-                    vl = 0.01f;
-                }
-                playSoundBGLoop(type, vl);
-            }
+            dispatch(() => startBackground(type, Mathf.Max(0.01f, volume - 0.3f), loop));
         }
 
         public static void playSoundBGLoop(int id, float volume)
         {
-            if (GameCanvas.isPlaySound)
+            dispatch(() => startBackground(id, volume, true));
+        }
+
+        private static void startBackground(int id, float volume, bool loop)
+        {
+            if (isNotPlay || !GameCanvas.isPlaySound)
             {
-                if (id == SoundMn.AIR_SHIP)
-                {
-                    playSound1(id, volume + 0.2f);
-                }
-                else if (!(SoundBGLoop == null) && !isPlayingSoundBG(id))
-                {
-                    SoundBGLoop.GetComponent<AudioSource>().loop = true;
-                    SoundBGLoop.GetComponent<AudioSource>().clip = music[id];
-                    SoundBGLoop.GetComponent<AudioSource>().volume = volume;
-                    SoundBGLoop.GetComponent<AudioSource>().Play();
-                }
+                return;
             }
+            if (id == SoundMn.AIR_SHIP)
+            {
+                startClip(volume + 0.2f, id);
+                return;
+            }
+            AudioClip clip = getClip(id);
+            if (SoundBGLoop == null || clip == null || (SoundBGLoop.isPlaying && SoundBGLoop.clip == clip))
+            {
+                return;
+            }
+            SoundBGLoop.loop = loop;
+            SoundBGLoop.clip = clip;
+            SoundBGLoop.volume = volume;
+            SoundBGLoop.Play();
         }
 
         public static void sTopSoundBG(int id)
         {
-            SoundBGLoop.GetComponent<AudioSource>().Stop();
+            dispatch(() =>
+            {
+                if (SoundBGLoop != null)
+                {
+                    SoundBGLoop.Stop();
+                }
+            });
         }
 
         public static bool isPlayingSoundBG(int id)
         {
-            if (SoundBGLoop == null)
-            {
-                return false;
-            }
-            return SoundBGLoop.GetComponent<AudioSource>().isPlaying;
+            return SoundBGLoop != null && SoundBGLoop.isPlaying;
         }
 
         public static void load(string filename, int pos)
         {
-            if (Thread.CurrentThread.Name == Main.mainThreadName)
+            dispatch(() =>
             {
-                __load(filename, pos);
-            }
-            else
-            {
-                _load(filename, pos);
-            }
-        }
-
-        private static void _load(string filename, int pos)
-        {
-            if (status != 0)
-            {
-                Cout.LogError("CANNOT LOAD AUDIO " + filename + " WHEN LOADING " + filenametemp);
-                return;
-            }
-            filenametemp = filename;
-            postem = pos;
-            status = 2;
-            int i;
-            for (i = 0; i < 100; i++)
-            {
-                Thread.Sleep(5);
-                if (status == 0)
+                if (validClip(pos))
                 {
-                    break;
+                    clipPaths[pos] = filename;
+                    attemptedLoads[pos] = false;
+                    music[pos] = null;
                 }
-            }
-            if (i == 100)
-            {
-                Cout.LogError("TOO LONG FOR LOAD AUDIO " + filename);
-                return;
-            }
-            Cout.Log("Load Audio " + filename + " done in " + i * 5 + "ms");
-        }
-
-        private static void __load(string filename, int pos)
-        {
-            music[pos] = (AudioClip)Resources.Load(filename, typeof(AudioClip));
-            GameObject.Find("Main Camera").AddComponent<AudioSource>();
-            player[pos] = GameObject.Find("Main Camera");
+            });
         }
 
         public static void start(float volume, int pos)
         {
-            if (Thread.CurrentThread.Name == Main.mainThreadName)
-            {
-                __start(volume, pos);
-            }
-            else
-            {
-                _start(volume, pos);
-            }
+            dispatch(() => startClip(volume, pos));
         }
 
-        public static void _start(float volume, int pos)
+        private static void startClip(float volume, int pos)
         {
-            if (status != 0)
+            if (isNotPlay || !GameCanvas.isPlaySound || SoundRun == null)
             {
-                Debug.LogError("CANNOT START AUDIO WHEN STARTING");
                 return;
             }
-            volumetem = volume;
-            postem = pos;
-            status = 3;
-            int i;
-            for (i = 0; i < 100; i++)
+            AudioClip clip = getClip(pos);
+            if (clip != null)
             {
-                Thread.Sleep(5);
-                if (status == 0)
-                {
-                    break;
-                }
-            }
-            if (i == 100)
-            {
-                Debug.LogError("TOO LONG FOR START AUDIO");
-            }
-            else
-            {
-                Debug.Log("Start Audio done in " + i * 5 + "ms");
-            }
-        }
-
-        public static void __start(float volume, int pos)
-        {
-            if (!(player[pos] == null))
-            {
-                player[pos].GetComponent<AudioSource>().PlayOneShot(music[pos], volume);
+                SoundRun.PlayOneShot(clip, volume);
             }
         }
 
         public static void stop(int pos)
         {
-            if (Thread.CurrentThread.Name == Main.mainThreadName)
+            dispatch(() =>
             {
-                __stop(pos);
-            }
-            else
-            {
-                _stop(pos);
-            }
-        }
-
-        public static void _stop(int pos)
-        {
-            if (status != 0)
-            {
-                Debug.LogError("CANNOT STOP AUDIO WHEN STOPPING");
-                return;
-            }
-            postem = pos;
-            status = 4;
-            int i;
-            for (i = 0; i < 100; i++)
-            {
-                Thread.Sleep(5);
-                if (status == 0)
+                if (validClip(pos) && SoundRun != null)
                 {
-                    break;
+                    SoundRun.Stop();
                 }
-            }
-            if (i == 100)
-            {
-                Debug.LogError("TOO LONG FOR STOP AUDIO");
-            }
-            else
-            {
-                Debug.Log("Stop Audio done in " + i * 5 + "ms");
-            }
-        }
-
-        public static void __stop(int pos)
-        {
-            if (player[pos] != null)
-            {
-                player[pos].GetComponent<AudioSource>().Stop();
-            }
+            });
         }
     }
 }

@@ -1880,6 +1880,7 @@ namespace Game1
 				message = new Message(-101);
 				message.writer().writeUTF(user);
 				message.writer().writeByte(1);
+				GameCanvas.connect();
 				ModFunc.GI().BeginLogin();
 				session.sendMessage(message);
 			}

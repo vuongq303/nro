@@ -4,7 +4,9 @@ namespace Game1
 	{
 		public int va;
 
-		private DartInfo info;
+		private readonly DartInfo info;
+
+		private bool completed;
 
 		public static MyRandom r = new MyRandom();
 
@@ -61,15 +63,18 @@ namespace Game1
 
 		public MonsterDart(int x, int y, bool isBoss, long dame, long dameMp, Char c, int dartType)
 		{
-			info = GameScr.darts[dartType];
+			info = DartInfo.fromCatalog(dartType);
 			this.x = x;
 			this.y = y;
 			this.isBoss = isBoss;
 			this.dame = dame;
 			this.dameMp = dameMp;
 			this.c = c;
-			va = info.va;
-			setAngle(Res.angle(c.cx - x, c.cy - y));
+			va = info?.initialSpeed() ?? 0;
+			if (c != null && info != null)
+			{
+				setAngle(Res.angle(c.cx - x, c.cy - y));
+			}
 			if (x >= GameScr.cmx && x <= GameScr.cmx + GameCanvas.w)
 			{
 				SoundMn.gI().mobKame(dartType);
@@ -90,9 +95,20 @@ namespace Game1
 
 		public override void update()
 		{
-			for (int i = 0; i < info.nUpdate; i++)
+			if (completed)
 			{
-				if (info.tail.Length != 0)
+				return;
+			}
+			if (info == null)
+			{
+				impact();
+				return;
+			}
+			int updates = info.updatesPerTick();
+			int tailFrames = info.tailFrames();
+			for (int i = 0; i < updates; i++)
+			{
+				if (tailFrames != 0)
 				{
 					darts.addElement(new SmallDart(x, y));
 				}
@@ -111,29 +127,11 @@ namespace Game1
 				}
 				if ((Res.abs(dx) < 16 && Res.abs(dy) < 16) || life > num)
 				{
-					if (c != null && c.charID >= 0 && dameMp != -1)
-					{
-						if (dameMp != -100)
-						{
-							c.doInjure(dame, dameMp, isCrit: false, isMob: true);
-						}
-						else
-						{
-							ServerEffect.addServerEffect(80, c, 1);
-						}
-					}
-					Effect2.vEffect2.removeElement(this);
-					if (dameMp != -100)
-					{
-						ServerEffect.addServerEffect(81, c, 1);
-						if (x >= GameScr.cmx && x <= GameScr.cmx + GameCanvas.w)
-						{
-							SoundMn.gI().explode_2();
-						}
-					}
+					impact();
+					return;
 				}
 				int num2 = Res.angle(dx, dy);
-				if (Math.abs(num2 - angle) < 90 || dx * dx + dy * dy > 4096)
+				if (Math.abs(num2 - angle) < 90 || (long)dx * dx + (long)dy * dy > 4096)
 				{
 					if (Math.abs(num2 - angle) < 15)
 					{
@@ -163,13 +161,34 @@ namespace Game1
 				y += num4;
 				dy &= 1023;
 			}
-			for (int j = 0; j < darts.size(); j++)
+			info.ageTrail(darts);
+		}
+
+		private void impact()
+		{
+			completed = true;
+			Effect2.vEffect2.removeElement(this);
+			darts.removeAllElements();
+			if (c != null && c.charID >= 0 && dameMp != -1)
 			{
-				SmallDart obj = (SmallDart)darts.elementAt(j);
-				obj.index++;
-				if (obj.index >= info.tail.Length)
+				if (dameMp != -100)
 				{
-					darts.removeElementAt(j);
+					c.doInjure(dame, dameMp, isCrit: false, isMob: true);
+				}
+				else
+				{
+					ServerEffect.addServerEffect(80, c, 1);
+				}
+			}
+			if (dameMp != -100)
+			{
+				if (c != null)
+				{
+					ServerEffect.addServerEffect(81, c, 1);
+				}
+				if (x >= GameScr.cmx && x <= GameScr.cmx + GameCanvas.w)
+				{
+					SoundMn.gI().explode_2();
 				}
 			}
 		}
@@ -192,29 +211,9 @@ namespace Game1
 
 		public override void paint(mGraphics g)
 		{
-			int num = findDirIndexFromAngle(360 - angle);
-			int num2 = FRAME[num];
-			int transform = TRANSFORM[num];
-			for (int i = darts.size() / 2; i < darts.size(); i++)
+			if (!completed)
 			{
-				SmallDart smallDart = (SmallDart)darts.elementAt(i);
-				SmallImage.drawSmallImage(g, info.tailBorder[smallDart.index], smallDart.x, smallDart.y, 0, 3);
-			}
-			int num3 = GameCanvas.gameTick % info.headBorder.Length;
-			SmallImage.drawSmallImage(g, info.headBorder[num3][num2], x, y, transform, 3);
-			for (int j = 0; j < darts.size(); j++)
-			{
-				SmallDart smallDart2 = (SmallDart)darts.elementAt(j);
-				SmallImage.drawSmallImage(g, info.tail[smallDart2.index], smallDart2.x, smallDart2.y, 0, 3);
-			}
-			SmallImage.drawSmallImage(g, info.head[num3][num2], x, y, transform, 3);
-			for (int k = 0; k < darts.size(); k++)
-			{
-				SmallDart smallDart3 = (SmallDart)darts.elementAt(k);
-				if (Res.abs(r.nextInt(100)) < info.xdPercent)
-				{
-					SmallImage.drawSmallImage(g, (GameCanvas.gameTick % 2 != 0) ? info.xd2[smallDart3.index] : info.xd1[smallDart3.index], smallDart3.x, smallDart3.y, 0, 3);
-				}
+				info?.paint(g, darts, angle, x, y);
 			}
 		}
 	}

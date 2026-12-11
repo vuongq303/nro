@@ -933,6 +933,7 @@ public class Service {
             msg.writer().writeShort(pl.getHat());
             pl.sendMessage(msg);
             msg.cleanup();
+            EffectSkillService.gI().sendCrowdControlStatus(pl);
         } catch (Exception e) {
             Logger.logException(Service.class, e);
         }
@@ -1118,6 +1119,7 @@ public class Service {
                 msg = new Message(-16);
                 pl.sendMessage(msg);
                 msg.cleanup();
+                EffectSkillService.gI().sendCrowdControlStatus(pl);
                 PlayerService.gI().sendInfoHpMpMoney(pl);
             }
 
@@ -1151,11 +1153,12 @@ public class Service {
                 msg.writer().writeShort(pl.location.y);
                 pl.sendMessage(msg);
                 msg.cleanup();
+                EffectSkillService.gI().sendCrowdControlStatus(pl);
             } else if (pl.isPet) {
                 ((Pet) pl).lastTimeDie = System.currentTimeMillis();
             }
             msg = new Message(-8);
-            msg.writer().writeShort((int) pl.id);
+            msg.writer().writeInt((int) pl.id);
             int cPk = 0;
             msg.writer().writeByte(cPk); //cpk
             msg.writer().writeShort(pl.location.x);

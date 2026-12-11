@@ -89,10 +89,12 @@ public class EffectSkill {
     public int timeThoiMien;
 
     //trói
-    public boolean useTroi;
-    public boolean anTroi;
+    public volatile boolean useTroi;
+    public volatile boolean anTroi;
     public long lastTimeTroi;
     public int timeTroi;
+    public long lastTimeAnTroi;
+    public int timeAnTroi;
     public Player plTroi;
     public Player plAnTroi;
     public Mob mobAnTroi;
@@ -157,8 +159,8 @@ public class EffectSkill {
             EffectSkillService.gI().removeShield(player);
             ItemTimeService.gI().removeItemTime(player, 3784);
         }
-        if (useTroi) {
-            EffectSkillService.gI().removeUseTroi(this.player);
+        if (useTroi || anTroi) {
+            EffectSkillService.gI().removePlayerHolds(this.player);
         }
         if (isStun) {
             EffectSkillService.gI().removeStun(this.player);
@@ -196,10 +198,8 @@ public class EffectSkill {
         if (isShielding && (Util.canDoWithTime(lastTimeShieldUp, timeShield))) {
             EffectSkillService.gI().removeShield(player);
         }
-        if (useTroi && Util.canDoWithTime(lastTimeTroi, timeTroi)
-                || plAnTroi != null && plAnTroi.isDie()
-                || useTroi && isHaveEffectSkill()) {
-            EffectSkillService.gI().removeUseTroi(this.player);
+        if (useTroi || anTroi) {
+            EffectSkillService.gI().updatePlayerHolds(this.player);
         }
         if (isStun && Util.canDoWithTime(lastTimeStartStun, timeStun)) {
             EffectSkillService.gI().removeStun(this.player);
@@ -256,6 +256,9 @@ public class EffectSkill {
     }
 
     public void dispose() {
+        if (this.player != null && (useTroi || anTroi)) {
+            EffectSkillService.gI().removePlayerHolds(this.player);
+        }
         this.player = null;
         this.plAnTroi = null;
         this.plTroi = null;

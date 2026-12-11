@@ -607,6 +607,8 @@ public class ChangeMapService {
         if (player.zone != null && player.zone.map.mapId != 128 && player.maBuHold != null) {
             EffectSkillService.gI().removeMabuHold(player);
         }
+        EffectSkillService.gI().updatePlayerHolds(player);
+        EffectSkillService.gI().sendCrowdControlStatus(player);
         TaskService.gI().checkDoneTaskGoToMap(player, player.zone);
         if (player.fightMabu.pointMabu >= player.fightMabu.POINT_MAX && MapService.gI().isMapMaBu(player.zone.map.mapId)) {
             MajinBuuService.gI().xuongTangDuoi(player);

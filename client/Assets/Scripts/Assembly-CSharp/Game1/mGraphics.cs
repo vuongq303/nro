@@ -1,5 +1,5 @@
 using System;
-using System.Collections;
+using System.Collections.Generic;
 using Game1.Assets.src.e;
 using UnityEngine;
 
@@ -71,7 +71,9 @@ namespace Game1
 
 		public const int TRANS_ROT90 = 5;
 
-		public static Hashtable cachedTextures = new Hashtable();
+		private const int MaxSolidTextures = 256;
+		private static readonly Dictionary<Color, Texture2D> solidTextures = new Dictionary<Color, Texture2D>();
+		private static readonly Queue<Color> solidTextureOrder = new Queue<Color>();
 
 		public static int addYWhenOpenKeyBoard;
 
@@ -107,16 +109,25 @@ namespace Game1
 
 		private float flipSpeed = 5f;
 
-		private void cache(string key, Texture value)
+		private static Texture2D getSolidTexture(Color color)
 		{
-			if (cachedTextures.Count > 400)
+			if (solidTextures.TryGetValue(color, out Texture2D texture))
 			{
-				cachedTextures.Clear();
+				return texture;
 			}
-			if (value.width * value.height < GameCanvas.w * GameCanvas.h)
+			if (solidTextures.Count >= MaxSolidTextures)
 			{
-				cachedTextures.Add(key, value);
+				Color oldColor = solidTextureOrder.Dequeue();
+				UnityEngine.Object.Destroy(solidTextures[oldColor]);
+				solidTextures.Remove(oldColor);
 			}
+			texture = new Texture2D(1, 1, TextureFormat.RGBA32, mipChain: false);
+			texture.SetPixel(0, 0, color);
+			Image.setTextureQuality(texture);
+			texture.Apply(updateMipmaps: false, makeNoLongerReadable: true);
+			solidTextures.Add(color, texture);
+			solidTextureOrder.Enqueue(color);
+			return texture;
 		}
 
 		public void translate(int tx, int ty)
@@ -174,6 +185,10 @@ namespace Game1
 
 		public void DrawLine(int x1, int y1, int x2, int y2, int nLine)
 		{
+			if (x1 == x2 && y1 == y2)
+			{
+				return;
+			}
 			x1 *= zoomLevel;
 			y1 *= zoomLevel;
 			x2 *= zoomLevel;
@@ -185,16 +200,7 @@ namespace Game1
 				x2 += translateX;
 				y2 += translateY;
 			}
-			string key = "dl" + r + g + b;
-			Texture2D texture2D = (Texture2D)cachedTextures[key];
-			if (texture2D == null)
-			{
-				texture2D = new Texture2D(1, 1);
-				Color color = new Color(r, g, b);
-				texture2D.SetPixel(0, 0, color);
-				texture2D.Apply();
-				cache(key, texture2D);
-			}
+			Texture2D texture2D = getSolidTexture(new Color(r, g, b));
 			Vector2 vector = new Vector2(x1, y1);
 			Vector2 vector2 = new Vector2(x2, y2) - vector;
 			float num = 57.29578f * Mathf.Atan(vector2.y / vector2.x);
@@ -285,16 +291,7 @@ namespace Game1
 				x2 += translateX;
 				y2 += translateY;
 			}
-			string key = "dl" + r + g + b;
-			Texture2D texture2D = (Texture2D)cachedTextures[key];
-			if (texture2D == null)
-			{
-				texture2D = new Texture2D(1, 1);
-				Color color = new Color(r, g, b);
-				texture2D.SetPixel(0, 0, color);
-				texture2D.Apply();
-				cache(key, texture2D);
-			}
+			Texture2D texture2D = getSolidTexture(new Color(r, g, b));
 			Vector2 vector = new Vector2(x1, y1);
 			Vector2 vector2 = new Vector2(x2, y2) - vector;
 			float num3 = 57.29578f * Mathf.Atan(vector2.y / vector2.x);
@@ -353,18 +350,7 @@ namespace Game1
 				num += (float)translateX;
 				num2 += (float)translateY;
 			}
-			int num3 = 1;
-			string key = "fr" + num3 + num3 + r + g + b + a;
-			Texture2D texture2D = (Texture2D)cachedTextures[key];
-			if (texture2D == null)
-			{
-				texture2D = new Texture2D(num3, num3);
-				Color color = new Color(r, g, b, a);
-				texture2D.SetPixel(0, 0, color);
-				Image.setTextureQuality(texture2D);
-				texture2D.Apply();
-				cache(key, texture2D);
-			}
+			Texture2D texture2D = getSolidTexture(new Color(r, g, b, Mathf.Clamp01(a)));
 			int num4 = 0;
 			int num5 = 0;
 			if (isClip)
@@ -402,18 +388,7 @@ namespace Game1
 				x += translateX;
 				y += translateY;
 			}
-			int width = 1;
-			int height = 1;
-			string key = "fr" + width + height + r + g + b + a;
-			Texture2D texture2D = (Texture2D)cachedTextures[key];
-			if (texture2D == null)
-			{
-				texture2D = new Texture2D(width, height);
-				Color color = new Color(r, g, b, a);
-				texture2D.SetPixel(0, 0, color);
-				texture2D.Apply();
-				cache(key, texture2D);
-			}
+			Texture2D texture2D = getSolidTexture(new Color(r, g, b, Mathf.Clamp01(a)));
 			int num = 0;
 			int num2 = 0;
 			int num3 = 0;
@@ -546,7 +521,7 @@ namespace Game1
 
 		public void drawRegion(Image arg0, int x0, int y0, int w0, int h0, int arg5, int x, int y, int arg8)
 		{
-			if (arg0 != null)
+			if (arg0 != null && arg0.texture != null)
 			{
 				x *= zoomLevel;
 				y *= zoomLevel;
@@ -560,7 +535,7 @@ namespace Game1
 
 		public void drawRegion(Image arg0, int x0, int y0, int w0, int h0, int arg5, float x, float y, int arg8)
 		{
-			if (arg0 != null)
+			if (arg0 != null && arg0.texture != null)
 			{
 				x *= (float)zoomLevel;
 				y *= (float)zoomLevel;
@@ -579,7 +554,7 @@ namespace Game1
 
 		public void __drawRegion(Image image, int x0, int y0, int w, int h, int transform, float x, float y, int anchor)
 		{
-			if (image == null)
+			if (image == null || image.texture == null)
 			{
 				return;
 			}
@@ -727,7 +702,7 @@ namespace Game1
 
 		public void _drawRegion(Image image, float x0, float y0, int w, int h, int transform, int x, int y, int anchor)
 		{
-			if (image == null)
+			if (image == null || image.texture == null)
 			{
 				return;
 			}
@@ -875,7 +850,7 @@ namespace Game1
 
 		public void drawImage(Image image, int x, int y, int anchor)
 		{
-			if (image != null)
+			if (image != null && image.texture != null)
 			{
 				drawRegion(image, 0, 0, getImageWidth(image), getImageHeight(image), 0, x, y, anchor);
 			}
@@ -883,6 +858,10 @@ namespace Game1
 
 		public void drawImageFlipped(Image image, float x, float y)
 		{
+			if (image == null || image.texture == null)
+			{
+				return;
+			}
 			x *= (float)zoomLevel;
 			y *= (float)zoomLevel;
 			if (!isFlipping)
@@ -905,7 +884,7 @@ namespace Game1
 
 		public void drawImageFog(Image image, int x, int y, int anchor)
 		{
-			if (image != null)
+			if (image != null && image.texture != null)
 			{
 				drawRegion(image, 0, 0, image.texture.width, image.texture.height, 0, x, y, anchor);
 			}
@@ -913,7 +892,7 @@ namespace Game1
 
 		public void drawImage(Image image, int x, int y)
 		{
-			if (image != null)
+			if (image != null && image.texture != null)
 			{
 				drawRegion(image, 0, 0, getImageWidth(image), getImageHeight(image), 0, x, y, TOP | LEFT);
 			}
@@ -921,7 +900,7 @@ namespace Game1
 
 		public void drawImage(Image image, float x, float y, int anchor)
 		{
-			if (image != null)
+			if (image != null && image.texture != null)
 			{
 				drawRegion(image, 0, 0, getImageWidth(image), getImageHeight(image), 0, x, y, anchor);
 			}
@@ -984,7 +963,7 @@ namespace Game1
 			y *= zoomLevel;
 			w *= zoomLevel;
 			h *= zoomLevel;
-			if (image != null)
+			if (image != null && image.texture != null)
 			{
 				Graphics.DrawTexture(new Rect(x + translateX, y + translateY, (tranform != 0) ? (0f - (float)w) : ((float)w), h), image.texture);
 			}
@@ -992,12 +971,12 @@ namespace Game1
 
 		public static int getImageWidth(Image image)
 		{
-			return image.getWidth();
+			return image == null || image.texture == null ? 0 : image.getWidth();
 		}
 
 		public static int getImageHeight(Image image)
 		{
-			return image.getHeight();
+			return image == null || image.texture == null ? 0 : image.getHeight();
 		}
 
 		public static bool isNotTranColor(Color color)
@@ -1011,6 +990,10 @@ namespace Game1
 
 		public static Image blend(Image img0, float level, int rgb)
 		{
+			if (img0 == null || img0.texture == null || !img0.texture.isReadable)
+			{
+				return img0;
+			}
 			int num = rgb & 0xFF;
 			int num2 = (rgb >> 8) & 0xFF;
 			float num3 = (rgb >> 16) & 0xFF;
@@ -1060,6 +1043,10 @@ namespace Game1
 				}
 			}
 			Image image = Image.createImage(img0.getRealImageWidth(), img0.getRealImageHeight());
+			if (image == null)
+			{
+				return img0;
+			}
 			image.texture.SetPixels(pixels);
 			Image.setTextureQuality(image.texture);
 			image.texture.Apply();

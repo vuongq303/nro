@@ -220,7 +220,7 @@ namespace Game1.Mod.XMAP
 				if (@char.charFocus != null && @char.skillInfoPaint() == null)
 				{
 					Skill skillAttack2 = GetSkillAttack();
-					if (skillAttack2 != null && !skillAttack2.paintCanNotUseSkill)
+					if (skillAttack2 != null && !skillAttack2.isOnCooldown())
 					{
 						Char charFocus = @char.charFocus;
 						if (@char.myskill != skillAttack2)
@@ -474,15 +474,7 @@ namespace Game1.Mod.XMAP
 
 		private static bool CanUseSkill(Skill skill)
 		{
-			if (mSystem.currentTimeMillis() - skill.lastTimeUseThisSkill > (long)skill.coolDown + 25L)
-			{
-				skill.paintCanNotUseSkill = false;
-			}
-			if (!skill.paintCanNotUseSkill)
-			{
-				return Char.myCharz().cMP >= GetManaUseSkill(skill);
-			}
-			return false;
+			return !skill.isOnCooldown() && Char.myCharz().cMP >= GetManaUseSkill(skill);
 		}
 
 		private static long GetManaUseSkill(Skill skill)

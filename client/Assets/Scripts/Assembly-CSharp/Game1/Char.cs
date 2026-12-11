@@ -658,6 +658,7 @@ namespace Game1
 		private Char focusedAttackChar;
 		private int focusedAttackMap;
 		private int focusedAttackZone;
+		private long skillPlaybackDeadline;
 
 		public bool isMabuHold;
 
@@ -781,7 +782,8 @@ namespace Game1
 
 		public bool isFusion;
 
-		public int tFusion;
+		private long fusionDeadline;
+		private bool fusionOwnsInputLock;
 
 		public bool huytSao;
 
@@ -904,14 +906,6 @@ namespace Game1
 		private int count_NEW;
 
 		private int stt;
-
-		private short rangeDame;
-
-		private sbyte typePaint;
-
-		private sbyte typeItem;
-
-		private Point targetDame;
 
 		private long timeDame;
 
@@ -1375,6 +1369,11 @@ namespace Game1
 
 		public virtual void update()
 		{
+			if (isFusion && System.Diagnostics.Stopwatch.GetTimestamp() >= fusionDeadline)
+			{
+				fusionComplete();
+			}
+			updateLocalSkillPlayback();
 			if (isMafuba)
 			{
 				cf = 23;
@@ -1461,13 +1460,13 @@ namespace Game1
 					secondPower--;
 				}
 			}
+			if (isPaintNewSkill && (System.Diagnostics.Stopwatch.GetTimestamp() >= timeReset_newSkill
+				|| statusMe == 14 || statusMe == 5 || me && (ischangingMap || isLoadingMap)))
+			{
+				interruptSpecialSkillPaint();
+			}
 			if (isPaintNewSkill)
 			{
-				if (GameCanvas.timeNow > timeReset_newSkill || statusMe == 14 || statusMe == 5)
-				{
-					timeReset_newSkill = 0L;
-					isPaintNewSkill = false;
-				}
 				UpdSkillPaint_NEW();
 				if (isShadown)
 				{
@@ -1536,10 +1535,6 @@ namespace Game1
 				if (charFocus != null && charFocus.cy < 0)
 				{
 					charFocus = null;
-				}
-				if (isFusion)
-				{
-					tFusion++;
 				}
 				if (isNhapThe && GameCanvas.gameTick % 25 == 0)
 				{
@@ -1699,8 +1694,7 @@ namespace Game1
 							}
 							if (cgender == 1)
 							{
-								isCreateDark = true;
-								myCharz().setSkillPaint(GameScr.sks[myCharz().myskill.skillId], flag ? 1 : 0);
+								finishChargedSkill(flag ? 1 : 0, airborne: false);
 							}
 						}
 						else if (cgender == 2)
@@ -1743,10 +1737,8 @@ namespace Game1
 							isFlyAndCharge = false;
 							if (me)
 							{
-								isCreateDark = true;
-								bool flag2 = TileMap.tileTypeAt(myCharz().cx, myCharz().cy, 2);
-								isUseSkillAfterCharge = true;
-								myCharz().setSkillPaint(GameScr.sks[myCharz().myskill.skillId], (!flag2) ? 1 : 0);
+								bool onGround = TileMap.tileTypeAt(cx, cy, 2);
+								finishChargedSkill(onGround ? 0 : 1, airborne: true);
 							}
 							return;
 						}
@@ -2689,8 +2681,18 @@ namespace Game1
 					delayFall = 5;
 				}
 			}
-			if (skillPaint != null && arr == null && skillInfoPaint() != null && indexSkill >= skillInfoPaint().Length)
+			SkillInfoPaint[] frames = skillInfoPaint();
+			bool missingFrames = frames == null || frames.Length == 0;
+			if (skillPaint != null && arr == null && (missingFrames ? dart == null : indexSkill >= frames.Length))
 			{
+				if (missingFrames && me && focusedAttackSkill != null)
+				{
+					setAttack();
+					if (isCreateDark || isUseSkillAfterCharge)
+					{
+						stopUseChargeSkill();
+					}
+				}
 				if (!me)
 				{
 					if ((TileMap.tileTypeAtPixel(cx, cy) & 2) == 2)
@@ -2719,27 +2721,26 @@ namespace Game1
 			{
 				return;
 			}
-			if (array[indexSkill].effS0Id != 0)
+			SkillInfoPaint frame = array[indexSkill];
+			if (frame != null && frame.effS0Id != 0)
 			{
-				eff0 = GameScr.efs[array[indexSkill].effS0Id - 1];
+				eff0 = getSkillEffect(frame.effS0Id);
 				i0 = (dx0 = (dy0 = 0));
 			}
-			if (array[indexSkill].effS1Id != 0)
+			if (frame != null && frame.effS1Id != 0)
 			{
-				eff1 = GameScr.efs[array[indexSkill].effS1Id - 1];
+				eff1 = getSkillEffect(frame.effS1Id);
 				i1 = (dx1 = (dy1 = 0));
 			}
-			if (array[indexSkill].effS2Id != 0)
+			if (frame != null && frame.effS2Id != 0)
 			{
-				eff2 = GameScr.efs[array[indexSkill].effS2Id - 1];
+				eff2 = getSkillEffect(frame.effS2Id);
 				i2 = (dx2 = (dy2 = 0));
 			}
-			SkillInfoPaint[] array2 = array;
-			int num = indexSkill;
-			if (array2 != null && array2[num] != null && num >= 0 && num <= array2.Length - 1 && array2[num].arrowId != 0)
+			if (frame != null && frame.arrowId > 0)
 			{
-				int arrowId = array2[num].arrowId;
-				if (arrowId >= 100)
+				int arrowId = frame.arrowId;
+				if (arrowId >= 100 && DartInfo.fromCatalog(arrowId - 100) != null)
 				{
 					IMapObject mapObject = targetMob != null ? (IMapObject)targetMob : targetChar;
 					IMapObject mapObject2 = mapObject;
@@ -2760,8 +2761,8 @@ namespace Game1
 								num4 = -20;
 							}
 						}
-						dart = new PlayerDart(this, arrowId - 100, skillPaintRandomPaint, cx + (array2[num].adx - 10) * cdir, cy + array2[num].ady + num4);
-						if (castSkill != null)
+						dart = new PlayerDart(this, arrowId - 100, skillPaintRandomPaint, cx + (frame.adx - 10) * cdir, cy + frame.ady + num4);
+						if (castSkill?.template != null)
 						{
 							if (castSkill.template.id == 1)
 							{
@@ -2786,13 +2787,14 @@ namespace Game1
 						stopUseChargeSkill();
 					}
 				}
-				else
+				else if (GameScr.arrs != null && arrowId < 100 && arrowId <= GameScr.arrs.Length
+					&& GameScr.arrs[arrowId - 1] != null)
 				{
 					arr = new Arrow(this, GameScr.arrs[arrowId - 1])
 					{
 						life = 10,
-						ax = cx + array2[num].adx,
-						ay = cy + array2[num].ady
+						ax = cx + frame.adx,
+						ay = cy + frame.ady
 					};
 				}
 			}
@@ -2856,8 +2858,7 @@ namespace Game1
 			if (cy - y == 0)
 			{
 				cx = x;
-				ischangingMap = false;
-				isLockKey = false;
+				finishMapCorrection();
 				return;
 			}
 			statusMe = 16;
@@ -2901,6 +2902,32 @@ namespace Game1
 			cf = 23;
 		}
 
+		private void finishMapCorrection()
+		{
+			ischangingMap = false;
+			if (canReleaseSequenceInputLock())
+			{
+				isLockKey = false;
+			}
+		}
+
+		private bool canReleaseSequenceInputLock()
+		{
+			if (!me || ischangingMap || isLoadingMap || isFlyUp || isTeleport || isFusion || meDead
+				|| statusMe == 5 || statusMe == 14)
+			{
+				return false;
+			}
+			for (int i = 0; i < vEff.size(); i++)
+			{
+				if ((vEff.elementAt(i) as EffectChar)?.template?.type == 10)
+				{
+					return false;
+				}
+			}
+			return true;
+		}
+
 		private void updateResetPoint()
 		{
 			InfoDlg.hide();
@@ -2922,7 +2949,7 @@ namespace Game1
 				cy = cp3;
 				statusMe = 1;
 				cp3 = 0;
-				ischangingMap = false;
+				finishMapCorrection();
 				Service.gI().charMove();
 			}
 			cf = 23;
@@ -4506,12 +4533,70 @@ namespace Game1
 			return mob.isMobMe ? GameScr.findCharInMap(mob.mobId)?.mobMe == mob : GameScr.vMob.contains(mob);
 		}
 
+		private void updateLocalSkillPlayback()
+		{
+			if (!me)
+			{
+				return;
+			}
+			if (skillPaint == null && dart == null && arr == null)
+			{
+				clearFocusedAttack();
+				skillPlaybackDeadline = 0;
+				return;
+			}
+			bool targetLost = focusedAttackSkill != null && !focusedAttackTargetPresent();
+			bool expired = skillPlaybackDeadline != 0 && System.Diagnostics.Stopwatch.GetTimestamp() >= skillPlaybackDeadline;
+			if (!targetLost && !expired && !ischangingMap && !isLoadingMap && !meDead && statusMe != 14 && statusMe != 5)
+			{
+				return;
+			}
+			if (targetLost && mobFocus == focusedAttackMob)
+			{
+				mobFocus = null;
+			}
+			if (targetLost && charFocus == focusedAttackChar)
+			{
+				charFocus = null;
+			}
+			skillPaint = null;
+			skillPaintRandomPaint = null;
+			dart = null;
+			arr = null;
+			effPaints = null;
+			eff0 = eff1 = eff2 = null;
+			indexSkill = 0;
+			hasSendAttack = true;
+			clearFocusedAttack();
+			skillPlaybackDeadline = 0;
+			if (isCreateDark || isUseSkillAfterCharge)
+			{
+				stopUseChargeSkill();
+			}
+		}
+
+		private void finishChargedSkill(int paintType, bool airborne)
+		{
+			int id = myskill?.skillId ?? -1;
+			isCreateDark = true;
+			isUseSkillAfterCharge = airborne;
+			if (!focusToAttack() || !trySetSkillPaint(GameScr.findSkillAnimation(id), paintType))
+			{
+				stopUseChargeSkill();
+			}
+		}
+
 		public void setSkillPaint(SkillPaint skillPaint, int sType)
+		{
+			trySetSkillPaint(skillPaint, sType);
+		}
+
+		private bool trySetSkillPaint(SkillPaint skillPaint, int sType)
 		{
 			if (skillPaint == null || stone || (me && (myskill?.template == null
 				|| (myskill.template.id == 9 && !canPayKaiokenHp()))))
 			{
-				return;
+				return false;
 			}
 			if (me)
 			{
@@ -4529,24 +4614,24 @@ namespace Game1
 				}
 				if ((myskill.template.id == 23 && ((charFocus != null && charFocus.holdEffID != 0) || (mobFocus != null && mobFocus.holdEffID != 0) || holdEffID != 0)) || sleepEff || blindEff)
 				{
-					return;
+					return false;
 				}
 			}
 			if ((me && dart != null) || TileMap.isOfflineMap())
 			{
-				return;
+				return false;
 			}
 			long num = mSystem.currentTimeMillis();
 			if (me)
 			{
 				if (isSelectingSkillBuffToPlayer() && charFocus == null)
 				{
-					return;
+					return false;
 				}
-				if (num - myskill.lastTimeUseThisSkill < myskill.coolDown)
+				if (myskill.isOnCooldown())
 				{
 					myskill.paintCanNotUseSkill = true;
-					return;
+					return false;
 				}
 				rememberFocusedAttack();
 				if (focusedAttackSkill == null)
@@ -4605,7 +4690,7 @@ namespace Game1
 						chargeCount = 0;
 						isWaitMonkey = true;
 					}
-					return;
+					return true;
 				}
 				if (myskill.template.id == 14)
 				{
@@ -4616,7 +4701,7 @@ namespace Game1
 				if (myskill.template.id == 21)
 				{
 					Service.gI().skill_not_focus(10);
-					return;
+					return true;
 				}
 				if (myskill.template.id == 12)
 				{
@@ -4625,16 +4710,16 @@ namespace Game1
 				if (myskill.template.id == 19)
 				{
 					Service.gI().skill_not_focus(9);
-					return;
+					return true;
 				}
 			}
 			if ((isMonkey == 1 && skillPaint.id >= 35 && skillPaint.id <= 41) || skillPaint.id == 165)
 			{
-				skillPaint = GameScr.sks[106];
+				skillPaint = GameScr.findSkillAnimation(106) ?? skillPaint;
 			}
 			if (skillPaint.id >= 128 && skillPaint.id <= 134)
 			{
-				skillPaint = GameScr.sks[skillPaint.id - 65];
+				skillPaint = GameScr.findSkillAnimation(skillPaint.id - 65) ?? skillPaint;
 				if (charFocus != null)
 				{
 					cx = charFocus.cx;
@@ -4652,16 +4737,17 @@ namespace Game1
 			}
 			if (skillPaint.id >= 107 && skillPaint.id <= 113)
 			{
-				skillPaint = GameScr.sks[skillPaint.id - 44];
+				skillPaint = GameScr.findSkillAnimation(skillPaint.id - 44) ?? skillPaint;
 				EffecMn.addEff(new Effect(23, cx, cy + ch / 2, 3, 2, 1));
 			}
 			startSkillPaint(skillPaint, sType);
+			return true;
 		}
 
 		public void useSkillNotFocus()
 		{
 			GameScr.gI().auto = 0;
-			myCharz().setSkillPaint(GameScr.sks[myCharz().myskill.skillId], (!TileMap.tileTypeAt(myCharz().cx, myCharz().cy, 2)) ? 1 : 0);
+			setSkillPaint(GameScr.findSkillAnimation(myskill.skillId), TileMap.tileTypeAt(cx, cy, 2) ? 0 : 1);
 		}
 
 		public void sendUseChargeSkill()
@@ -4671,8 +4757,7 @@ namespace Game1
 				GameScr.gI().auto = 0;
 				return;
 			}
-			long num = mSystem.currentTimeMillis();
-			if (me && num - myskill.lastTimeUseThisSkill < myskill.coolDown)
+			if (me && myskill.isOnCooldown())
 			{
 				myskill.paintCanNotUseSkill = true;
 				return;
@@ -4767,7 +4852,16 @@ namespace Game1
 
 		private void startSkillPaint(SkillPaint skillPaint, int sType)
 		{
+			if (skillPaint == null)
+			{
+				return;
+			}
 			this.skillPaint = skillPaint;
+			if (me)
+			{
+				// Normal melee and projectiles should finish on their own.
+				skillPlaybackDeadline = System.Diagnostics.Stopwatch.GetTimestamp() + 8 * System.Diagnostics.Stopwatch.Frequency;
+			}
 			if (skillPaint.id >= 0 && skillPaint.id <= 6)
 			{
 				int num = Res.random(0, skillPaint.id + 4) - 1;
@@ -4779,7 +4873,7 @@ namespace Game1
 				{
 					num = 6;
 				}
-				skillPaintRandomPaint = GameScr.sks[num];
+				skillPaintRandomPaint = GameScr.findSkillAnimation(num) ?? skillPaint;
 			}
 			else if (skillPaint.id >= 14 && skillPaint.id <= 20)
 			{
@@ -4792,7 +4886,7 @@ namespace Game1
 				{
 					num2 = 6;
 				}
-				skillPaintRandomPaint = GameScr.sks[num2 + 14];
+				skillPaintRandomPaint = GameScr.findSkillAnimation(num2 + 14) ?? skillPaint;
 			}
 			else if ((skillPaint.id >= 28 && skillPaint.id <= 34) || skillPaint.id == 164)
 			{
@@ -4809,7 +4903,7 @@ namespace Game1
 				{
 					num3 = 0;
 				}
-				skillPaintRandomPaint = GameScr.sks[num3 + ((isMonkey != 1) ? 28 : 105)];
+				skillPaintRandomPaint = GameScr.findSkillAnimation(num3 + ((isMonkey != 1) ? 28 : 105)) ?? skillPaint;
 			}
 			else if (skillPaint.id >= 63 && skillPaint.id <= 69)
 			{
@@ -4822,7 +4916,7 @@ namespace Game1
 				{
 					num4 = 6;
 				}
-				skillPaintRandomPaint = GameScr.sks[num4 + 63];
+				skillPaintRandomPaint = GameScr.findSkillAnimation(num4 + 63) ?? skillPaint;
 			}
 			else if (skillPaint.id >= 107 && skillPaint.id <= 109)
 			{
@@ -4835,7 +4929,7 @@ namespace Game1
 				{
 					num5 = 6;
 				}
-				skillPaintRandomPaint = GameScr.sks[num5 + 107];
+				skillPaintRandomPaint = GameScr.findSkillAnimation(num5 + 107) ?? skillPaint;
 			}
 			else
 			{
@@ -4867,6 +4961,17 @@ namespace Game1
 			return skillPaintRandomPaint.skillfly;
 		}
 
+		private static EffectCharPaint getSkillEffect(int id)
+		{
+			if (GameScr.efs == null || id <= 0 || id > GameScr.efs.Length)
+			{
+				return null;
+			}
+			EffectCharPaint effect = GameScr.efs[id - 1];
+			return effect?.arrEfInfo != null && effect.arrEfInfo.Length > 0
+				&& System.Array.TrueForAll(effect.arrEfInfo, frame => frame != null) ? effect : null;
+		}
+
 		public void setAttack()
 		{
 			if (me)
@@ -4875,7 +4980,7 @@ namespace Game1
 				{
 					return;
 				}
-				SkillPaint skillPaint = skillPaintRandomPaint;
+				SkillPaint skillPaint = skillPaintRandomPaint ?? this.skillPaint;
 				if (dart != null)
 				{
 					skillPaint = dart.skillPaint;
@@ -4903,22 +5008,10 @@ namespace Game1
 				{
 					myVector.addElement(targetMob);
 				}
-				effPaints = new EffectPaint[myVector.size() + myVector2.size()];
-				for (int i = 0; i < myVector.size(); i++)
-				{
-					effPaints[i] = new EffectPaint();
-					effPaints[i].effCharPaint = GameScr.efs[skillPaint.effectHappenOnMob - 1];
-					if (castSkill != null || !isSelectingSkillUseAlone())
-					{
-						effPaints[i].eMob = (Mob)myVector.elementAt(i);
-					}
-				}
-				for (int j = 0; j < myVector2.size(); j++)
-				{
-					effPaints[j + myVector.size()] = new EffectPaint();
-					effPaints[j + myVector.size()].effCharPaint = GameScr.efs[skillPaint.effectHappenOnMob - 1];
-					effPaints[j + myVector.size()].eChar = (Char)myVector2.elementAt(j);
-				}
+				EffectCharPaint impact = getSkillEffect(skillPaint.effectHappenOnMob);
+				effPaints = impact == null || (targetChar == null && targetMob == null) ? null
+					: new[] { new EffectPaint { effCharPaint = impact, eChar = targetChar,
+						eMob = castSkill != null || !isSelectingSkillUseAlone() ? targetMob : null } };
 				int type = targetChar != null ? 2 : targetMob != null ? 1 : 0;
 				if (type == 0)
 				{
@@ -4947,7 +5040,7 @@ namespace Game1
 				}
 				return;
 			}
-			SkillPaint skillPaint2 = skillPaintRandomPaint;
+			SkillPaint skillPaint2 = skillPaintRandomPaint ?? this.skillPaint;
 			if (dart != null)
 			{
 				skillPaint2 = dart.skillPaint;
@@ -4956,13 +5049,21 @@ namespace Game1
 			{
 				return;
 			}
+			EffectCharPaint remoteImpact = getSkillEffect(skillPaint2.effectHappenOnMob);
+			if (remoteImpact == null)
+			{
+				attMobs = null;
+				attChars = null;
+				effPaints = null;
+				return;
+			}
 			if (attMobs != null)
 			{
 				effPaints = new EffectPaint[attMobs.Length];
 				for (int k = 0; k < attMobs.Length; k++)
 				{
 					effPaints[k] = new EffectPaint();
-					effPaints[k].effCharPaint = GameScr.efs[skillPaint2.effectHappenOnMob - 1];
+					effPaints[k].effCharPaint = remoteImpact;
 					effPaints[k].eMob = attMobs[k];
 				}
 				attMobs = null;
@@ -4973,7 +5074,7 @@ namespace Game1
 				for (int l = 0; l < attChars.Length; l++)
 				{
 					effPaints[l] = new EffectPaint();
-					effPaints[l].effCharPaint = GameScr.efs[skillPaint2.effectHappenOnMob - 1];
+					effPaints[l].effCharPaint = remoteImpact;
 					effPaints[l].eChar = attChars[l];
 				}
 				attChars = null;
@@ -5857,6 +5958,11 @@ namespace Game1
 		{
 			ty = 0;
 			SkillInfoPaint[] array = skillInfoPaint();
+			if (array == null || indexSkill < 0 || indexSkill >= array.Length || array[indexSkill] == null)
+			{
+				paintCharWithoutSkill(g);
+				return;
+			}
 			cf = array[indexSkill].status;
 			paintCharWithoutSkill(g);
 			if (cdir == 1)
@@ -6683,9 +6789,19 @@ namespace Game1
 
 		public void liveFromDead()
 		{
+			if (me)
+			{
+				updateLocalSkillPlayback();
+				meDead = false;
+				isLockMove = false;
+			}
 			cHP = cHPFull;
 			cMP = cMPFull;
 			statusMe = 1;
+			if (canReleaseSequenceInputLock())
+			{
+				isLockKey = false;
+			}
 			cp1 = (cp2 = (cp3 = 0));
 			ServerEffect.addServerEffect(109, this, 2);
 			GameScr.gI().center = null;
@@ -6955,16 +7071,20 @@ namespace Game1
 			huytSao = false;
 		}
 
-		public void fusionComplete()
+		private void fusionComplete()
 		{
 			isFusion = false;
-			isLockKey = false;
-			tFusion = 0;
+			fusionDeadline = 0;
+			if (fusionOwnsInputLock && canReleaseSequenceInputLock())
+			{
+				isLockKey = false;
+			}
+			fusionOwnsInputLock = false;
 		}
 
 		public void setFusion(sbyte fusion)
 		{
-			tFusion = 0;
+			fusionDeadline = System.Diagnostics.Stopwatch.GetTimestamp() + 2 * System.Diagnostics.Stopwatch.Frequency;
 			if (fusion == 4 || fusion == 5)
 			{
 				if (me)
@@ -6980,6 +7100,7 @@ namespace Game1
 			if (me)
 			{
 				GameCanvas.panel.hideNow();
+				fusionOwnsInputLock |= !isLockKey;
 				isLockKey = true;
 			}
 			isFusion = true;
@@ -7395,58 +7516,34 @@ namespace Game1
 			Service.gI().new_skill_not_focus((sbyte)idTemplateSkill, (sbyte)cdir, x, y);
 		}
 
+		private void markSpecialSkillCooldown(short templateId)
+		{
+			for (int i = 0; i < vSkill.size(); i++)
+			{
+				if (vSkill.elementAt(i) is Skill skill && skill.template?.id == templateId)
+				{
+					skill.lastTimeUseThisSkill = mSystem.currentTimeMillis();
+					return;
+				}
+			}
+		}
+
 		public void SetSkillPaint_NEW(short idskillPaint, bool isFly, sbyte typeFrame, sbyte typePaint, sbyte dir, short timeGong, sbyte typeItem, sbyte level)
 		{
-			isPaintNewSkill = true;
-			timeReset_newSkill = GameCanvas.timeNow + 10000;
+			if (me && idskillPaint >= 24 && idskillPaint <= 26)
+			{
+				markSpecialSkillCooldown(idskillPaint);
+			}
+			if (typeFrame < 1 || typeFrame > 4 || idskillPaint < 24 || idskillPaint > 26)
+			{
+				return;
+			}
 			this.idskillPaint = idskillPaint;
 			this.isFly = isFly;
 			this.typeFrame = typeFrame;
-			this.typePaint = typePaint;
-			this.typeItem = typeItem;
 			cdir = dir;
 			count_NEW = 0;
 			stt = 0;
-			long lastTimeUseThisSkill = mSystem.currentTimeMillis();
-			if (me)
-			{
-				saveLoadPreviousSkill();
-				myskill.lastTimeUseThisSkill = lastTimeUseThisSkill;
-				if (myskill.template.manaUseType == 2)
-				{
-					cMP = 1L;
-				}
-				else if (myskill.template.manaUseType != 1)
-				{
-					cMP -= myskill.manaUse;
-				}
-				else
-				{
-					cMP -= myskill.manaUse * cMPFull / 100;
-				}
-				myCharz().cStamina--;
-				GameScr.gI().isInjureMp = true;
-				GameScr.gI().twMp = 0;
-				if (cMP < 0)
-				{
-					cMP = 0L;
-				}
-			}
-			switch (idskillPaint)
-			{
-			case 24:
-				GameScr.addEffectEnd_Target(18, 0, typePaint, clone(), null, 3, timeGong, 0, level);
-				GameScr.addEffectEnd_Target(21, 0, typePaint, clone(), null, 1, timeGong, 0, level);
-				break;
-			case 25:
-				GameScr.addEffectEnd_Target(19, 0, typePaint, clone(), null, 3, timeGong, 0, level);
-				GameScr.addEffectEnd_Target(22, 0, typePaint, clone(), null, 1, timeGong, 0, level);
-				break;
-			case 26:
-				GameScr.addEffectEnd_Target(20, 0, typePaint, clone(), null, 3, timeGong, 0, level);
-				GameScr.addEffectEnd_Target(23, 0, typePaint, clone(), null, 1, timeGong, 0, level);
-				break;
-			}
 			if (this.typeFrame == 1)
 			{
 				if (!this.isFly)
@@ -7507,31 +7604,67 @@ namespace Game1
 					fr_end = new byte[1] { 12 };
 				}
 			}
+			isPaintNewSkill = true;
+			int preparationTimeout = System.Math.Max(3000, timeGong + 2000);
+			timeReset_newSkill = System.Diagnostics.Stopwatch.GetTimestamp()
+				+ preparationTimeout * System.Diagnostics.Stopwatch.Frequency / 1000;
+			switch (idskillPaint)
+			{
+			case 24:
+				GameScr.addEffectEnd_Target(18, 0, typePaint, this, null, 3, timeGong, 0, level);
+				GameScr.addEffectEnd_Target(21, 0, typePaint, this, null, 1, timeGong, 0, level);
+				break;
+			case 25:
+				GameScr.addEffectEnd_Target(19, 0, typePaint, this, null, 3, timeGong, 0, level);
+				GameScr.addEffectEnd_Target(22, 0, typePaint, this, null, 1, timeGong, 0, level);
+				break;
+			case 26:
+				GameScr.addEffectEnd_Target(20, 0, typePaint, this, null, 3, timeGong, 0, level);
+				GameScr.addEffectEnd_Target(23, 0, typePaint, this, null, 1, timeGong, 0, level);
+				break;
+			}
+		}
+
+		internal void interruptSpecialSkillPaint()
+		{
+			if (!isPaintNewSkill)
+			{
+				return;
+			}
+			isPaintNewSkill = false;
+			timeReset_newSkill = 0;
+			if (isFly && statusMe != 5 && statusMe != 14 && statusMe != 16
+				&& (!me || !ischangingMap && !isLoadingMap))
+			{
+				cvx = cvy = 0;
+				statusMe = 4;
+			}
 		}
 
 		public void SetSkillPaint_STT(int stt, short idskillPaint, Point targetDame, short timeDame, short rangeDame, sbyte typePaint, Point[] listObj, sbyte typeItem, sbyte level)
 		{
-			this.stt = stt;
-			this.idskillPaint = idskillPaint;
-			count_NEW = 0;
-			this.targetDame = targetDame;
-			this.typePaint = typePaint;
-			this.timeDame = mSystem.currentTimeMillis() + timeDame;
-			this.rangeDame = rangeDame;
-			this.typeItem = typeItem;
-			if (this.stt == 1)
+			bool advancesAnimation = isPaintNewSkill && (stt != 1 || this.idskillPaint == idskillPaint);
+			if (advancesAnimation)
 			{
-				if (this.idskillPaint == 24)
+				this.stt = stt;
+				count_NEW = 0;
+				this.timeDame = System.Diagnostics.Stopwatch.GetTimestamp()
+					+ System.Math.Max(0, (int)timeDame) * System.Diagnostics.Stopwatch.Frequency / 1000;
+				timeReset_newSkill = this.timeDame + 2 * System.Diagnostics.Stopwatch.Frequency;
+			}
+			if (stt == 1)
+			{
+				if (idskillPaint == 24)
 				{
 					GameScr.addEffectEnd_Target(18, 1, typePaint, this, null, 3, timeDame, 0, level);
-					GameScr.addEffectEnd_Target(24, 0, typePaint, this, this.targetDame, 1, timeDame, rangeDame, level);
+					GameScr.addEffectEnd_Target(24, 0, typePaint, this, targetDame, 1, timeDame, rangeDame, level);
 				}
-				if (this.idskillPaint == 25)
+				if (idskillPaint == 25)
 				{
 					GameScr.addEffectEnd_Target(19, 0, typePaint, this, null, 3, timeDame, 0, level);
-					GameScr.addEffectEnd_Target(25, 0, typePaint, this, this.targetDame, 1, timeDame, rangeDame, level);
+					GameScr.addEffectEnd_Target(25, 0, typePaint, this, targetDame, 1, timeDame, rangeDame, level);
 				}
-				if (this.idskillPaint == 26)
+				if (idskillPaint == 26 && targetDame != null)
 				{
 					GameScr.addEffectEnd_Target(20, 0, typePaint, this, null, 3, timeDame, 0, level);
 					GameScr.addEffectEnd(26, typeItem, typePaint, targetDame.x, targetDame.y, 1, 0, timeDame, listObj, level);
@@ -7564,9 +7697,10 @@ namespace Game1
 			else if (stt == 1)
 			{
 				cf = fr_atk[count_NEW % fr_atk.Length];
-				if (mSystem.currentTimeMillis() - timeDame > 0)
+				if (System.Diagnostics.Stopwatch.GetTimestamp() >= timeDame)
 				{
-					SetSkillPaint_STT(2, 0, null, 0, 0, 0, null, 0, -1);
+					stt = 2;
+					count_NEW = 0;
 				}
 				if (count_NEW % 5 == 0)
 				{
@@ -7594,12 +7728,7 @@ namespace Game1
 				{
 					cf = fr_end[count_NEW];
 				}
-				if (isFly)
-				{
-					cvx = (cvy = 0);
-					statusMe = 4;
-				}
-				isPaintNewSkill = false;
+				interruptSpecialSkillPaint();
 			}
 			count_NEW++;
 		}
@@ -7611,21 +7740,8 @@ namespace Game1
 			@char.cx = cx;
 			@char.cy = cy;
 			@char.cdir = cdir;
-			if (arrItemBody != null)
-			{
-				@char.arrItemBody = new Item[arrItemBody.Length];
-				for (int i = 0; i < arrItemBody.Length; i++)
-				{
-					if (arrItemBody[i] == null)
-					{
-						@char.arrItemBody[i] = null;
-					}
-					else
-					{
-						@char.arrItemBody[i] = arrItemBody[i].clone();
-					}
-				}
-			}
+			@char.chw = chw;
+			@char.arrItemBody = arrItemBody == null ? null : (Item[])arrItemBody.Clone();
 			return @char;
 		}
 
@@ -7641,7 +7757,6 @@ namespace Game1
 					}
 				}
 			}
-			Res.err("tim kiem id cai trang " + v + " ko tim thay");
 			return false;
 		}
 

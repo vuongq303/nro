@@ -1,3 +1,7 @@
+using System;
+using System.Diagnostics;
+using System.Globalization;
+
 namespace Game1
 {
 	public class Skill
@@ -26,7 +30,43 @@ namespace Game1
 
 		public int coolDown;
 
-		public long lastTimeUseThisSkill;
+		private long lastUse;
+		private long serverCooldownDeadline;
+		private int serverCooldownDuration;
+		private bool serverCooldownKnown;
+		private long displayedCooldownTenths = -1;
+		private int displayedCooldownZoom;
+		private string cooldownLabel;
+		private int cooldownLabelWidth;
+
+		public long lastTimeUseThisSkill
+		{
+			get => lastUse;
+			set
+			{
+				lastUse = value;
+				serverCooldownKnown = false;
+			}
+		}
+
+		public bool isOnCooldown() => remainingCooldown() > 0;
+
+		internal void applyServerCooldown(int remainingMs)
+		{
+			serverCooldownDuration = Math.Max(0, remainingMs);
+			serverCooldownDeadline = Stopwatch.GetTimestamp() + serverCooldownDuration * Stopwatch.Frequency / 1000;
+			serverCooldownKnown = true;
+		}
+
+		private long remainingCooldown()
+		{
+			if (serverCooldownKnown)
+			{
+				long remaining = serverCooldownDeadline - Stopwatch.GetTimestamp();
+				return remaining <= 0 ? 0 : 1 + (remaining - 1) * 1000 / Stopwatch.Frequency;
+			}
+			return lastUse <= 0 ? 0 : Math.Max(0, coolDown - Math.Max(0, mSystem.currentTimeMillis() - lastUse));
+		}
 
 		public int dx;
 
@@ -72,24 +112,68 @@ namespace Game1
 			return coolDown / 1000 + "." + ((num % 100 != 0) ? (num / 10) : (num / 100));
 		}
 
-		public void paint(int x, int y, mGraphics g)
+		public long paint(int x, int y, mGraphics g)
 		{
 			SmallImage.drawSmallImage(g, template.iconId, x, y, 0, StaticObj.VCENTER_HCENTER);
-			long num = mSystem.currentTimeMillis() - lastTimeUseThisSkill;
-			if (num < coolDown)
+			long remaining = remainingCooldown();
+			if (remaining > 0)
 			{
 				g.setColor(2721889, 0.7f);
 				if (paintCanNotUseSkill && GameCanvas.gameTick % 6 > 2)
 				{
 					g.setColor(876862);
 				}
-				int num2 = (int)(num * 20 / coolDown);
-				g.fillRect(x - 10, y - 10 + num2, 20, 20 - num2);
+				long duration = serverCooldownKnown ? Math.Max(coolDown, serverCooldownDuration) : coolDown;
+				int height = (int)((remaining * 20 + duration - 1) / duration);
+				g.fillRect(x - 10, y + 10 - height, 20, height);
 			}
 			else
 			{
 				paintCanNotUseSkill = false;
 			}
+			return remaining;
+		}
+
+		internal void paintCooldownLabel(int x, int y, mGraphics g, long remaining)
+		{
+			mFont font = mFont.tahoma_7b_white;
+			if (remaining <= 0 || font == null)
+			{
+				return;
+			}
+
+			// Keep sub-second casts readable and show whole seconds for longer cooldowns.
+			long tenths = remaining < 1000 ? (remaining + 99) / 100 : (remaining + 999) / 1000 * 10;
+			if (tenths != displayedCooldownTenths || displayedCooldownZoom != mGraphics.zoomLevel)
+			{
+				displayedCooldownTenths = tenths;
+				displayedCooldownZoom = mGraphics.zoomLevel;
+				cooldownLabel = formatCooldownLabel(tenths, font);
+				cooldownLabelWidth = Math.Min(24, font.getWidth(cooldownLabel) + 4);
+			}
+
+			int textHeight = font.getHeight();
+			int top = y + 10 - textHeight;
+			g.setColor(0, 0.8f);
+			g.fillRect(x - cooldownLabelWidth / 2, top - 1, cooldownLabelWidth, textHeight + 2);
+			font.drawString(g, cooldownLabel, x, top, mFont.CENTER);
+		}
+
+		private static string formatCooldownLabel(long tenths, mFont font)
+		{
+			string seconds = (tenths / 10m).ToString("0.#", CultureInfo.InvariantCulture);
+			string label = seconds + "s";
+			if (font.getWidth(label) <= 20)
+			{
+				return label;
+			}
+			if (font.getWidth(seconds) <= 20)
+			{
+				return seconds;
+			}
+			long minutes = (tenths + 599) / 600;
+			label = minutes.ToString(CultureInfo.InvariantCulture) + "m";
+			return font.getWidth(label) <= 20 ? label : ((minutes + 59) / 60).ToString(CultureInfo.InvariantCulture) + "h";
 		}
 	}
 }

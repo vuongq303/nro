@@ -89,7 +89,7 @@ namespace Game1
 
 		private static Image imgReplay;
 
-		public static bool isAutoCrackBall;
+		public static volatile bool isAutoCrackBall;
 
 		public static bool isCallStop;
 
@@ -767,7 +767,7 @@ namespace Game1
 
 		public void startAutoCrackBall()
 		{
-			new Thread(AutoCrackBall).Start();
+			new Thread(AutoCrackBall) { IsBackground = true }.Start();
 		}
 
 		public void stopAutoCrackBall()
@@ -787,7 +787,7 @@ namespace Game1
 				while (isAutoCrackBall && GameCanvas.currentScreen == instance)
 				{
 					indexSkillSelect = 2;
-					while (num < 7 && step != 5)
+					while (isAutoCrackBall && GameCanvas.currentScreen == instance && num < 7 && step != 5)
 					{
 						doClickBall(num);
 						num++;
@@ -796,12 +796,19 @@ namespace Game1
 					if (num == 7)
 					{
 						Thread.Sleep(800);
+						if (!isAutoCrackBall || GameCanvas.currentScreen != instance)
+						{
+							break;
+						}
 						gI().useSkillCrackBall();
 						Thread.Sleep(4000);
+						if (!isAutoCrackBall || GameCanvas.currentScreen != instance)
+						{
+							break;
+						}
 						if (isCallStop)
 						{
 							stopAutoCrackBall();
-							Thread.ResetAbort();
 							break;
 						}
 						if (step == 5)
@@ -811,11 +818,12 @@ namespace Game1
 						}
 						Thread.Sleep(1000);
 					}
-					if (step == 5 && num == 0 && !flag)
+					if (isAutoCrackBall && GameCanvas.currentScreen == instance && step == 5 && num == 0 && !flag)
 					{
 						flag = true;
 						gI().useSkillCrackBall();
 					}
+					Thread.Sleep(50);
 				}
 			}
 			catch (Exception)

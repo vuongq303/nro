@@ -402,7 +402,6 @@ namespace Game1
 			{
 				actRegisterLeft();
 			}
-			GameCanvas.timeBreakLoading = mSystem.currentTimeMillis() + 30000;
 			if (ModFunc.isAutoLogin)
 			{
 				ModFunc.dangLogin = false;
@@ -793,6 +792,7 @@ namespace Game1
 					if (item.isPointerPressInside())
 					{
 						item.performAction();
+						return;
 					}
 				}
 				foreach (Command item2 in ModFunc.GI().cmdsDelAcc)
@@ -800,6 +800,7 @@ namespace Game1
 					if (item2.isPointerPressInside())
 					{
 						item2.performAction();
+						return;
 					}
 				}
 				if (ModFunc.cmdCloseAccManager.isPointerPressInside())
@@ -951,7 +952,6 @@ namespace Game1
 
 		public void backToRegister()
 		{
-			GameCanvas.timeBreakLoading = mSystem.currentTimeMillis() + 30000;
 			ServerListScreen.countDieConnect = 0;
 			if (GameCanvas.loginScr.isLogin2)
 			{

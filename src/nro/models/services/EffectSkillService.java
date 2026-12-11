@@ -1,5 +1,6 @@
 package nro.models.services;
 
+import java.io.IOException;
 import nro.models.mob.Mob;
 import nro.models.player.Player;
 import nro.models.skill.Skill;
@@ -10,6 +11,8 @@ import nro.models.utils.SkillUtil;
 import java.util.List;
 import nro.models.utils.Util;
 import nro.models.map.MaBuHold;
+import nro.models.player.EffectSkill;
+import nro.models.utils.Logger;
 
 /**
  *
@@ -30,17 +33,71 @@ public class EffectSkillService {
     public static final byte SLEEP_EFFECT = 41;
     public static final byte STONE_EFFECT = 42;
 
-    private static EffectSkillService instance;
+    private static final byte CROWD_CONTROL_STATUS = -48;
+    private static final int CROWD_CONTROL_FORMAT = 1;
+
+    private static final EffectSkillService INSTANCE = new EffectSkillService();
 
     private EffectSkillService() {
 
     }
 
     public static EffectSkillService gI() {
-        if (instance == null) {
-            instance = new EffectSkillService();
+        return INSTANCE;
+    }
+
+    public void sendCrowdControlStatus(Player player) {
+        if (player == null || !player.isPl() || player.beforeDispose || player.getSession() == null) {
+            return;
         }
-        return instance;
+        EffectSkill effect = player.effectSkill;
+        if (effect == null) {
+            return;
+        }
+        synchronized (effect) {
+            Message msg = new Message(CROWD_CONTROL_STATUS);
+            try {
+                msg.writer().writeByte(CROWD_CONTROL_FORMAT);
+                int[] effects = player.nPoint != null && player.nPoint.hp > 0
+                        ? activeCrowdControl(effect, System.currentTimeMillis()) : new int[0];
+                int count = 0;
+                for (int remaining : effects) {
+                    if (remaining != 0) {
+                        count++;
+                    }
+                }
+                msg.writer().writeByte(count);
+                for (int i = 0; i < effects.length; i++) {
+                    if (effects[i] != 0) {
+                        msg.writer().writeByte(i + 1);
+                        msg.writer().writeInt(effects[i]);
+                    }
+                }
+                player.sendMessage(msg);
+            } catch (IOException ex) {
+                Logger.logException(EffectSkillService.class, ex);
+            } finally {
+                msg.cleanup();
+            }
+        }
+    }
+
+    private static int[] activeCrowdControl(EffectSkill effect, long now) {
+        // Effect IDs are the 1-based positions in this array and are part of packet -48.
+        return new int[]{
+            remainingTime(effect.isStun, effect.lastTimeStartStun, effect.timeStun, now),
+            remainingTime(effect.isBlindDCTT, effect.lastTimeBlindDCTT, effect.timeBlindDCTT, now),
+            remainingTime(effect.isThoiMien, effect.lastTimeThoiMien, effect.timeThoiMien, now),
+            remainingTime(effect.anTroi, effect.lastTimeAnTroi, effect.timeAnTroi, now),
+            remainingTime(effect.isStone, effect.lastTimeStone, effect.timeStone, now),
+            remainingTime(effect.isBinh, effect.lastTimeUpBinh, effect.timeBinh, now),
+            effect.isMabuHold ? -1 : 0,
+            remainingTime(effect.isUseSkillMonkey, effect.lastTimeUseSkillMonkey, effect.timeUseSkillMonkey, now)
+        };
+    }
+
+    private static int remainingTime(boolean active, long start, int duration, long now) {
+        return active ? (int) Math.max(0L, duration - Math.max(0L, now - start)) : 0;
     }
 
     public void sendEffectUseSkill(Player player, byte skillId) {
@@ -94,47 +151,114 @@ public class EffectSkillService {
         }
     }
 
-    public void removeUseTroi(Player player) {
-        if (player.effectSkill.mobAnTroi != null) {
-            player.effectSkill.mobAnTroi.effectSkill.removeAnTroi();
+    public synchronized void removeUseTroi(Player player) {
+        EffectSkill effect = player.effectSkill;
+        if (effect == null || !effect.useTroi) {
+            return;
         }
-        if (player.effectSkill.plAnTroi != null) {
-            removeAnTroi(player.effectSkill.plAnTroi);
+        Mob mob = effect.mobAnTroi;
+        Player target = effect.plAnTroi;
+        effect.useTroi = false;
+        effect.mobAnTroi = null;
+        effect.plAnTroi = null;
+
+        if (mob != null && mob.effectSkill != null) {
+            mob.effectSkill.removeAnTroi();
         }
-        player.effectSkill.useTroi = false;
-        player.effectSkill.mobAnTroi = null;
-        player.effectSkill.plAnTroi = null;
+        EffectSkill targetEffect = target == null ? null : target.effectSkill;
+        if (targetEffect != null && targetEffect.anTroi && targetEffect.plTroi == player) {
+            clearIncomingHold(target, targetEffect);
+        }
         sendEffectPlayer(player, player, TURN_OFF_EFFECT, HOLD_EFFECT);
     }
 
-    public void removeAnTroi(Player player) {
-        if (player != null && player.effectSkill != null) {
-            player.effectSkill.anTroi = false;
-            player.effectSkill.plTroi = null;
-            sendEffectPlayer(player, player, TURN_OFF_EFFECT, HOLD_EFFECT);
+    private void clearIncomingHold(Player player, EffectSkill effect) {
+        effect.anTroi = false;
+        effect.plTroi = null;
+        sendEffectPlayer(player, player, TURN_OFF_EFFECT, HOLD_EFFECT);
+        sendCrowdControlStatus(player);
+    }
+
+    private void removeIncomingHold(Player player, EffectSkill effect) {
+        Player source = effect.plTroi;
+        EffectSkill sourceEffect = source == null ? null : source.effectSkill;
+        if (sourceEffect != null && sourceEffect.useTroi && sourceEffect.plAnTroi == player) {
+            removeUseTroi(source);
+        } else {
+            clearIncomingHold(player, effect);
         }
     }
 
-    public void setAnTroi(Player player, Player plTroi, long lastTimeAnTroi, int timeAnTroi) {
-        player.effectSkill.anTroi = true;
-        player.effectSkill.plTroi = plTroi;
+    public synchronized void removePlayerHolds(Player player) {
+        EffectSkill effect = player.effectSkill;
+        if (effect != null) {
+            removeUseTroi(player);
+            if (effect.anTroi) {
+                removeIncomingHold(player, effect);
+            }
+        }
     }
 
-    public void setUseTroi(Player player, long lastTimeTroi, int timeTroi) {
-        player.effectSkill.useTroi = true;
-        player.effectSkill.lastTimeTroi = lastTimeTroi;
-        player.effectSkill.timeTroi = timeTroi;
+    public synchronized void updatePlayerHolds(Player player) {
+        EffectSkill effect = player.effectSkill;
+        if (effect == null) {
+            return;
+        }
+        Player source = effect.plTroi;
+        if (effect.anTroi && (Util.canDoWithTime(effect.lastTimeAnTroi, effect.timeAnTroi)
+                || source == null || source.beforeDispose || source.zone != player.zone)) {
+            removeIncomingHold(player, effect);
+        }
+        if (effect.useTroi && (Util.canDoWithTime(effect.lastTimeTroi, effect.timeTroi)
+                || effect.plAnTroi != null && effect.plAnTroi.isDie()
+                || effect.isHaveEffectSkill())) {
+            removeUseTroi(player);
+        }
+    }
+
+    public synchronized void startPlayerHold(Player player, Player target, Mob mob, int duration) {
+        EffectSkill effect = player.effectSkill;
+        if (effect == null || player.beforeDispose) {
+            return;
+        }
+        removeUseTroi(player);
+        EffectSkill targetEffect = target == null ? null : target.effectSkill;
+        if (targetEffect != null && !target.beforeDispose && target.zone == player.zone
+                && targetEffect.anTroi) {
+            removeIncomingHold(target, targetEffect);
+        }
+
+        long startedAt = System.currentTimeMillis();
+        effect.lastTimeTroi = startedAt;
+        effect.timeTroi = duration;
+        if (targetEffect != null && !target.beforeDispose && target.zone == player.zone) {
+            effect.plAnTroi = target;
+            targetEffect.plTroi = player;
+            targetEffect.lastTimeAnTroi = startedAt;
+            targetEffect.timeAnTroi = duration;
+            targetEffect.anTroi = true;
+            sendEffectPlayer(player, target, TURN_ON_EFFECT, HOLD_EFFECT);
+            sendCrowdControlStatus(target);
+        }
+        if (mob != null && mob.effectSkill != null && mob.zone == player.zone) {
+            effect.mobAnTroi = mob;
+            mob.effectSkill.setTroi(startedAt, duration);
+            sendEffectMob(player, mob, TURN_ON_EFFECT, HOLD_EFFECT);
+        }
+        effect.useTroi = true;
     }
 
     public void setThoiMien(Player player, long lastTimeThoiMien, int timeThoiMien) {
-        player.effectSkill.isThoiMien = true;
         player.effectSkill.lastTimeThoiMien = lastTimeThoiMien;
         player.effectSkill.timeThoiMien = timeThoiMien;
+        player.effectSkill.isThoiMien = true;
+        sendCrowdControlStatus(player);
     }
 
     public void removeThoiMien(Player player) {
         player.effectSkill.isThoiMien = false;
         sendEffectPlayer(player, player, TURN_OFF_EFFECT, SLEEP_EFFECT);
+        sendCrowdControlStatus(player);
     }
 
     public void startStun(Player player, long lastTimeStartBlind, int timeBlind) {
@@ -142,11 +266,13 @@ public class EffectSkillService {
         player.effectSkill.timeStun = timeBlind;
         player.effectSkill.isStun = true;
         sendEffectPlayer(player, player, TURN_ON_EFFECT, BLIND_EFFECT);
+        sendCrowdControlStatus(player);
     }
 
     public void removeStun(Player player) {
         player.effectSkill.isStun = false;
         sendEffectPlayer(player, player, TURN_OFF_EFFECT, BLIND_EFFECT);
+        sendCrowdControlStatus(player);
     }
 
     public void setSocola(Player player, long lastTimeSocola, int timeSocola) {
@@ -177,14 +303,16 @@ public class EffectSkillService {
     }
 
     public void setBlindDCTT(Player player, long lastTimeDCTT, int timeBlindDCTT) {
-        player.effectSkill.isBlindDCTT = true;
         player.effectSkill.lastTimeBlindDCTT = lastTimeDCTT;
         player.effectSkill.timeBlindDCTT = timeBlindDCTT;
+        player.effectSkill.isBlindDCTT = true;
+        sendCrowdControlStatus(player);
     }
 
     public void removeBlindDCTT(Player player) {
         player.effectSkill.isBlindDCTT = false;
         sendEffectPlayer(player, player, TURN_OFF_EFFECT, BLIND_EFFECT);
+        sendCrowdControlStatus(player);
     }
 
     public void setStartHuytSao(Player player, int tiLeHP, int duration) {
@@ -207,14 +335,16 @@ public class EffectSkillService {
             return;
         }
         Service.gI().sendSpeedPlayer(player, 0);
-        player.effectSkill.isUseSkillMonkey = true;
         player.effectSkill.timeUseSkillMonkey = 1500;
         player.effectSkill.lastTimeUseSkillMonkey = System.currentTimeMillis();
+        player.effectSkill.isUseSkillMonkey = true;
+        sendCrowdControlStatus(player);
     }
 
     public void finishUseMonkey(Player player) {
         if (player.effectSkill != null) {
             player.effectSkill.isUseSkillMonkey = false;
+            sendCrowdControlStatus(player);
             Service.gI().sendSpeedPlayer(player, -1);
             if (!player.isDie()) {
                 setIsMonkey(player);
@@ -275,11 +405,12 @@ public class EffectSkillService {
     public void setIsBinh(Player plAtt, Player player, int time) {
         if (player.effectSkill != null) {
             int typeBinh = plAtt.newSkill.typeItem;
-            player.effectSkill.isBinh = true;
             player.effectSkill.typeBinh = typeBinh;
             player.effectSkill.timeBinh = time;
             player.effectSkill.playerUseMafuba = plAtt;
             player.effectSkill.lastTimeUpBinh = System.currentTimeMillis();
+            player.effectSkill.isBinh = true;
+            sendCrowdControlStatus(player);
             ItemTimeService.gI().sendItemTime(player, typeBinh == 0 ? 11175 : 11166, time / 1000);
             Service.gI().Send_Caitrang(player);
         }
@@ -288,6 +419,7 @@ public class EffectSkillService {
     public void BinhDown(Player player) {
         if (player.effectSkill != null) {
             player.effectSkill.isBinh = false;
+            sendCrowdControlStatus(player);
             Service.gI().Send_Caitrang(player);
         }
     }
@@ -347,9 +479,10 @@ public class EffectSkillService {
             PlayerService.gI().sendInfoHp(player);
             Service.gI().Send_Info_NV(player);
         }
-        player.effectSkill.isStone = true;
         player.effectSkill.timeStone = time;
         player.effectSkill.lastTimeStone = System.currentTimeMillis();
+        player.effectSkill.isStone = true;
+        sendCrowdControlStatus(player);
         ItemTimeService.gI().sendItemTime(player, 4392, time / 1000);
         Service.gI().Send_Caitrang(player);
         EffectSkillService.gI().sendEffectPlayer(player, player, EffectSkillService.TURN_ON_EFFECT, EffectSkillService.STONE_EFFECT);
@@ -357,6 +490,7 @@ public class EffectSkillService {
 
     public void removeStone(Player player) {
         player.effectSkill.isStone = false;
+        sendCrowdControlStatus(player);
         Service.gI().Send_Caitrang(player);
         sendEffectPlayer(player, player, TURN_OFF_EFFECT, STONE_EFFECT);
     }
@@ -409,6 +543,7 @@ public class EffectSkillService {
         PlayerService.gI().changeAndSendTypePK(player, ConstPlayer.PK_ALL);
         Service.gI().sendMabuHold(player, 1, x, y);
         player.effectSkill.isMabuHold = true;
+        sendCrowdControlStatus(player);
     }
 
     public void removeMabuHold(Player player) {
@@ -417,6 +552,7 @@ public class EffectSkillService {
         PlayerService.gI().changeAndSendTypePK(player, ConstPlayer.NON_PK);
         Service.gI().sendMabuHold(player, 0, (short) player.location.x, (short) 312);
         player.effectSkill.isMabuHold = false;
+        sendCrowdControlStatus(player);
     }
 
     public void setPKCommeson(Player player, int time) {
