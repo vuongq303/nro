@@ -48,6 +48,14 @@ public class SkillUtil {
         return template;
     }
 
+    public static Skill findSkillLevel(int templateId, int point) {
+        SkillTemplate template = findSkillTemplate(templateId);
+        if (template == null) {
+            return null;
+        }
+        return template.skillss.stream().filter(skill -> skill.point == point).findFirst().orElse(null);
+    }
+
     public static List<Skill> findSkills(int tempId) {
         List skills = nClassTD.getSkills(tempId);
         if (skills == null) {

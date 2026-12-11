@@ -23,6 +23,7 @@ public class ItemMap {
     public int y;
     public long playerId;
     public List<ItemOption> options;
+    public final boolean templateDefaultsPending;
 
     public long createTime;
 
@@ -35,6 +36,7 @@ public class ItemMap {
 
     public ItemMap(Zone zone, int tempId, int quantity, int x, int y, long playerId) {
         this.zone = zone;
+        this.templateDefaultsPending = true;
         this.itemMapId = zone.countItemAppeaerd++;
         if (zone.countItemAppeaerd >= 2000000000) {
             zone.countItemAppeaerd = 0;
@@ -54,6 +56,7 @@ public class ItemMap {
 
     public ItemMap(Zone zone, ItemTemplate temp, int quantity, int x, int y, long playerId) {
         this.zone = zone;
+        this.templateDefaultsPending = false;
         this.itemMapId = zone.countItemAppeaerd++;
         if (zone.countItemAppeaerd >= 2000000000) {
             zone.countItemAppeaerd = 0;
@@ -73,6 +76,7 @@ public class ItemMap {
 
     public ItemMap(ItemMap itemMap) {
         this.zone = itemMap.zone;
+        this.templateDefaultsPending = itemMap.templateDefaultsPending;
         this.itemMapId = itemMap.itemMapId;
         this.itemTemplate = itemMap.itemTemplate;
         this.quantity = itemMap.quantity;

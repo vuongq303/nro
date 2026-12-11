@@ -31,6 +31,8 @@ import java.io.DataOutputStream;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -96,6 +98,19 @@ public final class Manager {
     public static final List<Intrinsic> INTRINSIC_NM = new ArrayList<>();
     public static final List<Intrinsic> INTRINSIC_XD = new ArrayList<>();
     public static final List<HeadAvatar> HEAD_AVATARS = new ArrayList<>();
+    private static final int UUB_HEAD_PART = 946;
+    private static final int UUB_AVATAR_ICON = 8617;
+    private static final int[] MISMATCHED_UUB_FIRST_ICONS = {11625, 11628, 11644};
+    // The stock part frames in sql/nro1.sql match the bundled Uub sprites.
+    private static final int[][][] UUB_PART_FRAMES = {
+        {{8586, 4, 7}, {8587, 2, 5}, {2955, 0, 0}},
+        {{8588, 2, 6}, {8589, 1, 4}, {8590, -1, 2}, {8591, 1, 2}, {8592, 1, 1}, {8593, 2, 2},
+            {8594, 1, 2}, {8595, 3, 4}, {8596, 3, 7}, {8597, 1, 8}, {8598, 1, 3}, {8599, 1, 3},
+            {8600, 2, 6}, {8601, 2, 3}, {8602, 2, 5}, {8603, 0, 2}, {2955, 0, 0}},
+        {{8604, 9, 9}, {8605, 1, 4}, {8606, 0, 3}, {8607, 1, 2}, {8608, 0, 2}, {8609, 2, 2},
+            {8610, 0, 4}, {8611, 3, 9}, {8612, 0, 7}, {8613, 1, 3}, {8614, 1, 5}, {8615, 0, 8},
+            {8616, 0, 7}, {2955, 0, 0}}
+    };
     public static final List<BgItem> BG_ITEMS = new ArrayList<>();
     public static final List<FlagBag> FLAGS_BAGS = new ArrayList<>();
     public static final List<NClass> NCLASS = new ArrayList<>();
@@ -228,6 +243,7 @@ public final class Manager {
     }
 
     public static void loadPart() {
+        boolean useBundledUub = hasBundledUubSprites();
         JSONValue jv = new JSONValue();
         JSONArray dataArray = null;
         JSONObject dataObject = null;
@@ -250,6 +266,9 @@ public final class Manager {
                             Byte.parseByte(String.valueOf(pd.get(2)))));
                     pd.clear();
                 }
+                if (useBundledUub) {
+                    restoreUubPart(part);
+                }
                 parts.add(part);
                 dataArray.clear();
             }
@@ -271,7 +290,32 @@ public final class Manager {
         }
     }
 
+    private static boolean hasBundledUubSprites() {
+        for (int zoom = 1; zoom <= 4; zoom++) {
+            Path icons = Path.of("data", "icon", "x" + zoom);
+            for (int icon = 8586; icon <= UUB_AVATAR_ICON; icon++) {
+                if (!Files.isRegularFile(icons.resolve(icon + ".png"))) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private static void restoreUubPart(Part part) {
+        int uubPart = part.id - UUB_HEAD_PART;
+        if (uubPart >= 0 && uubPart < UUB_PART_FRAMES.length && part.type == uubPart
+                && !part.partDetails.isEmpty()
+                && part.partDetails.get(0).iconId == MISMATCHED_UUB_FIRST_ICONS[uubPart]) {
+            part.partDetails.clear();
+            for (int[] frame : UUB_PART_FRAMES[uubPart]) {
+                part.partDetails.add(new PartDetail(frame[0], (byte) frame[1], (byte) frame[2]));
+            }
+        }
+    }
+
     private void loadDatabase() {
+        boolean useBundledUub = hasBundledUubSprites();
         long st = System.currentTimeMillis();
         JSONArray dataArray;
         JSONObject dataObject;
@@ -293,6 +337,9 @@ public final class Manager {
                             Byte.parseByte(String.valueOf(pd.get(1))),
                             Byte.parseByte(String.valueOf(pd.get(2)))));
                     pd.clear();
+                }
+                if (useBundledUub) {
+                    restoreUubPart(part);
                 }
                 parts.add(part);
                 dataArray.clear();
@@ -453,6 +500,9 @@ public final class Manager {
             rs = ps.executeQuery();
             while (rs.next()) {
                 HeadAvatar headAvatar = new HeadAvatar(rs.getInt("head_id"), rs.getInt("avatar_id"));
+                if (useBundledUub && headAvatar.headId == UUB_HEAD_PART && headAvatar.avatarId == 11656) {
+                    headAvatar.avatarId = UUB_AVATAR_ICON;
+                }
                 HEAD_AVATARS.add(headAvatar);
             }
             Logger.success(Logger.RED + "Successfully loaded head avatar (" + HEAD_AVATARS.size() + ")\n");

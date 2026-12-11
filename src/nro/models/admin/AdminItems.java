@@ -6,6 +6,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
+import nro.models.combine.AdminEquipmentEdit;
 import nro.models.consts.ConstItem;
 import nro.models.item.Item;
 import nro.models.player.Player;
@@ -39,6 +40,10 @@ public final class AdminItems {
 
         AdminItemSources.Variant variant = AdminItemSources.choose(AdminItemSources.forItem(template), source);
         Map<Integer, Item.ItemOption> overrides = parseOptions(options);
+        ItemService.TemplateDefaults defaults = ItemService.templateDefaults(template.id);
+        if (defaults.activationId() != null && overrides.keySet().stream().anyMatch(AdminEquipmentEdit::isActivationOption)) {
+            throw new IllegalArgumentException("Mẫu vật phẩm đã quy định bộ kích hoạt. Chỉnh bộ của từng món trong kho người chơi.");
+        }
         JsonArray bag = live == null ? parseArray(storedBag) : encodeItems(live.inventory.itemsBag);
         List<Item> workingBag = new ArrayList<>(bag.size());
         List<String> before = new ArrayList<>(bag.size());
@@ -51,7 +56,10 @@ public final class AdminItems {
 
         for (int count = 0; count < quantity; count++) {
             Item item = ItemService.gI().createNewItem(template.id);
-            applyOptions(item, variant.options().apply(gender), overrides);
+            List<Item.ItemOption> nativeOptions = ItemService.gI().applyTemplateDefaults(
+                    template, variant.options().apply(gender), defaults);
+            item.templateDefaultsPending = false;
+            applyOptions(item, nativeOptions, overrides);
             ItemService.gI().repairActivationPair(item);
             if (itemId == ConstItem.RUONG_GO) {
                 completeWoodChestOptions(item.itemOptions);
@@ -106,7 +114,7 @@ public final class AdminItems {
             JsonObject entry = new JsonObject();
             entry.addProperty("id", variant.id());
             entry.addProperty("label", variant.label());
-            entry.add("options", describeOptions(variant.preview()));
+            entry.add("options", describeOptions(ItemService.gI().applyTemplateDefaults(itemId, variant.preview())));
             if (variant.detail() != null) {
                 entry.addProperty("detail", variant.detail());
             }
@@ -282,7 +290,7 @@ public final class AdminItems {
                 return items.createItemNull();
             }
             Template.ItemTemplate template = requireTemplate(itemId);
-            Item item = items.createNewItem(template.id, Integer.parseInt(entry.get(1).getAsString()));
+            Item item = items.createStoredItem(template.id, Integer.parseInt(entry.get(1).getAsString()));
             for (JsonElement option : asItemArray(entry.get(2))) {
                 JsonArray pair = asItemArray(option);
                 int optionId = Integer.parseInt(pair.get(0).getAsString());

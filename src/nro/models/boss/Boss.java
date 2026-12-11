@@ -44,6 +44,7 @@ import static nro.models.consts.BossType.TRUNGTHU_EVENT;
 import static nro.models.consts.BossType.YARDART;
 import nro.models.network.Message;
 import java.util.List;
+import java.util.UUID;
 import nro.models.map.Map;
 import nro.models.map.Zone;
 import nro.models.mob.Mob;
@@ -102,6 +103,7 @@ public class Boss extends Player implements IBoss {
     private boolean adminSpawnRoot;
     private boolean adminSpawnLeaving;
     private volatile boolean adminSpawnEnded;
+    private volatile UUID balanceInstanceId;
     private Zone adminSpawnZone;
     private AdminSpawnLocation adminSpawnLocation;
 
@@ -213,15 +215,23 @@ public class Boss extends Player implements IBoss {
     @Override
     public void initBase() {
         BossData data = this.data[this.currentLevel];
+        BossBalanceRules.Override tuning = this.currentLevel == 0 ? BossBalanceRules.get((int) this.id) : null;
         this.name = String.format(data.getName(), Util.nextInt(0, 100));
         this.gender = data.getGender();
         this.nPoint.mpg = 31_07_2002;
-        this.nPoint.dameg = data.getDame();
-        this.nPoint.hpg = data.getHp()[Util.nextInt(0, data.getHp().length - 1)];
+        this.nPoint.dameg = tuning != null && tuning.damage() != null ? tuning.damage() : data.getDame();
+        this.nPoint.hpg = tuning != null && tuning.hp() != null
+                ? tuning.hp() : data.getHp()[Util.nextInt(0, data.getHp().length - 1)];
         this.nPoint.hp = nPoint.hpg;
         this.nPoint.calPoint();
         this.initSkill();
         this.resetBase();
+        BossBalanceRules.Profile profile = BossBalanceRules.profile((int) this.id);
+        this.balanceInstanceId = this.currentLevel == 0 && profile != null && profile.canEditDamage() ? UUID.randomUUID() : null;
+    }
+
+    public final UUID getBalanceInstanceId() {
+        return this.balanceInstanceId;
     }
 
     protected void initSkill() {
@@ -407,8 +417,10 @@ public class Boss extends Player implements IBoss {
         if (nextLevel >= this.data.length) {
             nextLevel = 0;
         }
+        BossBalanceRules.Override tuning = nextLevel == 0 ? BossBalanceRules.get((int) this.id) : null;
+        long delay = tuning != null && tuning.respawnSeconds() != null ? tuning.respawnSeconds() * 1000L : secondsRest * 1000;
         if (this.data[nextLevel].getTypeAppear() == AppearType.DEFAULT_APPEAR
-                && Util.canDoWithTime(lastTimeRest, secondsRest * 1000)) {
+                && Util.canDoWithTime(lastTimeRest, delay)) {
             this.changeStatus(BossStatus.RESPAWN);
         }
     }
@@ -467,6 +479,7 @@ public class Boss extends Player implements IBoss {
         }
         // Removal is not a defeat. Skip death, rewards and scripted phase transitions.
         this.adminSpawnEnded = true;
+        this.balanceInstanceId = null;
         this.beforeDispose = true;
         this.prepareBom = false;
         this.bossStatus = BossStatus.REST;
@@ -511,6 +524,10 @@ public class Boss extends Player implements IBoss {
             this.notifyJoinMap();
             this.changeStatus(BossStatus.CHAT_S);
             this.wakeupAnotherBossWhenAppear();
+            return;
+        }
+        if (!this.adminSpawn && this.parentBoss == null && this.currentLevel == 0
+                && (this.zone == null || !this.zone.getBosses().contains(this)) && joinConfiguredSpawn(true)) {
             return;
         }
         if (this.zone == null) {
@@ -599,6 +616,44 @@ public class Boss extends Player implements IBoss {
         } else {
             this.changeStatus(BossStatus.RESPAWN);
         }
+    }
+
+    protected final boolean joinConfiguredSpawn(boolean announce) {
+        BossBalanceRules.Override tuning = BossBalanceRules.get((int) this.id);
+        if (tuning == null || tuning.spawnMapId() == null) {
+            return false;
+        }
+        BossBalanceRules.Profile profile = BossBalanceRules.profile((int) this.id);
+        Map map = MapService.gI().getMapById(tuning.spawnMapId());
+        if (profile == null || !profile.allowsMap(map)) {
+            return false;
+        }
+        Zone destination = map.zones.stream()
+                .filter(profile::allowsZone)
+                .filter(zone -> tuning.spawnZoneId() == null || zone.zoneId == tuning.spawnZoneId())
+                .filter(zone -> !profile.requiresEmptyZone() || zone.getBosses().isEmpty())
+                .filter(this::canJoinSpawnZone)
+                .findFirst().orElse(null);
+        if (destination != null) {
+            if (tuning.spawnX() == null) {
+                this.joinMapByZone(destination);
+            } else {
+                ChangeMapService.gI().changeMap(this, destination, tuning.spawnX(), tuning.spawnY());
+            }
+            if (this.zone == destination && destination.getBosses().contains(this)) {
+                if (announce) {
+                    this.finishJoinMap(true);
+                } else {
+                    this.changeStatus(BossStatus.CHAT_S);
+                }
+                return true;
+            }
+        }
+        this.zone = null;
+        this.lastZone = null;
+        this.lastTimeRest = System.currentTimeMillis();
+        this.changeStatus(BossStatus.REST);
+        return true;
     }
 
     private boolean canJoinSpawnZone(Zone destination) {

@@ -284,6 +284,22 @@ button.inventory-slot:hover, .inventory-slot[aria-pressed="true"] { border-color
 .account-entry { display: grid; min-height: 46px; width: 100%; min-width: 0; gap: .18rem; text-align: left; white-space: normal; overflow-wrap: anywhere; border-color: transparent; background: transparent; }
 .account-entry:hover, .account-entry[aria-pressed="true"] { background: var(--accent); }
 .giftcode-reward { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: .45rem; }
+.balance-toolbar { margin-bottom: .85rem; }
+.balance-toolbar h2 { margin: 0; }
+.balance-modes, .balance-pager { display: flex; flex-wrap: wrap; gap: .48rem; margin-top: .7rem; align-items: center; }
+.balance-modes button[aria-pressed="true"] { border-color: #92b49b; background: var(--accent); }
+.balance-list { margin-top: .7rem; max-height: min(68vh, 570px); overflow: auto; overscroll-behavior: contain; }
+.balance-live { margin-top: .85rem; }
+.balance-item-heading, .balance-checkbox { display: flex; align-items: center; gap: .55rem; }
+.balance-checkbox input { order: -1; width: 1.2rem; min-height: 1.2rem; }
+.balance-checkbox label { margin: 0; }
+.balance-item-options { display: grid; gap: .45rem; }
+.balance-option-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .85fr) auto; align-items: end; gap: .45rem; }
+.balance-mode-note { margin-block: .55rem .3rem; }
+.balance-skill-info { overflow-wrap: anywhere; }
+#inventory-expiry-current { margin-block: .2rem .4rem; }
+#inventory-expiry-days-field { margin-top: .55rem; }
+#balance-class-field { margin-block: .45rem .65rem; }
 .guide-search { max-width: 45rem; padding: 0 1.1rem 1.1rem; }
 .guide-message, .guide-retry { margin: 0 1.1rem 1rem; }
 .guide-results { display: grid; gap: .65rem; margin-top: 1rem; }

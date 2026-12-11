@@ -117,8 +117,8 @@ public class NewSkill {
         } else {
             this._xObjTaget = 75;
         }
-        this._xObjTaget = (short) Math.abs(this._xObjTaget);
-        this._yObjTaget = (short) Math.abs(_yObjTaget);
+        this._xObjTaget = (short) skillSelect.rangeX(Math.min(Short.MAX_VALUE, Math.abs(this._xObjTaget)));
+        this._yObjTaget = (short) skillSelect.rangeY(Math.min(Short.MAX_VALUE, Math.abs(_yObjTaget)));
         this.isStartSkillSpecial = true;
         this.stepSkillSpecial = 0;
         this.lastTimeSkillSpecial = System.currentTimeMillis();

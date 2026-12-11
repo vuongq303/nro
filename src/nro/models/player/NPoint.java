@@ -1389,13 +1389,13 @@ public class NPoint {
                 if (intrinsic.id == 1) {
                     percentDameIntrinsic = intrinsic.param1;
                 }
-                percentDameSkill = skillSelect.damage;
+                percentDameSkill = skillSelect.getDamage();
                 break;
             case Skill.KAMEJOKO:
                 if (intrinsic.id == 2) {
                     percentDameIntrinsic = intrinsic.param1;
                 }
-                percentDameSkill = skillSelect.damage;
+                percentDameSkill = skillSelect.getDamage();
                 if (this.player.setClothes.songoku == 5) {
                     percentXDame = 100;
                 }
@@ -1404,7 +1404,7 @@ public class NPoint {
                 if (intrinsic.id == 16) {
                     percentDameIntrinsic = intrinsic.param1;
                 }
-                percentDameSkill = skillSelect.damage;
+                percentDameSkill = skillSelect.getDamage();
                 if (this.player.setClothes.kakarot == 5) {
                     percentXDame = 100;
                 }
@@ -1413,10 +1413,10 @@ public class NPoint {
                 if (intrinsic.id == 17) {
                     percentDameIntrinsic = intrinsic.param1;
                 }
-                percentDameSkill = skillSelect.damage;
+                percentDameSkill = skillSelect.getDamage();
                 break;
             case Skill.TU_SAT:
-                percentDameSkill = skillSelect.damage;
+                percentDameSkill = skillSelect.getDamage();
                 if (this.player.setClothes.cadicM == 4) {
                     percentXDame = 20;
                 } else if (this.player.setClothes.cadicM == 5) {
@@ -1427,7 +1427,7 @@ public class NPoint {
                 if (intrinsic.id == 8) {
                     percentDameIntrinsic = intrinsic.param1;
                 }
-                percentDameSkill = skillSelect.damage;
+                percentDameSkill = skillSelect.getDamage();
                 break;
             case Skill.MASENKO:
                 if (intrinsic != null && intrinsic.id == 9) {
@@ -1436,20 +1436,20 @@ public class NPoint {
                 if (this.player.setClothes.nail == 5) {
                     percentXDame = 80;
                 }
-                percentDameSkill = skillSelect.damage;
+                percentDameSkill = skillSelect.getDamage();
                 break;
 
             case Skill.LIEN_HOAN:
                 if (intrinsic.id == 13) {
                     percentDameIntrinsic = intrinsic.param1;
                 }
-                percentDameSkill = skillSelect.damage;
+                percentDameSkill = skillSelect.getDamage();
                 if (this.player.setClothes.ocTieu == 5) {
                     percentXDame = 100;
                 }
                 break;
             case Skill.KAIOKEN:
-                percentDameSkill = skillSelect.damage;
+                percentDameSkill = skillSelect.getDamage();
                 if (player.setClothes.thanVuTruKaio == 5) {
                     percentXDame = 100;
                 }
@@ -1461,7 +1461,7 @@ public class NPoint {
                         (int) (int) Math.min(2_147_483_647L, (dameAttack + (dameAttack / 100 * 5))));
                 break;
             case Skill.MAKANKOSAPPO:
-                long dameSkill = (long) this.mpMax * skillSelect.damage / 100;
+                long dameSkill = (long) this.mpMax * skillSelect.getDamage() / 100;
                 if (this.player.setClothes.picolo == 5) {
                     dameSkill *= 2;
                 }
@@ -1471,14 +1471,14 @@ public class NPoint {
                 long hppl = 0;
                 for (Mob mob : this.player.zone.mobs) {
                     if (!mob.isDie()
-                            && Util.getDistance(this.player, mob) <= SkillUtil.getRangeQCKK(this.player.playerSkill.skillSelect.point)) {
+                            && Util.getDistance(this.player, mob) <= skillSelect.effectRadius(SkillUtil.getRangeQCKK(skillSelect.point))) {
                         hpmob += mob.point.hp;
                     }
                 }
 
                 for (Player pl : this.player.zone.getHumanoids()) {
                     if (!pl.isDie() && this.player.id != pl.id
-                            && Util.getDistance(this.player, pl) <= SkillUtil.getRangeQCKK(this.player.playerSkill.skillSelect.point)) {
+                            && Util.getDistance(this.player, pl) <= skillSelect.effectRadius(SkillUtil.getRangeQCKK(skillSelect.point))) {
                         hppl += pl.nPoint.hp;
                     }
                 }
@@ -2001,7 +2001,7 @@ public class NPoint {
     public void update() {
         if (player != null && player.effectSkill != null) {
             if (player.effectSkill.isCharging && player.effectSkill.countCharging < 10) {
-                int tiLeHoiPhuc = SkillUtil.getPercentCharge(player.playerSkill.skillSelect.point);
+                int tiLeHoiPhuc = player.effectSkill.chargeRecoveryPercent;
                 if (player.effectSkill.isCharging && !player.isDie() && !player.effectSkill.isHaveEffectSkill()
                         && (hp < hpMax || mp < mpMax)) {
                     long hpRecovered = hpMax / 100 * tiLeHoiPhuc;

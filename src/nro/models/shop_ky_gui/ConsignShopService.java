@@ -148,7 +148,7 @@ public class ConsignShopService {
         }
         Service.gI().sendMoney(pl);
         if (isBuy) {
-            Item item = ItemService.gI().createNewItem(it.itemId);
+            Item item = ItemService.gI().createStoredItem(it.itemId, 1);
             item.quantity = it.quantity;
             item.itemOptions.addAll(it.options);
             it.isBuy = true;
@@ -196,7 +196,7 @@ public class ConsignShopService {
             msg.writer().writeByte(itemsSend.size());
             for (int j = 0; j < itemsSend.size(); j++) {
                 ConsignItem itk = itemsSend.get(j);
-                Item it = ItemService.gI().createNewItem(itk.itemId);
+                Item it = ItemService.gI().createStoredItem(itk.itemId, 1);
                 it.itemOptions.clear();
                 if (itk.options.isEmpty()) {
                     it.itemOptions.add(new ItemOption(73, 0));
@@ -243,7 +243,7 @@ public class ConsignShopService {
             return;
         }
         pl.idMark.setIdItemUpTop(id);
-        NpcService.gI().createMenuConMeo(pl, ConstNpc.UP_TOP_ITEM, -1, "Bạn có muốn đưa vật phẩm ['" + ItemService.gI().createNewItem(it.itemId).template.name + "'] của bản thân lên trang đầu?\nYêu cầu 5 Ngọc Xanh.", "Đồng ý", "Từ Chối");
+        NpcService.gI().createMenuConMeo(pl, ConstNpc.UP_TOP_ITEM, -1, "Bạn có muốn đưa vật phẩm ['" + ItemService.gI().createStoredItem(it.itemId, 1).template.name + "'] của bản thân lên trang đầu?\nYêu cầu 5 Ngọc Xanh.", "Đồng ý", "Từ Chối");
     }
 
     public void StartupItemToTop(Player pl) {
@@ -279,7 +279,7 @@ public class ConsignShopService {
                     openShopKyGui(pl);
                     return;
                 }
-                Item item = ItemService.gI().createNewItem(it.itemId);
+                Item item = ItemService.gI().createStoredItem(it.itemId, 1);
                 item.quantity = it.quantity;
                 item.itemOptions.addAll(it.options);
                 if (ConsignShopManager.gI().listItem.remove(it)) {
@@ -453,7 +453,7 @@ public class ConsignShopService {
                         if (itk == null) {
                             continue;
                         }
-                        Item it = ItemService.gI().createNewItem(itk.itemId);
+                        Item it = ItemService.gI().createStoredItem(itk.itemId, 1);
                         it.itemOptions.clear();
                         if (itk.options.isEmpty()) {
                             it.itemOptions.add(new ItemOption(73, 0));
@@ -489,7 +489,7 @@ public class ConsignShopService {
                     msg.writer().writeByte(itemsSend.size());
                     for (int j = 0; j < itemsSend.size(); j++) {
                         ConsignItem itk = itemsSend.get(j);
-                        Item it = ItemService.gI().createNewItem(itk.itemId);
+                        Item it = ItemService.gI().createStoredItem(itk.itemId, 1);
                         it.itemOptions.clear();
                         if (itk.options.isEmpty()) {
                             it.itemOptions.add(new ItemOption(73, 0));

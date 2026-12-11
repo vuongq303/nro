@@ -1,6 +1,7 @@
 package nro.models.mob;
 import nro.models.map.Zone;
 import nro.models.player.Player;
+import nro.models.skill.Skill;
 import nro.models.utils.SkillUtil;
 import nro.models.services.Service;
 import nro.models.utils.Util;
@@ -16,14 +17,15 @@ public final class MobMe extends Mob {
         super();
         this.player = player;
         this.id = (int) player.id;
-        int level = player.playerSkill.getSkillbyId(12).point;
+        Skill summon = player.playerSkill.getSkillbyId(Skill.DE_TRUNG);
+        int level = summon.point;
         this.tempId = SkillUtil.getTempMobMe(level);
         this.point.maxHp = (int) Math.min(SkillUtil.getHPMobMe(player.nPoint.hpMax, level), 2_147_483_647);
         this.point.dame = (int) Math.min(SkillUtil.getHPMobMe(player.nPoint.getDameAttack(false), level), 2_147_483_647);
         this.point.hp = this.point.maxHp;
         this.zone = player.zone;
         this.lastTimeSpawn = System.currentTimeMillis();
-        this.timeSurvive = SkillUtil.getTimeSurviveMobMe(level);
+        this.timeSurvive = summon.effectDuration(SkillUtil.getTimeSurviveMobMe(level));
         spawn();
     }
 

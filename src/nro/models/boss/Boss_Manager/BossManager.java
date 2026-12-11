@@ -98,6 +98,7 @@ import nro.models.player.Player;
 import nro.models.network.Message;
 import nro.models.map.service.ChangeMapService;
 import nro.models.map.service.MapService;
+import nro.models.services.Service;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -158,6 +159,11 @@ public class BossManager implements Runnable {
 
     public record AdminBossWithdrawal(UUID encounterId, long actorId, String name, int mapId, String mapName,
             int zoneId, int x, int y, int hp, int maxHp, int members) {}
+
+    public record AdminBossLive(UUID instanceId, UUID encounterId, long id, String name, int mapId, String mapName,
+            int zoneId, int x, int y, int hp, int maxHp) {}
+
+    public record AdminBossLiveChange(AdminBossLive before, AdminBossLive after) {}
 
     private static final class AdminEncounter {
         private final UUID id = UUID.randomUUID();
@@ -539,6 +545,28 @@ public class BossManager implements Runnable {
                 "Không thể thu hồi nhóm boss.");
     }
 
+    public List<AdminBossLive> listAdminBossLive() {
+        List<AdminBossLive> result = new ArrayList<>();
+        for (Boss boss : this.bosses) {
+            var marker = boss.idMark;
+            if (marker != null && boss.getBalanceInstanceId() != null) {
+                synchronized (marker) {
+                    AdminBossLive current = this.liveBossSnapshot(boss);
+                    if (current != null) {
+                        result.add(current);
+                    }
+                }
+            }
+        }
+        return result;
+    }
+
+    public AdminBossLiveChange editAdminBossLive(UUID instanceId, UUID encounterId, int actorId,
+            Integer maxHp, Integer hp, Integer x, Integer y) {
+        return this.submitAdminRequest(() -> this.applyAdminBossLive(instanceId, encounterId, actorId, maxHp, hp, x, y),
+                "Không thể cập nhật boss đang hoạt động.");
+    }
+
     private <T> T submitAdminRequest(Supplier<T> action, String failureMessage) {
         if (this != INSTANCE || !ServerManager.isRunning) {
             throw new IllegalStateException("Máy chủ boss chưa sẵn sàng.");
@@ -727,6 +755,63 @@ public class BossManager implements Runnable {
             }
         }
         throw new IllegalArgumentException("Nhóm boss do quản trị triệu hồi đã rời bản đồ hoặc không còn hoạt động.");
+    }
+
+    private AdminBossLive liveBossSnapshot(Boss boss) {
+        UUID instanceId = boss.getBalanceInstanceId();
+        Zone zone = boss.zone;
+        if (instanceId == null || boss.beforeDispose || boss.adminSpawnFinished() || boss.prepareBom
+                || zone == null || !isAdminSpawnMapAllowed(zone.map) || !zone.getBosses().contains(boss)
+                || boss.location == null || boss.nPoint == null || boss.nPoint.hp < 1) {
+            return null;
+        }
+        return new AdminBossLive(instanceId, this.getAdminEncounterId(boss), boss.id, boss.name, zone.map.mapId,
+                zone.map.mapName, zone.zoneId, boss.location.x, boss.location.y, boss.nPoint.hp, boss.nPoint.hpMax);
+    }
+
+    private AdminBossLiveChange applyAdminBossLive(UUID instanceId, UUID encounterId, int actorId,
+            Integer maxHp, Integer hp, Integer x, Integer y) {
+        if ((instanceId == null && encounterId == null) || (maxHp == null && hp == null && x == null && y == null)) {
+            throw new IllegalArgumentException("Chọn một boss đang hoạt động và nhập chỉ số hoặc tọa độ cần sửa.");
+        }
+        if ((x == null) != (y == null)) {
+            throw new IllegalArgumentException("Hãy nhập cả tọa độ X và Y.");
+        }
+        for (Boss boss : this.bosses) {
+            if (boss.id != actorId || boss.getBalanceInstanceId() == null || boss.idMark == null) {
+                continue;
+            }
+            synchronized (boss) {
+                synchronized (boss.idMark) {
+                    AdminBossLive before = this.liveBossSnapshot(boss);
+                    if (before == null || instanceId != null && !instanceId.equals(before.instanceId())
+                            || encounterId != null && !encounterId.equals(before.encounterId())) {
+                        continue;
+                    }
+                    int targetMaxHp = maxHp == null ? before.maxHp() : maxHp;
+                    int targetHp = hp == null ? Math.min(before.hp(), targetMaxHp) : hp;
+                    if (targetHp < 1 || targetHp > targetMaxHp) {
+                        throw new IllegalArgumentException("HP hiện tại phải từ 1 đến HP tối đa.");
+                    }
+                    if (x != null && (x > Short.MAX_VALUE || y > Short.MAX_VALUE || !boss.zone.map.isPlayablePosition(x, y))) {
+                        throw new IllegalArgumentException("Tọa độ không hợp lệ trên bản đồ hiện tại.");
+                    }
+                    if (maxHp != null) {
+                        boss.nPoint.hpg = targetMaxHp;
+                        boss.nPoint.hpMax = targetMaxHp;
+                    }
+                    if (maxHp != null || hp != null) {
+                        boss.nPoint.setHp(targetHp);
+                        Service.gI().reload_HP_NV(boss);
+                    }
+                    if (x != null) {
+                        Service.gI().setPos(boss, x, y);
+                    }
+                    return new AdminBossLiveChange(before, this.liveBossSnapshot(boss));
+                }
+            }
+        }
+        throw new IllegalArgumentException("Boss đã rời khu, đổi dạng hoặc không còn hoạt động. Hãy tải lại danh sách.");
     }
 
     private void removeFinishedAdminEncounters() {

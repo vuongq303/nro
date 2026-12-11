@@ -2,7 +2,11 @@ package nro.models.admin;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
+import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -19,6 +23,7 @@ final class AdminInventoryItem {
     private static final int MAX_OPTION_ID = 255;
     private static final int MAX_OPTION_PARAM = 65_535;
     private static final int MAX_FLAT_HP_KI = MAX_OPTION_PARAM * 1000;
+    private static final int PERMANENT_OPTION = 73;
     private static final int EXPIRY_OPTION = 93;
     private static final int ATTACK_PERCENT_OPTION = 50;
     static final int MAX_ATTACK_PERCENT = 100;
@@ -47,6 +52,11 @@ final class AdminInventoryItem {
         description.addProperty("maxOpenedStars", stars ? AdminEquipmentEdit.maxOpenedStars() : 0);
         description.addProperty("activationId", occupied && AdminEquipmentEdit.supportsActivation(item)
                 ? AdminEquipmentEdit.activationId(item) : 0);
+        if (occupied) {
+            Instant timestamp = Instant.ofEpochMilli(item.createTime);
+            description.addProperty("itemTimestamp", timestamp.toString());
+            description.add("expiry", describeExpiry(item, timestamp));
+        }
 
         JsonArray options = new JsonArray();
         if (occupied && item.itemOptions != null) {
@@ -76,6 +86,58 @@ final class AdminInventoryItem {
         return description;
     }
 
+    private static JsonObject describeExpiry(Item item, Instant timestamp) {
+        ItemOption expiry = item.itemOptions == null ? null : item.itemOptions.stream()
+                .filter(AdminInventoryItem::isExpiry).findFirst().orElse(null);
+        JsonObject description = new JsonObject();
+        description.addProperty("timed", expiry != null);
+        description.addProperty("maxDays", MAX_OPTION_PARAM);
+        if (expiry == null) {
+            description.add("remainingDays", JsonNull.INSTANCE);
+            description.add("expiresAt", JsonNull.INSTANCE);
+        } else {
+            Instant now = Instant.now();
+            Duration age = Duration.between(timestamp, now).abs();
+            long elapsedDays = age.toDays();
+            description.addProperty("remainingDays", Math.max(0L, expiry.param - elapsedDays));
+            description.addProperty("expiresAt", now.minus(age).plus(expiry.param, ChronoUnit.DAYS).toString());
+        }
+        return description;
+    }
+
+    private static boolean isExpiry(ItemOption option) {
+        return option != null && option.optionTemplate != null && option.optionTemplate.id == EXPIRY_OPTION;
+    }
+
+    private static void changeExpiry(Item item, int days) {
+        ItemOption current = item.getOptionById(EXPIRY_OPTION);
+        if (days == 0) {
+            item.itemOptions.removeIf(AdminInventoryItem::isExpiry);
+            if (item.itemOptions.stream().allMatch(option -> option.optionTemplate.id == PERMANENT_OPTION)
+                    && item.itemOptions.stream().noneMatch(option -> option.param == 0)
+                    && (current != null || ItemService.gI().getDefaultItemOptions(item.template).stream()
+                    .anyMatch(AdminInventoryItem::isExpiry))) {
+                ItemOptionTemplate permanent = configuredOption(PERMANENT_OPTION);
+                if (permanent == null) {
+                    throw new IllegalArgumentException("Máy chủ chưa cấu hình chỉ số vật phẩm vĩnh viễn.");
+                }
+                item.itemOptions.add(new ItemOption(permanent, 0));
+            }
+            return;
+        }
+        if (current == null) {
+            ItemOptionTemplate expiry = configuredOption(EXPIRY_OPTION);
+            if (expiry == null) {
+                throw new IllegalArgumentException("Máy chủ chưa cấu hình chỉ số hạn dùng.");
+            }
+            item.itemOptions.add(new ItemOption(expiry, days));
+        } else {
+            item.itemOptions.removeIf(option -> option != current && isExpiry(option));
+            current.param = days;
+        }
+        item.createTime = System.currentTimeMillis();
+    }
+
     static Item change(Item item, String action, JsonObject input, boolean equipped) {
         if (item == null || !item.isNotNullItem()) {
             throw new IllegalArgumentException("Ô này không có vật phẩm.");
@@ -91,13 +153,14 @@ final class AdminInventoryItem {
         }
 
         Integer quantity = update ? optional(input, "quantity", maxQuantity(item, equipped)) : null;
+        Integer expiryDays = update ? optional(input, "expiryDays", MAX_OPTION_PARAM) : null;
         Integer upgradeLevel = equipment ? optional(input, "upgradeLevel", AdminEquipmentEdit.maxUpgradeLevel()) : null;
         Integer openedStars = equipment ? optional(input, "openedStars", AdminEquipmentEdit.maxOpenedStars()) : null;
         Integer activationId = equipment ? optional(input, "activationId", MAX_OPTION_ID) : null;
         Integer attackPercent = equipment ? optional(input, "attackPercent", MAX_ATTACK_PERCENT) : null;
         boolean replaceOptions = update && input.has("options");
         boolean editEquipment = upgradeLevel != null || openedStars != null || activationId != null;
-        if (quantity == null && !replaceOptions && !editEquipment && attackPercent == null) {
+        if (quantity == null && expiryDays == null && !replaceOptions && !editEquipment && attackPercent == null) {
             throw new IllegalArgumentException("Hãy nhập ít nhất một thay đổi cho vật phẩm.");
         }
         if (quantity != null && quantity < 1) {
@@ -119,7 +182,10 @@ final class AdminInventoryItem {
         if (replaceOptions) {
             replaceEditable(updated, readOptions(item, input.get("options")));
             validateWoodChest(updated);
-            restoreDefaults(items, updated);
+            restoreDefaults(items, updated, expiryDays != null);
+        }
+        if (expiryDays != null) {
+            changeExpiry(updated, expiryDays);
         }
         if (editEquipment) {
             AdminEquipmentEdit.apply(updated, upgradeLevel, openedStars, activationId);
@@ -259,14 +325,14 @@ final class AdminInventoryItem {
         }
     }
 
-    private static void restoreDefaults(ItemService items, Item updated) {
+    private static void restoreDefaults(ItemService items, Item updated, boolean replaceExpiry) {
         int quantity = updated.quantity;
         boolean hadExpiry = updated.getOptionById(EXPIRY_OPTION) != null;
         items.restoreMissingItemOptions(updated);
         if (updated.quantity != quantity) {
             throw new IllegalArgumentException("Hãy giữ lại chỉ số tích lũy của vật phẩm đang xếp chồng.");
         }
-        if (!hadExpiry && updated.getOptionById(EXPIRY_OPTION) != null) {
+        if (!replaceExpiry && !hadExpiry && updated.getOptionById(EXPIRY_OPTION) != null) {
             throw new IllegalArgumentException("Hãy giữ ít nhất một chỉ số để giữ nguyên hạn dùng của vật phẩm.");
         }
     }

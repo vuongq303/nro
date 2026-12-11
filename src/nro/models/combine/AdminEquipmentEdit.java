@@ -8,6 +8,7 @@ import nro.models.consts.ConstPlayer;
 import nro.models.item.Item;
 import nro.models.item.Item.ItemOption;
 import nro.models.player_system.Template.ItemOptionTemplate;
+import nro.models.player_system.Template.ItemTemplate;
 import nro.models.server.Manager;
 import nro.models.services.ItemService;
 
@@ -27,7 +28,7 @@ public final class AdminEquipmentEdit {
     }
 
     public static boolean supportsUpgrade(Item item) {
-        return item != null && item.isNotNullItem() && item.template.type >= 0 && item.template.type < 5;
+        return item != null && supportsTemplateActivation(item.template);
     }
 
     public static boolean supportsOpenedStars(Item item) {
@@ -36,6 +37,10 @@ public final class AdminEquipmentEdit {
 
     public static boolean supportsActivation(Item item) {
         return supportsUpgrade(item);
+    }
+
+    public static boolean supportsTemplateActivation(ItemTemplate template) {
+        return template != null && template.type >= 0 && template.type < 5;
     }
 
     public static int maxUpgradeLevel() {
@@ -88,22 +93,42 @@ public final class AdminEquipmentEdit {
     }
 
     public static List<ActivationSet> supportedSets(Item item) {
-        if (!supportsActivation(item)) {
+        return supportedSetsForTemplate(item == null ? null : item.template);
+    }
+
+    public static List<ActivationSet> supportedSetsForTemplate(ItemTemplate gear) {
+        if (!supportsTemplateActivation(gear)) {
             return List.of();
         }
         Map<Integer, ActivationSet> sets = new LinkedHashMap<>();
         ItemService items = ItemService.gI();
         for (int planet = ConstPlayer.TRAI_DAT; planet <= ConstPlayer.XAYDA; planet++) {
-            if (item.template.gender >= 3 || item.template.gender == planet) {
+            if (gear.gender >= 3 || gear.gender == planet) {
                 for (int setId : items.getActivationSetIdsForPlanet(planet)) {
                     ItemOptionTemplate template = configuredOption(setId);
-                    if (template != null) {
+                    if (template != null && hasAllEffects(items, setId)) {
                         sets.putIfAbsent(setId, new ActivationSet(setId, template.name));
                     }
                 }
             }
         }
         return List.copyOf(sets.values());
+    }
+
+    private static boolean hasAllEffects(ItemService items, int setId) {
+        for (int effect : items.getOptionIdsBySKH(setId)) {
+            if (configuredOption(effect) == null) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public static void validateActivation(ItemTemplate template, int setId) {
+        if (!supportsTemplateActivation(template) || (setId != NO_ACTIVATION
+                && supportedSetsForTemplate(template).stream().noneMatch(set -> set.id() == setId))) {
+            throw new IllegalArgumentException("Bộ kích hoạt không phù hợp với hành tinh của trang bị.");
+        }
     }
 
     public static void apply(Item item, Integer upgradeLevel, Integer openedStars, Integer activationId) {
@@ -124,7 +149,8 @@ public final class AdminEquipmentEdit {
             applyOpenedStars(updated, openedStars);
         }
         if (activationId != null) {
-            applyActivation(updated, activationId);
+            validateActivation(updated.template, activationId);
+            updated.itemOptions = withActivation(updated.template, updated.itemOptions, activationId);
         }
         if (updated.itemOptions.size() > Byte.MAX_VALUE) {
             throw new IllegalArgumentException("Trang bị có quá nhiều dòng chỉ số.");
@@ -176,24 +202,32 @@ public final class AdminEquipmentEdit {
         }
     }
 
-    private static void applyActivation(Item item, int setId) {
-        if (!supportsActivation(item) || (setId != NO_ACTIVATION
-                && supportedSets(item).stream().noneMatch(set -> set.id() == setId))) {
-            throw new IllegalArgumentException("Bộ kích hoạt không phù hợp với hành tinh của trang bị.");
+    public static List<ItemOption> withActivation(ItemTemplate template, List<ItemOption> original, int setId) {
+        List<ItemOption> options = new ArrayList<>(original.size());
+        int markerIndex = 0;
+        for (ItemOption option : original) {
+            int id = optionId(option);
+            if (!isActivationOption(id)) {
+                options.add(option);
+                if (id == 21 && option.param == 80) {
+                    markerIndex = options.size();
+                }
+            }
         }
-        if (setId == NO_ACTIVATION) {
-            item.itemOptions.removeIf(option -> isActivationOption(optionId(option)));
-            return;
+        if (setId != NO_ACTIVATION) {
+            int colorParam = original.stream().anyMatch(option -> optionId(option) == setId && option.param == 1)
+                    ? 1 : 0;
+            List<ItemOption> markers = new ArrayList<>();
+            markers.add(newOption(setId, colorParam));
+            for (int effect : ItemService.gI().getOptionIdsBySKH(setId)) {
+                markers.add(newOption(effect, colorParam));
+            }
+            options.addAll(markerIndex, markers);
+        } else if (options.stream().noneMatch(option -> optionId(option) >= 0 && optionId(option) != 73)) {
+            // Keep activation-only gear from being treated as an uninitialized item on login.
+            options.add(newOption(ItemService.gI().optionItemSKH(template.type), 0));
         }
-        ItemOption existing = item.getOptionById(setId);
-        int colorParam = existing != null && existing.param == 1 ? 1 : 0;
-        List<ItemOption> markers = new ArrayList<>();
-        markers.add(newOption(setId, colorParam));
-        for (int effect : ItemService.gI().getOptionIdsBySKH(setId)) {
-            markers.add(newOption(effect, colorParam));
-        }
-        item.itemOptions.removeIf(option -> isActivationOption(optionId(option)));
-        item.itemOptions.addAll(0, markers);
+        return options;
     }
 
     private static Map<Integer, Integer> activationByOption() {

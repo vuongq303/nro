@@ -408,7 +408,7 @@ final class AdminInventory {
         Set<String> common = Set.of("container", "slot", "token", "action", "confirmDisconnect", "reason");
         Set<String> extra = switch (action) {
             case "delete" -> Set.of();
-            case "update" -> Set.of("quantity", "options");
+            case "update" -> Set.of("quantity", "options", "expiryDays");
             case "equipment" -> EQUIPMENT_FIELDS;
             default -> throw new IllegalArgumentException("Thao tác vật phẩm không hợp lệ.");
         };

@@ -1,6 +1,7 @@
 package nro.models.boss.Broly;
 
 import nro.models.boss.Boss;
+import nro.models.boss.BossBalanceRules;
 import nro.models.boss.Boss_Manager.BrolyManager;
 import nro.models.boss.BossData;
 import nro.models.boss.BossID;
@@ -67,7 +68,7 @@ public class SuperBroly extends Boss {
     @Override
     public void joinMap() {
         this.name = "Super Broly " + Util.nextInt(10, 100);
-        this.nPoint.hpMax = Util.nextInt(1_500_000, 16_070_777);
+        this.nPoint.hpMax = BossBalanceRules.rollBrolySpawnHp(BossID.SUPER_BROLY);
         this.nPoint.hp = this.nPoint.hpMax;
         this.nPoint.dame = this.nPoint.hpMax / 100;
         this.nPoint.crit = Util.nextInt(50);
@@ -164,7 +165,7 @@ public class SuperBroly extends Boss {
     private void tangChiSo() {
         int hpMax = this.nPoint.hpMax;
         int rand = Util.nextInt(80, 100);
-        hpMax = hpMax + hpMax / rand < 16_070_777 ? hpMax + hpMax / rand : 16_070_777;
+        hpMax = Math.min(hpMax + hpMax / rand, BossBalanceRules.BROLY_GROWTH_HP_CAP);
         this.nPoint.hpMax = hpMax;
         this.nPoint.dame = hpMax / 10;
     }

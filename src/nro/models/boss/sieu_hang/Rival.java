@@ -30,7 +30,7 @@ public class Rival extends SuperRank {
             if (skill.point > 0 && skill.template.id != Skill.TU_SAT && skill.template.id != Skill.QUA_CAU_KENH_KHI && skill.template.id != Skill.MAKANKOSAPPO && skill.template.id != Skill.TRI_THUONG) {
                 skillTemp[i][0] = skill.template.id;
                 skillTemp[i][1] = skill.point;
-                skillTemp[i][2] = skill.coolDown;
+                skillTemp[i][2] = skill.getCooldown();
             }
         }
         return new BossData(

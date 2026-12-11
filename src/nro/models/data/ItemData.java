@@ -10,10 +10,14 @@ import nro.models.player_system.Template;
 public class ItemData {
 
     public static void updateItem(MySession session) {
-        updateItemOptionItemplate(session);
-        updateItemArrHead2FTemplate(session);
-        updateItemTemplate(session, 750);
-        updateItemTemplate(session, 750, Manager.ITEM_TEMPLATES.size());
+        synchronized (DataGame.CATALOG_LOCK) {
+            if (!DataGame.catalogOfferCurrent(session)) return;
+            int split = Math.min(750, Manager.ITEM_TEMPLATES.size());
+            updateItemOptionItemplate(session);
+            updateItemArrHead2FTemplate(session);
+            updateItemTemplate(session, split);
+            updateItemTemplate(session, split, Manager.ITEM_TEMPLATES.size());
+        }
     }
 
     private static void updateItemOptionItemplate(MySession session) {
@@ -28,7 +32,7 @@ public class ItemData {
                 msg.writer().writeUTF(io.name);
                 msg.writer().writeByte(io.type);
             }
-            session.doSendMessage(msg);
+            session.sendMessage(msg);
             msg.cleanup();
         } catch (Exception e) {
             e.printStackTrace();
@@ -56,7 +60,7 @@ public class ItemData {
                 msg.writer().writeShort(itemTemplate.part);
                 msg.writer().writeBoolean(itemTemplate.isUpToUp);
             }
-            session.doSendMessage(msg);
+            session.sendMessage(msg);
             msg.cleanup();
         } catch (Exception e) {
             e.printStackTrace();
@@ -85,7 +89,7 @@ public class ItemData {
                 msg.writer().writeShort(Manager.ITEM_TEMPLATES.get(i).part);
                 msg.writer().writeBoolean(Manager.ITEM_TEMPLATES.get(i).isUpToUp);
             }
-            session.doSendMessage(msg);
+            session.sendMessage(msg);
             msg.cleanup();
         } catch (Exception e) {
             e.printStackTrace();
@@ -106,7 +110,7 @@ public class ItemData {
                     msg.writer().writeShort(i);
                 }
             }
-            session.doSendMessage(msg);
+            session.sendMessage(msg);
             msg.cleanup();
         } catch (Exception e) {
             e.printStackTrace();

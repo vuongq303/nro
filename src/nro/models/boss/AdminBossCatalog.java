@@ -196,8 +196,8 @@ public final class AdminBossCatalog {
         unavailable(definitions, "THAN_VU_TRU", "Luyện tập", BossesData.THAN_VU_TRU.getName(), TRAINING_REASON);
         unavailable(definitions, "TO_SU_KAIO", "Luyện tập", BossesData.TO_SU_KAIO.getName(), TRAINING_REASON);
         unavailable(definitions, "WHIS", "Luyện tập", BossesData.WHIS.getName(), TRAINING_REASON);
-        unavailable(definitions, "BROLY", "Boss ngoài bản đồ", "Broly", BROLY_REASON);
-        unavailable(definitions, "SUPER_BROLY", "Boss ngoài bản đồ", "Super Broly", BROLY_REASON);
+        unavailable(definitions, BossID.BROLY, "Broly", "Boss ngoài bản đồ", BROLY_REASON);
+        unavailable(definitions, BossID.SUPER_BROLY, "Super Broly", "Boss ngoài bản đồ", BROLY_REASON);
         unavailable(definitions, "AN_TROM_TREN_BAN_DO", "Boss ngoài bản đồ", "Ăn trộm", THIEF_REASON);
         unavailable(definitions, "O_DO_TREN_BAN_DO", "Boss ngoài bản đồ", "Ở dơ", MINI_WORLD_REASON);
         unavailable(definitions, "VIRUT", "Boss ngoài bản đồ", "Vi-rút", MINI_WORLD_REASON);

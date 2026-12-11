@@ -1478,7 +1478,7 @@ public class Service {
             msg = new Message(-94);
             for (Skill skill : pl.playerSkill.skills) {
                 msg.writer().writeShort(skill.skillId);
-                skill.lastTimeUseThisSkill = System.currentTimeMillis() - skill.coolDown;
+                skill.lastTimeUseThisSkill = System.currentTimeMillis() - skill.getCooldown();
                 int leftTime = 0;
                 msg.writer().writeInt(leftTime);
             }
@@ -1498,7 +1498,7 @@ public class Service {
             msg = new Message(-94);
             for (Skill skill : pl.playerSkill.skills) {
                 msg.writer().writeShort(skill.skillId);
-                int timeLeft = (int) (skill.lastTimeUseThisSkill + skill.coolDown - System.currentTimeMillis());
+                int timeLeft = (int) (skill.lastTimeUseThisSkill + skill.getCooldown() - System.currentTimeMillis());
                 if (timeLeft < 0) {
                     timeLeft = 0;
                 }
@@ -1516,7 +1516,7 @@ public class Service {
         try {
             msg = new Message(-94);
             msg.writer().writeShort(skill.skillId);
-            int timeLeft = (int) (skill.lastTimeUseThisSkill + skill.coolDown - System.currentTimeMillis());
+            int timeLeft = (int) (skill.lastTimeUseThisSkill + skill.getCooldown() - System.currentTimeMillis());
             if (timeLeft < 0) {
                 timeLeft = 0;
             }
@@ -1533,7 +1533,7 @@ public class Service {
         try {
             msg = new Message(-94);
             msg.writer().writeShort(skill.skillId);
-            skill.lastTimeUseThisSkill = System.currentTimeMillis() - skill.coolDown;
+            skill.lastTimeUseThisSkill = System.currentTimeMillis() - skill.getCooldown();
             int leftTime = 0;
             msg.writer().writeInt(leftTime);
             pl.sendMessage(msg);
@@ -2280,7 +2280,7 @@ public class Service {
             if (skill.point > 0 && skill.template.id != Skill.TU_SAT && skill.template.id != Skill.TROI) {
                 skillTemp[i][0] = skill.template.id;
                 skillTemp[i][1] = skill.point;
-                skillTemp[i][2] = skill.coolDown;
+                skillTemp[i][2] = skill.getCooldown();
             }
         }
         BossData bossDataClone = new BossData(

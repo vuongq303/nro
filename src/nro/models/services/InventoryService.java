@@ -802,6 +802,7 @@ public class InventoryService {
 
     public boolean addItemList(List<Item> items, Item itemAdd) {
         synchronized (items) {
+            ItemService.gI().finalizeNewItem(itemAdd);
             if (itemAdd.itemOptions.isEmpty()) {
                 itemAdd.itemOptions.add(new Item.ItemOption(73, 0));
             }

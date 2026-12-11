@@ -187,9 +187,9 @@ public class ClanService {
                                 }
                             }
                             if (pea != null) {
+                                Item peaCopy = ItemService.gI().copyItem(pea);
+                                peaCopy.quantity = 1;
                                 InventoryService.gI().subQuantityItem(plGive.inventory.itemsBox, pea, 1);
-                                Item peaCopy = ItemService.gI().createNewItem(pea.template.id);
-                                peaCopy.itemOptions = pea.itemOptions;
                                 InventoryService.gI().addItemBag(plReceive, peaCopy);
                                 InventoryService.gI().sendItemBags(plReceive);
                                 Service.gI().sendThongBao(plReceive, plGive.name + " đã cho bạn " + peaCopy.template.name);
