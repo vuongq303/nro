@@ -11551,7 +11551,7 @@ else
                             ModFunc.GI().isAutoPhaLe = !ModFunc.GI().isAutoPhaLe;
                             if (ModFunc.GI().isAutoPhaLe)
                             {
-                                new Thread(ModFunc.GI().AutoPhaLe).Start();
+                                ModFunc.GI().StartAutoPhaLe();
                             }
                             GameScr.info1.addInfo("Đã " + (ModFunc.GI().isAutoPhaLe ? "bật" : "tắt") + " tự động pha lê", 0);
                             break;

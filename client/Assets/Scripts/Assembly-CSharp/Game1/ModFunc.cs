@@ -6,7 +6,6 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
-using System.Threading.Tasks;
 using Game1.Mod;
 using Game1.Mod.XMAP;
 using UnityEngine;
@@ -30,6 +29,14 @@ namespace Game1
 		}
 
 		private static readonly ModFunc Instance = new ModFunc();
+
+		private const int DefaultFps = 30;
+
+		private CancellationTokenSource sessionCancellation = new CancellationTokenSource();
+
+		private bool loginPending;
+
+		private CancellationToken SessionToken => sessionCancellation.Token;
 
 		public static string homeUrl = "https://srcnrofree.online/";
 
@@ -114,8 +121,6 @@ namespace Game1
 
 		private static string textAutoChatTG = string.Empty;
 
-		public static bool startAutoItem = false;
-
 		private long lastAutoChat;
 
 		private long lastAutoChatTG;
@@ -152,9 +157,9 @@ namespace Game1
 
 		private long lastFilterTime;
 
-		public static bool notifBoss = true;
+		public static bool notifBoss;
 
-		public static bool notifKillBoss = true;
+		public static bool notifKillBoss;
 
 		private bool lineToBoss;
 
@@ -166,7 +171,7 @@ namespace Game1
 
 		public static MyVector killedBossNotif = new MyVector();
 
-		public bool showCharsInMap = true;
+		public bool showCharsInMap;
 
 		public bool userOpenZones;
 
@@ -232,16 +237,15 @@ namespace Game1
 
 		private long lastUpdateInfoMe;
 
-		public bool isShowButton = true;
+		public bool isShowButton;
 
 		public bool isIntroOff;
 
-		public static bool isInventory = true;
+		public static bool isInventory;
 
 		public static bool isEffectInven = false;
 
-	 public static bool isLogo = true;
-		// public static bool isLogo = Management.isLogo;
+		public static bool isLogo;
 
 		public static bool isLogoGif = false;
 
@@ -542,38 +546,82 @@ namespace Game1
 				InitMusic();
 				loadedMusic = true;
 			}
-			Time.timeScale = 1f;
-			isfpscao = 60;
-			listSkillsAuto.Clear();
-			listItemAuto.Clear();
-			isHighFps = true;
-			isInventory = true;
-			isEffectInven = true;
-			GiamDungLuong = Rms.loadRMSInt("background") == 1;
-			AnPlayer = Rms.loadRMSInt("anplayer") == 1;
-			autoWakeUp = Rms.loadRMSInt("autoWakeUp") == 1;
-			if (Rms.loadRMSInt("new logo") != 1)
-			{
-				Rms.saveRMSInt("logoGif", 1);
-				Rms.saveRMSInt("logo", 1);
-				Rms.saveRMSInt("new logo", 1);
-			}
-			if (!ModNotLogo)
-			{
-				isLogo = Rms.loadRMSInt("logo") == 1;
-				isLogoGif = Rms.loadRMSInt("logoGif") == 1;
-				if (isLogo)
-				{
-					_ = isLogoGif;
-				}
-			}
-			ChangeFPSTarget();
-			if (autoWakeUp)
-			{
-				GameScr.info1.addInfo("Tự động hồi sinh [Bật]", 0);
-			}
+			ResetSessionOptions();
 			LoadButtonPositions();
-			
+		}
+
+		internal void BeginLogin()
+		{
+			loginPending = true;
+			StopSessionAutomation();
+		}
+
+		internal void CompleteLogin()
+		{
+			if (loginPending)
+			{
+				loginPending = false;
+				ResetSessionOptions();
+			}
+		}
+
+		internal void StopSessionAutomation()
+		{
+			canUpdate = false;
+			sessionCancellation.Cancel();
+			GameScr.isAutoPlay = GameScr.canAutoPlay = false;
+			if (GameScr.instance != null)
+			{
+				GameScr.instance.auto = 0;
+			}
+		}
+
+		private void ResetSessionOptions()
+		{
+			StopSessionAutomation();
+			sessionCancellation.Dispose();
+			sessionCancellation = new CancellationTokenSource();
+
+			autoAttack = false;
+			autoWakeUp = false;
+			isAutoLogin = false;
+			autoLogin = null;
+			dangLogin = false;
+			isAutoPhaLe = false;
+			itemPhale = null;
+			maxPhale = currPhale = -1;
+			isAutoVQMM = false;
+			isPeanPet = false;
+			isUpdateZones = false;
+			userOpenZones = false;
+			isAutoChat = isAutoChatTG = false;
+			isdoBoss = false;
+			isAutoNoitai = false;
+			paramIntrinsic = ChiSoNoiTai = -1;
+			curSelectIntrinsic = "";
+			indexAutoPoint = -1;
+			pointIncrease = 0;
+			autoPointForPet = false;
+			isFilterItem = isAutoFilterItem = isShowFilterList = false;
+			listItemAuto.Clear();
+			listSkillsAuto.Clear();
+			AutoItem.listItemUses.Clear();
+			AutoItem.itemToAuto = null;
+			PickMob.ResetSession();
+			XmapController.ResetSession();
+
+			notifBoss = notifKillBoss = lineToBoss = focusBoss = false;
+			showCharsInMap = showInfoMe = isShowButton = false;
+			isEditButton = isDragging = isResizing = isScrolling = false;
+			selectedButton = null;
+			dragStart = null;
+			isLockFocus = isShowMenuChat = isMenuVisible = false;
+			isInventory = isEffectInven = GiamDungLuong = AnPlayer = false;
+			isLogo = isLogoGif = isShowID = isVietnamese = isIntroOff = false;
+			isHighFps = false;
+			isfpscao = 60;
+			Application.targetFrameRate = DefaultFps;
+			Time.timeScale = 1f;
 		}
 
 		public void MoveTo(int x, int y)
@@ -754,12 +802,8 @@ namespace Game1
 
 		public void UseItemAuto()
 		{
-			if (listItemAuto.Count <= 0 || !startAutoItem)
+			if (listItemAuto.Count == 0)
 			{
-				if (!startAutoItem)
-				{
-					System.Threading.Tasks.Task.Delay(200).ContinueWith((System.Threading.Tasks.Task t) => startAutoItem = true);
-				}
 				return;
 			}
 			for (int i = 0; i < Char.myCharz().arrItemBag.Length; i++)
@@ -804,9 +848,15 @@ namespace Game1
 			return 0;
 		}
 
-		public void AutoPhaLe()
+		internal void StartAutoPhaLe()
 		{
-			while (isAutoPhaLe)
+			CancellationToken token = SessionToken;
+			new Thread(() => AutoPhaLe(token)).Start();
+		}
+
+		private void AutoPhaLe(CancellationToken token)
+		{
+			while (isAutoPhaLe && !token.IsCancellationRequested)
 			{
 				if (TileMap.mapID != 5)
 				{
@@ -826,10 +876,14 @@ namespace Game1
 					GotoNpc(21);
 					if (itemPhale != null && maxPhale > 0)
 					{
-						while (!GameCanvas.menu.showMenu)
+						while (!GameCanvas.menu.showMenu && isAutoPhaLe && !token.IsCancellationRequested)
 						{
 							Service.gI().combine(1, GameCanvas.panel.vItemCombine);
 							Thread.Sleep(100);
+						}
+						if (!isAutoPhaLe || token.IsCancellationRequested)
+						{
+							return;
 						}
 						Service.gI().confirmMenu(21, 0);
 						GameCanvas.menu.doCloseMenu();
@@ -839,13 +893,13 @@ namespace Game1
 				}
 				else if (itemPhale != null)
 				{
-					BanVang();
+					BanVang(token);
 				}
 				Thread.Sleep(500);
 			}
 		}
 
-		private void BanVang()
+		private void BanVang(CancellationToken token)
 		{
 			if (TileMap.mapID != 5)
 			{
@@ -858,7 +912,7 @@ namespace Game1
 				GameScr.info1.addInfo("Dừng bán vàng", 0);
 				return;
 			}
-			while (Char.myCharz().xu <= 60000000000L && !Input.GetKey(KeyCode.Q))
+			while (!token.IsCancellationRequested && isAutoPhaLe && Char.myCharz().xu <= 60000000000L && !Input.GetKey(KeyCode.Q))
 			{
 				if (FindItemIndex(457) == -1)
 				{
@@ -874,8 +928,11 @@ namespace Game1
 				GameScr.info1.addInfo("Đang bán thỏi vàng", 0);
 				Thread.Sleep(500);
 			}
-			GameScr.info1.addInfo("Đã bán xong", 0);
-			Thread.Sleep(500);
+			if (!token.IsCancellationRequested && isAutoPhaLe)
+			{
+				GameScr.info1.addInfo("Đã bán xong", 0);
+				Thread.Sleep(500);
+			}
 		}
 
 		public static Item FindItemBagWithIndexUI(int index)
@@ -1024,6 +1081,10 @@ namespace Game1
 			}
 			if (!isEditButton)
 			{
+				if (!isShowButton)
+				{
+					return;
+				}
 				foreach (KeyValuePair<string, Point> buttonPosition in buttonPositions)
 				{
 					int num = modKeyPosX + buttonPosition.Value.x;
@@ -1226,7 +1287,7 @@ namespace Game1
         }
 		public void PaintButton(mGraphics g, int xAnchor, int yAnchor)
 		{
-			if (!isShowButton || GameCanvas.currentDialog != null || ChatPopup.currChatPopup != null || GameCanvas.menu.showMenu || GameScr.gI().isPaintPopup() || GameCanvas.panel.isShow || Char.myCharz().taskMaint.taskId == 0 || ChatTextField.gI().isShow || GameCanvas.currentScreen == MoneyCharge.instance)
+			if ((!isShowButton && !isEditButton) || GameCanvas.currentDialog != null || ChatPopup.currChatPopup != null || GameCanvas.menu.showMenu || GameScr.gI().isPaintPopup() || GameCanvas.panel.isShow || Char.myCharz().taskMaint.taskId == 0 || ChatTextField.gI().isShow || GameCanvas.currentScreen == MoneyCharge.instance)
 			{
 				return;
 			}
@@ -1243,7 +1304,7 @@ namespace Game1
 				{
 				case "Capsule":
 					g.drawImage(imgCapsule, num - 70, num2 + 60, mGraphics.HCENTER | mGraphics.VCENTER);
-					if (GameCanvas.isPointerHoldIn(num - 70 - 15, num2 + 60 - 15, 30, 30) && GameCanvas.isPointerClick && GameCanvas.isPointerJustRelease)
+					if (!isEditButton && GameCanvas.isPointerHoldIn(num - 70 - 15, num2 + 60 - 15, 30, 30) && GameCanvas.isPointerClick && GameCanvas.isPointerJustRelease)
 					{
 						g.drawImage(imgCapsuleF, num - 70, num2 + 60, mGraphics.HCENTER | mGraphics.VCENTER);
                             UseItem(194);
@@ -1266,7 +1327,7 @@ namespace Game1
 					break;
 				case "MapLeft":
 					g.drawImage(imgNextLeft, num + 15, num2 - 20, mGraphics.HCENTER | mGraphics.VCENTER);
-					if (GameCanvas.isPointerHoldIn(num + 15 - 15, num2 - 20 - 15, 30, 30))
+					if (!isEditButton && GameCanvas.isPointerHoldIn(num + 15 - 15, num2 - 20 - 15, 30, 30))
 					{
                             ManualXmap.GI().LoadMapLeft();
                             g.drawImage(imgNextLeftF, num + 15, num2 - 20, mGraphics.HCENTER | mGraphics.VCENTER);
@@ -1274,7 +1335,7 @@ namespace Game1
 					break;
 				case "MapCenter":
 					g.drawImage(imgNextCenter, num - 10, num2 - 10, mGraphics.HCENTER | mGraphics.VCENTER);
-					if (GameCanvas.isPointerHoldIn(num - 10 - 15, num2 - 10 - 15, 30, 30))
+					if (!isEditButton && GameCanvas.isPointerHoldIn(num - 10 - 15, num2 - 10 - 15, 30, 30))
 					{
                             ManualXmap.GI().LoadMapCenter();
                             g.drawImage(imgNextCenterF, num - 10, num2 - 10, mGraphics.HCENTER | mGraphics.VCENTER);
@@ -1282,7 +1343,7 @@ namespace Game1
 					break;
 				case "MapRight":
 					g.drawImage(imgNextRight, num - 25, num2 + 20, mGraphics.HCENTER | mGraphics.VCENTER);
-					if (GameCanvas.isPointerHoldIn(num - 25 - 15, num2 + 20 - 15, 30, 30))
+					if (!isEditButton && GameCanvas.isPointerHoldIn(num - 25 - 15, num2 + 20 - 15, 30, 30))
 					{
                             ManualXmap.GI().LoadMapRight();
                             g.drawImage(imgNextRightF, num - 25, num2 + 20, mGraphics.HCENTER | mGraphics.VCENTER);
@@ -1294,7 +1355,10 @@ namespace Game1
 
 		public void Paint(mGraphics g)
 		{
-			g.drawImage(imgLogoBig, GameCanvas.w / 2, 30, 3);
+			if (isLogo)
+			{
+				g.drawImage(imgLogoBig, GameCanvas.w / 2, 30, 3);
+			}
 			int imageWidth = mGraphics.getImageWidth(GameScr.imgHP);
 			int imageWidth2 = mGraphics.getImageWidth(GameScr.imgMP);
 			mFont.tahoma_7_red.drawStringBorder(g, NinjaUtil.getMoneys(Char.myCharz().cHP), 84 + imageWidth / 2, 4, mFont.CENTER, mFont.tahoma_7_grey);
@@ -1575,7 +1639,7 @@ namespace Game1
 						myVector.addElement(new Command("Nhặt tất cả " + (PickMob.IsPickItemsAll ? "[Bật]" : "[Tắt]"), 91));
 						myVector.addElement(new Command("Nhặt xa\n" + (PickMob.IsPickItemsDis ? "[Bật]" : "[Tắt]"), 92));
 						myVector.addElement(new Command("Xem DS lọc đồ", 93));
-						myVector.addElement(new Command("Tự động lọc đồ", 94));
+						myVector.addElement(new Command("Tự động lọc đồ " + (isAutoFilterItem ? "[Bật]" : "[Tắt]"), 94));
 						GameCanvas.menu.startAt(myVector, 4);
 						break;
 					}
@@ -1704,7 +1768,8 @@ namespace Game1
 					if (Char.myCharz().cHP <= 0 || Char.myCharz().statusMe == 14)
 					{
 						Service.gI().returnTownFromDead();
-						new Thread(PickMob.GoBack).Start();
+						CancellationToken token = SessionToken;
+						new Thread(() => PickMob.GoBack(token)).Start();
 					}
 				}
 				GameScr.info1.addInfo("Goback tọa độ " + (PickMob.isGoBack ? "[Bật]" : "[Tắt]"), 0);
@@ -1816,14 +1881,18 @@ namespace Game1
 
 		public void AutoBuyItem(int num, Item itemBuy)
 		{
+			CancellationToken token = SessionToken;
 			new Thread((ThreadStart)delegate
 			{
-				for (int i = 0; i < num; i++)
+				for (int i = 0; i < num && !token.IsCancellationRequested; i++)
 				{
 					Service.gI().buyItem(3, itemBuy.template.id, 0);
 					Thread.Sleep(200);
 				}
-				GameScr.info1.addInfo("Đã mua xong " + num + " " + itemBuy.template.name, 0);
+				if (!token.IsCancellationRequested)
+				{
+					GameScr.info1.addInfo("Đã mua xong " + num + " " + itemBuy.template.name, 0);
+				}
 			}).Start();
 		}
 
@@ -1968,7 +2037,8 @@ namespace Game1
 			if (int.TryParse(strPoint, out var result) && indexAutoPoint != -1 && result > 0)
 			{
 				pointIncrease = result;
-				new Thread(DoAutoIncreasePoint).Start();
+				CancellationToken token = SessionToken;
+				new Thread(() => DoAutoIncreasePoint(token)).Start();
 				GameScr.info1.addInfo("Tự động tăng " + strPointTypes[indexAutoPoint] + " đến " + result, 0);
 			}
 			else
@@ -1977,9 +2047,9 @@ namespace Game1
 			}
 		}
 
-		private void DoAutoIncreasePoint()
+		private void DoAutoIncreasePoint(CancellationToken token)
 		{
-			while (indexAutoPoint != -1 && pointIncrease > 0)
+			while (!token.IsCancellationRequested && indexAutoPoint != -1 && pointIncrease > 0)
 			{
 				Char @char = (autoPointForPet ? Char.myPetz() : Char.myCharz());
 				if (indexAutoPoint switch
@@ -1997,7 +2067,10 @@ namespace Game1
 					GameScr.info1.addInfo("Đã đạt chỉ số yêu cầu", 0);
 					break;
 				}
-				Service.gI().upPotential(autoPointForPet, indexAutoPoint, 100);
+				if (!token.IsCancellationRequested)
+				{
+					Service.gI().upPotential(autoPointForPet, indexAutoPoint, 100);
+				}
 				Thread.Sleep(500);
 			}
 		}
@@ -2242,7 +2315,7 @@ namespace Game1
 			}
 			else
 			{
-				Application.targetFrameRate = 30;
+				Application.targetFrameRate = DefaultFps;
 			}
 		}
 
@@ -2371,18 +2444,9 @@ namespace Game1
 		public static void LoadLogoImages()
 		{
 			imgBg = GameCanvas.LoadImageFromRoot("/bg/bg.png");
-			if (isLogo)
-			{
-				imgLogoBig = GameCanvas.loadImage("/mainimage/logo1.png");
-				imgLogoBig = GameCanvas.loadImage("/mainimage/logo1.png");
-			}
-			if (imgLogoBig == null)
-			{
-				isLogo = true;
-				Rms.saveRMSInt("logo", 0);
-			}
-            LoadLogoGif();
-        }
+			imgLogoBig = GameCanvas.loadImage("/mainimage/logo1.png");
+			LoadLogoGif();
+		}
 
 		public static void LoadLogoGif()
 		{
@@ -3035,7 +3099,8 @@ namespace Game1
 					}
 					curSelectIntrinsic = curSelectIntrinsic.Split("dưới ")[0].Trim();
 				}
-				new Thread(DoAutoIntrinsic).Start();
+				CancellationToken token = SessionToken;
+				new Thread(() => DoAutoIntrinsic(token)).Start();
 			}
 			else
 			{
@@ -3043,14 +3108,22 @@ namespace Game1
 			}
 		}
 
-		private void DoAutoIntrinsic()
+		private void DoAutoIntrinsic(CancellationToken token)
 		{
-			while (paramIntrinsic != -1)
+			while (paramIntrinsic != -1 && !token.IsCancellationRequested)
 			{
 				Service.gI().speacialSkill(0);
 				Thread.Sleep(500);
+				if (token.IsCancellationRequested)
+				{
+					return;
+				}
 				Service.gI().confirmMenu(5, 2);
 				Thread.Sleep(500);
+				if (token.IsCancellationRequested)
+				{
+					return;
+				}
 				Service.gI().confirmMenu(5, 0);
 				Thread.Sleep(500);
 			}

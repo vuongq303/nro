@@ -30,6 +30,17 @@ namespace Game1.Mod.XMAP
 
 		private static bool IsWaitNextMap;
 
+		internal static void ResetSession()
+		{
+			AutoXmap.IsXmapRunning = false;
+			AutoXmap.IsMapTransAsXmap = false;
+			AutoXmap.IsShowPanelMapTrans = true;
+			AutoXmap.IdMapCapsuleReturn = -1;
+			IsNextMapFailed = IsWait = IsWaitNextMap = false;
+			WayXmap = null;
+			XmapData.GI().ResetSession();
+		}
+
 		public static void Update()
 		{
 			if (IsWaiting() || XmapData.GI().IsLoading)

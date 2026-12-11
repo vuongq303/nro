@@ -53,6 +53,12 @@ namespace Game1.Mod.XMAP
 			IsLoading = true;
 		}
 
+		internal void ResetSession()
+		{
+			MyLinkMaps = null;
+			IsLoading = IsLoadingCapsule = false;
+		}
+
 		public void Update()
 		{
 			if (IsLoadingCapsule)

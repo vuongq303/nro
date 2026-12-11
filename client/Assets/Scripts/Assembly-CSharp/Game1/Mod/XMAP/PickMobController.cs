@@ -30,6 +30,14 @@ namespace Game1.Mod.XMAP
 
 		private static int IndexItemPick = 0;
 
+		internal static void ResetSession()
+		{
+			IsPickingItems = false;
+			IsWait = false;
+			ItemPicks.Clear();
+			IndexItemPick = 0;
+		}
+
 		public static void Update()
 		{
 			if (IsWaiting())
@@ -41,7 +49,9 @@ namespace Game1.Mod.XMAP
 			{
 				return;
 			}
-			if (GameScr.hpPotion >= 1 && (@char.cHP <= @char.cHPFull * PickMob.HpBuff / 100 || @char.cMP <= @char.cMPFull * PickMob.MpBuff / 100))
+			if (GameScr.hpPotion >= 1
+				&& ((PickMob.HpBuff > 0 && @char.cHP <= @char.cHPFull * PickMob.HpBuff / 100)
+					|| (PickMob.MpBuff > 0 && @char.cMP <= @char.cMPFull * PickMob.MpBuff / 100)))
 			{
 				GameScr.gI().doUseHP();
 			}

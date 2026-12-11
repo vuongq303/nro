@@ -1948,7 +1948,10 @@ namespace Game1
 					Char.myCharz().mobFocus = null;
 					Char.myCharz().currentMovePoint = null;
 				}
-				isAutoPlay = true;
+				if (canAutoPlay && auto > 0)
+				{
+					isAutoPlay = true;
+				}
 				if (!isMeCanAttackMob(Char.myCharz().mobFocus))
 				{
 					return false;
@@ -4301,10 +4304,10 @@ namespace Game1
 			{
 				AutoXmap.Update();
 				ModFunc.GI().Update();
-			}
-			if (!AutoXmap.IsXmapRunning)
-			{
-				PickMob.Update();
+				if (!AutoXmap.IsXmapRunning)
+				{
+					PickMob.Update();
+				}
 			}
 			if (GameCanvas.keyPressed[16])
 			{

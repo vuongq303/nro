@@ -555,7 +555,6 @@ namespace Game1
 				cmd[4 + nCmdPlay].caption = "Xóa dữ liệu";
 			}
 			Char.isLoadingMap = false;
-			ModFunc.startAutoItem = false;
 			mSystem.resetCurInapp();
 			base.switchToMe();
 		}

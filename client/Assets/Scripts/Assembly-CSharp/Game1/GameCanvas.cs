@@ -915,6 +915,7 @@ namespace Game1
 
 		public void doResetToLoginScr(mScreen screen)
 		{
+			ModFunc.GI().StopSessionAutomation();
 			try
 			{
 				SoundMn.gI().stopAll();

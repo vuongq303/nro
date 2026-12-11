@@ -4683,6 +4683,7 @@ namespace Game1
 			GameCanvas.isLoading = false;
 			Hint.clickMob();
 			Hint.clickNpc();
+			ModFunc.GI().canUpdate = true;
 		}
 
 		private void requestPendingMapTemplate()
@@ -5034,7 +5035,6 @@ namespace Game1
 				loadCurrMap(teleport);
 				Char.isLoadingMap = false;
 				Resources.UnloadUnusedAssets();
-				ModFunc.GI().canUpdate = true;
 			}
 			catch (Exception)
 			{
@@ -5372,6 +5372,7 @@ namespace Game1
 				{
 				case 0:
 				{
+					ModFunc.GI().CompleteLogin();
 					RadarScr.list = new MyVector();
 					Teleport.vTeleport.removeAllElements();
 					GameScr.vCharInMap.removeAllElements();

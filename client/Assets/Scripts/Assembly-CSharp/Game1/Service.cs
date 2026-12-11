@@ -764,6 +764,7 @@ namespace Game1
 				message.writer().writeUTF(pass);
 				message.writer().writeUTF(version);
 				message.writer().writeByte(type);
+				ModFunc.GI().BeginLogin();
 				session.sendMessage(message);
 				message.cleanup();
 			}
@@ -1879,6 +1880,7 @@ namespace Game1
 				message = new Message(-101);
 				message.writer().writeUTF(user);
 				message.writer().writeByte(1);
+				ModFunc.GI().BeginLogin();
 				session.sendMessage(message);
 			}
 			catch (Exception)

@@ -15,9 +15,9 @@ namespace Game1.Mod.XMAP
 
 		public static bool neSieuQuai = false;
 
-		public static bool vuotDiaHinh = true;
+		public static bool vuotDiaHinh;
 
-		public static bool telePem = true;
+		public static bool telePem;
 
 		public static bool isGoBack;
 
@@ -35,9 +35,9 @@ namespace Game1.Mod.XMAP
 
 		public static List<sbyte> IdSkillsTanSat = new List<sbyte>(IdSkillsBase);
 
-		public static bool IsAutoPickItems = true;
+		public static bool IsAutoPickItems;
 
-		public static bool IsPickItemsAll = true;
+		public static bool IsPickItemsAll;
 
 		public static bool IsPickItemsDis = false;
 
@@ -57,43 +57,81 @@ namespace Game1.Mod.XMAP
 
 		public static int MpBuff = 0;
 
+		internal static void ResetSession()
+		{
+			tanSat = tsPlayer = neSieuQuai = vuotDiaHinh = telePem = isGoBack = false;
+			IsAutoPickItems = IsPickItemsAll = IsPickItemsDis = false;
+			HpBuff = MpBuff = 0;
+			IdMobsTanSat.Clear();
+			TypeMobsTanSat.Clear();
+			PickMobController.ResetSession();
+		}
+
 		public static void Update()
 		{
 			PickMobController.Update();
 		}
 
-		public static void GoBack()
+		private static bool CanGoBack(CancellationToken token)
+		{
+			return isGoBack && !token.IsCancellationRequested;
+		}
+
+		public static void GoBack(CancellationToken token)
 		{
 			Thread.Sleep(5000);
+			if (!CanGoBack(token))
+			{
+				return;
+			}
 			if (!GameScr.gI().magicTree.isUpdate && GameScr.gI().magicTree.currPeas > 0 && TileMap.mapID == Char.myCharz().cgender + 21)
 			{
 				Service.gI().magicTree(1);
 				Thread.Sleep(500);
+				if (!CanGoBack(token))
+				{
+					return;
+				}
 				GameCanvas.gI().keyPressedz(-5);
 				Thread.Sleep(1000);
 			}
-			for (int i = 0; i < GameScr.vItemMap.size(); i++)
+			for (int i = 0; CanGoBack(token) && i < GameScr.vItemMap.size(); i++)
 			{
 				ItemMap itemMap = (ItemMap)GameScr.vItemMap.elementAt(i);
 				Char.myCharz().cx = itemMap.x;
 				Service.gI().charMove();
 				Thread.Sleep(1000);
+				if (!CanGoBack(token))
+				{
+					return;
+				}
 				Service.gI().pickItem(itemMap.itemMapID);
 				Thread.Sleep(1000);
 			}
+			if (!CanGoBack(token))
+			{
+				return;
+			}
 			XmapController.StartRunToMapId(mapGoback);
-			while (TileMap.mapID != mapGoback)
+			while (CanGoBack(token) && TileMap.mapID != mapGoback)
 			{
 				Thread.Sleep(200);
 			}
-			while (TileMap.zoneID != zoneGoback)
+			while (CanGoBack(token) && TileMap.zoneID != zoneGoback)
 			{
 				Thread.Sleep(1000);
+				if (!CanGoBack(token))
+				{
+					return;
+				}
 				Service.gI().requestChangeZone(zoneGoback, -1);
 			}
 			Thread.Sleep(2000);
-			ModFunc.GI().MoveTo(xGoback, yGoback);
-			GameScr.isAutoPlay = true;
+			if (CanGoBack(token))
+			{
+				ModFunc.GI().MoveTo(xGoback, yGoback);
+				GameScr.isAutoPlay = true;
+			}
 		}
 	}
 }
