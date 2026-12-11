@@ -27,6 +27,7 @@ public class Item {
     public int quantityGD = 0;
 
     public List<ItemOption> itemOptions;
+    public boolean templateDefaultsPending;
 
     public long createTime;
     public int id;
@@ -51,6 +52,7 @@ public class Item {
         this.template = ItemService.gI().getTemplate(itemId);
         this.itemOptions = new ArrayList<>();
         this.createTime = System.currentTimeMillis();
+        this.templateDefaultsPending = true;
     }
 
     public String getInfo() {

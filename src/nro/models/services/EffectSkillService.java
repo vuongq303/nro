@@ -187,9 +187,10 @@ public class EffectSkillService {
         sendEffectPlayer(player, player, TURN_OFF_EFFECT, BLIND_EFFECT);
     }
 
-    public void setStartHuytSao(Player player, int tiLeHP) {
+    public void setStartHuytSao(Player player, int tiLeHP, int duration) {
         player.effectSkill.tiLeHPHuytSao = tiLeHP;
         player.effectSkill.lastTimeHuytSao = System.currentTimeMillis();
+        player.effectSkill.timeHuytSao = duration;
     }
 
     public void removeHuytSao(Player player) {
@@ -223,7 +224,8 @@ public class EffectSkillService {
 
     public void setIsMonkey(Player player) {
         EffectSkillService.gI().sendEffectMonkey(player);
-        int timeMonkey = SkillUtil.getTimeMonkey(player.playerSkill.skillSelect.point);
+        Skill skill = player.playerSkill.skillSelect;
+        int timeMonkey = skill.effectDuration(SkillUtil.getTimeMonkey(skill.point));
         if (player.setClothes.cadic == 5) {
             timeMonkey *= 5;
         }
@@ -469,6 +471,8 @@ public class EffectSkillService {
     //Tái tạo năng lượng *******************************************************
     public void startCharge(Player player) {
         if (!player.effectSkill.isCharging) {
+            Skill charge = player.playerSkill.skillSelect;
+            player.effectSkill.chargeRecoveryPercent = charge.effectPercent(SkillUtil.getPercentCharge(charge.point));
             player.effectSkill.isCharging = true;
             sendEffectCharge(player);
         }
@@ -484,7 +488,8 @@ public class EffectSkillService {
     public void setStartShield(Player player) {
         player.effectSkill.isShielding = true;
         player.effectSkill.lastTimeShieldUp = System.currentTimeMillis();
-        player.effectSkill.timeShield = SkillUtil.getTimeShield(player.playerSkill.skillSelect.point);
+        Skill shield = player.playerSkill.skillSelect;
+        player.effectSkill.timeShield = shield.effectDuration(SkillUtil.getTimeShield(shield.point));
     }
 
     public void removeShield(Player player) {

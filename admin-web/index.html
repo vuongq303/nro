@@ -10,6 +10,7 @@
   <script src="/app.js" defer></script>
   <script src="/management.js" defer></script>
   <script src="/operations.js" defer></script>
+  <script src="/balance.js" defer></script>
 </head>
 <body>
   <div class="app-shell">
@@ -22,6 +23,7 @@
         <button type="button" id="nav-gifts" aria-controls="gifts-view"><span class="nav-symbol nav-gift" aria-hidden="true"></span>Tặng vật phẩm</button>
         </div>
         <div class="nav-section" role="group" aria-label="Vận hành máy chủ">
+        <button type="button" id="nav-balance" aria-controls="balance-view"><span class="nav-symbol nav-gift" aria-hidden="true"></span>Cân bằng game</button>
         <button type="button" id="nav-events" aria-controls="events-view"><span class="nav-symbol nav-gift" aria-hidden="true"></span>Giftcode và EXP</button>
         <button type="button" id="nav-bosses" aria-controls="bosses-view"><span class="nav-symbol nav-boss" aria-hidden="true"></span>Triệu hồi boss</button>
         <button type="button" id="nav-world" aria-controls="world-view"><span class="nav-symbol nav-boss" aria-hidden="true"></span>Thế giới live</button>
@@ -260,6 +262,16 @@
                           <textarea id="inventory-options" rows="2" autocomplete="off" spellcheck="false" aria-describedby="inventory-options-help"></textarea>
                           <p id="inventory-options-help" class="small-text">Nhập ID:giá trị, cách nhau bằng dấu cách hoặc xuống dòng. Các chỉ số hệ thống được giữ nguyên.</p>
                         </div>
+                        <div id="inventory-expiry-field" hidden>
+                          <label for="inventory-expiry-mode">Thời hạn sử dụng</label>
+                          <p id="inventory-expiry-current" class="small-text"></p>
+                          <select id="inventory-expiry-mode">
+                            <option value="">Giữ thời hạn hiện tại</option>
+                            <option value="permanent">Chuyển sang vĩnh viễn</option>
+                            <option value="timed">Đặt lại số ngày còn lại</option>
+                          </select>
+                          <div id="inventory-expiry-days-field" hidden><label for="inventory-expiry-days">Số ngày tính từ khi lưu</label><input id="inventory-expiry-days" type="number" min="1" step="1" inputmode="numeric"></div>
+                        </div>
                         <button type="submit" class="button primary">Lưu vật phẩm</button>
                       </fieldset>
                     </form>
@@ -303,6 +315,57 @@
           </section>
         </div>
       </div>
+
+      <section id="balance-view" aria-labelledby="balance-title" hidden>
+        <div class="panel manage-panel balance-toolbar">
+          <div class="inventory-heading">
+            <h2 id="balance-title" tabindex="-1">Cân bằng game</h2>
+            <button type="button" id="balance-reload" class="button secondary">Tải lại</button>
+          </div>
+          <div class="balance-modes" role="group" aria-label="Loại cấu hình">
+            <button type="button" class="button secondary" data-balance-mode="items" aria-pressed="true">Vật phẩm và trang bị</button>
+            <button type="button" class="button secondary" data-balance-mode="skills" aria-pressed="false">Kỹ năng</button>
+            <button type="button" class="button secondary" data-balance-mode="bosses" aria-pressed="false">Boss</button>
+          </div>
+        </div>
+        <div class="work-grid">
+          <section class="panel manage-panel" aria-labelledby="balance-list-title">
+            <h3 id="balance-list-title">Danh mục</h3>
+            <div id="balance-class-field" hidden>
+              <label for="balance-class">Hành tinh</label>
+              <select id="balance-class"><option value="0">Trái Đất</option><option value="1">Namếc</option><option value="2">Xayda</option></select>
+            </div>
+            <label for="balance-query">Tìm theo tên hoặc ID</label>
+            <input id="balance-query" type="search" autocomplete="off">
+            <p id="balance-list-message" class="form-message" role="status" hidden></p>
+            <div id="balance-list" class="manage-list balance-list"></div>
+            <div id="balance-pager" class="balance-pager" hidden>
+              <button type="button" id="balance-prev" class="button secondary">Trang trước</button>
+              <span id="balance-page" class="small-text"></span>
+              <button type="button" id="balance-next" class="button secondary">Trang sau</button>
+            </div>
+          </section>
+          <section class="panel manage-panel" id="balance-detail" aria-labelledby="balance-detail-title">
+            <h3 id="balance-detail-title">Chọn một mục</h3>
+            <p id="balance-detail-message" class="form-message" role="status" hidden></p>
+            <div id="balance-detail-body" hidden></div>
+          </section>
+        </div>
+        <section id="balance-live" class="panel manage-panel balance-live" aria-labelledby="balance-live-title" hidden>
+          <div class="inventory-heading"><h3 id="balance-live-title">Boss đang hoạt động</h3><button type="button" class="button secondary" id="balance-live-reload">Tải lại</button></div>
+          <p id="balance-live-message" class="form-message" role="status" hidden></p>
+          <form id="balance-live-form" class="inventory-form" novalidate hidden>
+            <fieldset>
+              <legend>Chỉnh phiên bản đang chạy</legend>
+              <div><label for="balance-live-boss">Phiên bản boss</label><select id="balance-live-boss"></select></div>
+              <p id="balance-live-note" class="small-text"></p>
+              <div id="balance-live-fields" class="form-grid"></div>
+              <div><label for="balance-live-reason">Lý do</label><input id="balance-live-reason" maxlength="240"></div>
+              <button type="submit" class="button primary">Lưu boss đang chạy</button>
+            </fieldset>
+          </form>
+        </section>
+      </section>
 
       <div id="accounts-view" class="work-grid" hidden>
         <section class="panel" aria-labelledby="accounts-title">

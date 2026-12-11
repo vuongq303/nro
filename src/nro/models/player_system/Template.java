@@ -39,31 +39,31 @@ public class Template {
 
         public byte gender;
 
-        public String name;
+        public volatile String name;
 
-        public String description;
+        public volatile String description;
 
         public byte level;
 
-        public short iconID;
+        public volatile short iconID;
 
-        public short part;
+        public volatile short part;
 
-        public boolean isUpToUp;
+        public volatile boolean isUpToUp;
 
-        public int strRequire;
+        public volatile int strRequire;
 
-        public int gold;
+        public volatile int gold;
 
-        public int gem;
+        public volatile int gem;
 
         public int ruby;
 
-        public int head;
+        public volatile int head;
 
-        public int body;
+        public volatile int body;
 
-        public int leg;
+        public volatile int leg;
 
         public ItemTemplate() {
         }
@@ -144,7 +144,7 @@ public class Template {
 
         public int maxPoint;
 
-        public int manaUseType;
+        public volatile int manaUseType;
 
         public int type;
 

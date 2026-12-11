@@ -73,6 +73,98 @@ public class Skill {
     
     public long lastTimeUseThisSkillbot;
 
+    // Copies keep their own cooldown clock and effects while following the loaded catalog.
+    private Skill catalogSkill;
+    private volatile Balance balance;
+
+    public record Balance(long powerRequire, int manaUse, int cooldownMs, int dx, int dy, int maxTargets,
+                          short damage, boolean customDx, boolean customDy, boolean customTargets,
+                          boolean customPowerRequire,
+                          Integer effectDurationMs, Integer effectPercent, Integer effectRadius) {
+    }
+
+    private Balance configuredBalance() {
+        return catalogSkill == null ? balance : catalogSkill.balance;
+    }
+
+    public Balance balance() {
+        Balance value = configuredBalance();
+        return value != null ? value : new Balance(powRequire, manaUse, coolDown, dx, dy, maxFight, damage,
+                false, false, false, false, null, null, null);
+    }
+
+    public void publishBalance(Balance value) {
+        balance = value;
+    }
+
+    public short getDamage() {
+        Balance value = configuredBalance();
+        return value == null ? damage : value.damage();
+    }
+
+    public int getCooldown() {
+        // Boss definitions and the disciple's second slot have their own native cadence.
+        Balance value = configuredBalance();
+        return value == null || (catalogSkill != null && coolDown != catalogSkill.coolDown)
+                ? coolDown : value.cooldownMs();
+    }
+
+    public int getManaUse() {
+        Balance value = configuredBalance();
+        return value == null ? manaUse : value.manaUse();
+    }
+
+    public long getPowerRequire() {
+        Balance value = configuredBalance();
+        return value == null ? powRequire : value.powerRequire();
+    }
+
+    public long getEditedPowerRequire() {
+        Balance value = configuredBalance();
+        return value != null && value.customPowerRequire() ? value.powerRequire() : 0;
+    }
+
+    public int getTargetLimit() {
+        Balance value = configuredBalance();
+        return value != null && value.customTargets() ? value.maxTargets() : Integer.MAX_VALUE;
+    }
+
+    public boolean hasCustomRange() {
+        Balance value = configuredBalance();
+        return value != null && (value.customDx() || value.customDy());
+    }
+
+    public boolean inRange(int distanceX, int distanceY) {
+        Balance value = configuredBalance();
+        return value == null || (!value.customDx() && !value.customDy())
+                || distanceX <= value.dx() && distanceY <= value.dy();
+    }
+
+    public int rangeX(int nativeValue) {
+        Balance value = configuredBalance();
+        return value != null && value.customDx() ? value.dx() : nativeValue;
+    }
+
+    public int rangeY(int nativeValue) {
+        Balance value = configuredBalance();
+        return value != null && value.customDy() ? value.dy() : nativeValue;
+    }
+
+    public int effectDuration(int nativeValue) {
+        Balance value = configuredBalance();
+        return value != null && value.effectDurationMs() != null ? value.effectDurationMs() : nativeValue;
+    }
+
+    public int effectPercent(int nativeValue) {
+        Balance value = configuredBalance();
+        return value != null && value.effectPercent() != null ? value.effectPercent() : nativeValue;
+    }
+
+    public int effectRadius(int nativeValue) {
+        Balance value = configuredBalance();
+        return value != null && value.effectRadius() != null ? value.effectRadius() : nativeValue;
+    }
+
     public Skill() {
 
     }
@@ -91,6 +183,7 @@ public class Skill {
         this.moreInfo = skill.moreInfo;
         this.price = skill.price;
         this.template = skill.template;
+        this.catalogSkill = skill.catalogSkill != null ? skill.catalogSkill : skill;
     }
 
     public void dispose() {

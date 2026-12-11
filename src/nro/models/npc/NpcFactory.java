@@ -81,6 +81,7 @@ import nro.models.server.Manager;
 import nro.models.services_func.EquipmentChest;
 import nro.models.services_func.Input;
 import nro.models.utils.Logger;
+import nro.models.utils.SkillUtil;
 import nro.models.utils.Util;
 import nro.models.services_dungeon.SuperDivineWaterService;
 import nro.models.services.SubMenuService;
@@ -534,8 +535,25 @@ public class NpcFactory {
                                 var bb = ItemService.gI().getTemplate(player.LearnSkill.ItemTemplateSkillId);
                                 String[] subName = bb.name.split("");
                                 byte level = Byte.parseByte(subName[subName.length - 1]);
+                                var definition = SkillUtil.findSkillLevel(SkillUtil.getTempSkillSkillByItemID(bb.id), level);
+                                if (definition == null || player.LearnSkill.Time != -1) {
+                                    return;
+                                }
+                                if (player.nPoint.power < Math.max(bb.strRequire, definition.getEditedPowerRequire())) {
+                                    Service.gI().sendThongBao(player, "Sức mạnh của bạn không đủ");
+                                    return;
+                                }
+                                long cost = definition.getPowerRequire();
+                                if (player.LearnSkill.Potential != cost) {
+                                    Service.gI().sendThongBao(player, "Giá học đã đổi. Hãy chọn lại kỹ năng.");
+                                    return;
+                                }
+                                if (player.nPoint.tiemNang < cost) {
+                                    Service.gI().sendThongBao(player, "Bạn không đủ tiềm năng để học chiêu thức này");
+                                    return;
+                                }
                                 player.LearnSkill.Time = time[level - 1] + System.currentTimeMillis();
-                                player.nPoint.tiemNang -= player.LearnSkill.Potential;
+                                player.nPoint.tiemNang -= cost;
                                 Service.gI().point(player);
                                 Service.gI().ClosePanel(player);
                                 NpcService.gI().createTutorial(player, NpcService.gI().getAvatar(13 + player.gender), "Con đã học thành công, hãy cố gắng chờ đợi nha");

@@ -9,7 +9,7 @@ package nro.models.player;
 public class LearnSkill {
     public long Time;
     public short ItemTemplateSkillId;
-    public int Potential;
+    public long Potential;
     public LearnSkill()
     {
         Time = -1;

@@ -5,6 +5,7 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import nro.models.admin.AdminBalanceStore;
 import nro.models.admin.AdminWeb;
 import nro.models.database.HistoryTransactionDAO;
 import nro.models.boss.Boss_Manager.BossManager;
@@ -68,6 +69,7 @@ public class ServerManager {
 
     public void init() {
         Manager.gI();
+        AdminBalanceStore.initialize();
         //TaskService.gI().loadTask();
         HistoryTransactionDAO.deleteHistory();
     }

@@ -27,6 +27,7 @@ import nro.models.services_func.BuyBackService;
 import nro.models.services_func.UseItem;
 import nro.models.map.service.NpcService;
 import nro.models.task.BadgesTaskService;
+import nro.models.skill.Skill;
 import nro.models.utils.SkillUtil;
 import nro.models.utils.TimeUtil;
 
@@ -194,8 +195,9 @@ public class ShopService {
                             msg.writer().writeInt(0);
                             msg.writer().writeInt(itemShop.cost);
                         }
-                        msg.writer().writeByte(itemShop.options.size());
-                        for (Item.ItemOption option : itemShop.options) {
+                        List<ItemOption> options = ItemService.gI().applyTemplateDefaults(itemShop.temp.id, itemShop.options);
+                        msg.writer().writeByte(options.size());
+                        for (ItemOption option : options) {
                             option.writeToClient(msg.writer());
                         }
                         msg.writer().writeByte(itemShop.isNew ? 1 : 0);
@@ -248,8 +250,9 @@ public class ShopService {
                             msg.writer().writeInt(0);
                             msg.writer().writeInt(itemShop.cost);
                         }
-                        msg.writer().writeByte(itemShop.options.size());
-                        for (Item.ItemOption option : itemShop.options) {
+                        List<ItemOption> options = ItemService.gI().applyTemplateDefaults(itemShop.temp.id, itemShop.options);
+                        msg.writer().writeByte(options.size());
+                        for (ItemOption option : options) {
                             option.writeToClient(msg.writer());
                         }
                         msg.writer().writeByte(itemShop.isNew ? 1 : 0);
@@ -297,12 +300,13 @@ public class ShopService {
                         var costPotential = SkillUtil.findSkillTemplate(skillTemplateId).skillss.stream()
                                 .filter(s -> s.point == level)
                                 .findFirst()
-                                .map(s -> (int) s.powRequire) // Ép kiểu Long -> int
-                                .orElse(0); // Giá trị mặc định là int
+                                .map(Skill::getPowerRequire)
+                                .orElse(0L);
                         msg.writer().writeLong(costPotential);
 
-                        msg.writer().writeByte(itemShop.options.size());
-                        for (Item.ItemOption option : itemShop.options) {
+                        List<ItemOption> options = ItemService.gI().applyTemplateDefaults(itemShop.temp.id, itemShop.options);
+                        msg.writer().writeByte(options.size());
+                        for (ItemOption option : options) {
                             option.writeToClient(msg.writer());
                         }
                         msg.writer().writeByte(itemShop.isNew ? 1 : 0);
@@ -338,8 +342,9 @@ public class ShopService {
                         msg.writer().writeShort(itemShop.temp.id);
                         msg.writer().writeShort(itemShop.iconSpec);
                         msg.writer().writeInt(itemShop.cost);
-                        msg.writer().writeByte(itemShop.options.size());
-                        for (Item.ItemOption option : itemShop.options) {
+                        List<ItemOption> options = ItemService.gI().applyTemplateDefaults(itemShop.temp.id, itemShop.options);
+                        msg.writer().writeByte(options.size());
+                        for (ItemOption option : options) {
                             option.writeToClient(msg.writer());
                         }
                         msg.writer().writeByte(itemShop.isNew ? 1 : 0);
@@ -589,17 +594,22 @@ public class ShopService {
      */
     private void learnKyNang(Player pl, ItemShop is) {
 
-        if (pl.nPoint.power < is.temp.strRequire) {
+        String[] subName = is.temp.name.split("");
+        byte level = Byte.parseByte(subName[subName.length - 1]);
+        var definition = SkillUtil.findSkillLevel(SkillUtil.getTempSkillSkillByItemID(is.temp.id), level);
+        if (definition == null) {
+            return;
+        }
+        if (pl.nPoint.power < Math.max(is.temp.strRequire, definition.getEditedPowerRequire())) {
             Service.gI().sendThongBao(pl, "Sức mạnh của bạn không đủ");
             return;
         }
-        if (pl.nPoint.tiemNang < is.cost) {
+        long potential = definition.getPowerRequire();
+        if (pl.nPoint.tiemNang < potential) {
             Service.gI().sendThongBao(pl, "Bạn không đủ tiềm năng để học chiêu thức này");
             return;
         }
-        var skillPlayer = pl.playerSkill.getSkillbyId(SkillUtil.getSkillByItemID(pl, is.temp.id).template.id);
-        String[] subName = is.temp.name.split("");
-        byte level = Byte.parseByte(subName[subName.length - 1]);
+        var skillPlayer = pl.playerSkill.getSkillbyId(definition.template.id);
         if (skillPlayer != null) {
 
             if (skillPlayer.point >= level) {
@@ -636,14 +646,8 @@ public class ShopService {
                 timeStudy = TimeUtil.convertMillisecondToDay(timeLong);
                 break;
         }
-        var skillTemplateId = SkillUtil.getTempSkillSkillByItemID(is.temp.id);
-
-        var potential = SkillUtil.findSkillTemplate(skillTemplateId).skillss.stream()
-                .filter(s -> s.point == level)
-                .findFirst()
-                .map(s -> (int) s.powRequire) // Ép kiểu Long -> int
-                .orElse(0); // Giá trị mặc định là int
-        String text = "Con có muốn học kỹ năng " + SkillUtil.findSkillTemplate(SkillUtil.getTempSkillSkillByItemID(is.temp.id)).name + " cấp " + level + "\nCần " + potential + " điểm tiềm năng và thời gian học là " + timeStudy;
+        String text = "Con có muốn học kỹ năng " + definition.template.name + " cấp " + level
+                + "\nCần " + potential + " điểm tiềm năng và thời gian học là " + timeStudy;
         pl.LearnSkill.ItemTemplateSkillId = is.temp.id;
         pl.LearnSkill.Time = -1;
         pl.LearnSkill.Potential = potential;

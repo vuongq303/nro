@@ -1,5 +1,6 @@
 package nro.models.services;
 
+import nro.models.combine.AdminEquipmentEdit;
 import nro.models.combine.CombineService;
 import nro.models.combine.CombineSystem;
 import nro.models.consts.ConstItem;
@@ -58,6 +59,98 @@ public class ItemService {
 
     private static ItemService i;
 
+    public record TemplateOption(int id, int param) {}
+
+    public record TemplateDefaults(List<TemplateOption> options, Integer activationId) {
+        public TemplateDefaults {
+            options = List.copyOf(options);
+        }
+
+        public boolean isEmpty() {
+            return options.isEmpty() && activationId == null;
+        }
+    }
+
+    private static final TemplateDefaults NATIVE_DEFAULTS = new TemplateDefaults(List.of(), null);
+    private static volatile Map<Integer, TemplateDefaults> templateDefaults = Map.of();
+
+    public static synchronized void setTemplateDefaults(int itemId, TemplateDefaults defaults) {
+        Map<Integer, TemplateDefaults> next = new HashMap<>(templateDefaults);
+        if (defaults.isEmpty()) {
+            next.remove(itemId);
+        } else {
+            next.put(itemId, defaults);
+        }
+        templateDefaults = Map.copyOf(next);
+    }
+
+    public static TemplateDefaults templateDefaults(int itemId) {
+        return templateDefaults.getOrDefault(itemId, NATIVE_DEFAULTS);
+    }
+
+    public List<ItemOption> applyTemplateDefaults(int itemId, List<ItemOption> nativeOptions) {
+        TemplateDefaults defaults = templateDefaults(itemId);
+        if (defaults.isEmpty()) {
+            return nativeOptions;
+        }
+        return applyTemplateDefaults(getTemplate(itemId), nativeOptions, defaults);
+    }
+
+    public List<ItemOption> applyTemplateDefaults(Template.ItemTemplate template, List<ItemOption> nativeOptions,
+                                                 TemplateDefaults defaults) {
+        List<ItemOption> options = defaults.options().isEmpty() ? nativeOptions
+                : applyDefaultOptions(nativeOptions, defaults.options());
+        if (defaults.activationId() != null) {
+            List<ItemOption> adjusted = AdminEquipmentEdit.withActivation(template, options, defaults.activationId());
+            if (adjusted.size() <= Byte.MAX_VALUE) {
+                return adjusted;
+            }
+            options = AdminEquipmentEdit.withActivation(template, nativeOptions, defaults.activationId());
+        }
+        return options.size() <= Byte.MAX_VALUE ? options : nativeOptions;
+    }
+
+    private List<ItemOption> applyDefaultOptions(List<ItemOption> nativeOptions, List<TemplateOption> overrides) {
+        Map<Integer, List<TemplateOption>> selected = new LinkedHashMap<>();
+        for (TemplateOption override : overrides) {
+            selected.computeIfAbsent(override.id(), id -> new ArrayList<>()).add(override);
+        }
+        List<ItemOption> options = new ArrayList<>(nativeOptions.size() + overrides.size());
+        Set<Integer> emitted = new HashSet<>();
+        for (ItemOption option : nativeOptions) {
+            int id = option == null || option.optionTemplate == null ? -1 : option.optionTemplate.id;
+            List<TemplateOption> replacements = selected.get(id);
+            if (replacements == null) {
+                options.add(option);
+            } else if (emitted.add(id)) {
+                for (TemplateOption replacement : replacements) {
+                    options.add(new ItemOption(id, replacement.param()));
+                }
+            }
+        }
+        for (TemplateOption override : overrides) {
+            if (!emitted.contains(override.id())) {
+                options.add(new ItemOption(override.id(), override.param()));
+            }
+        }
+        return options;
+    }
+
+    public void finalizeNewItem(Item item) {
+        if (item == null || !item.templateDefaultsPending || !item.isNotNullItem()) {
+            return;
+        }
+        item.templateDefaultsPending = false;
+        List<ItemOption> options = applyTemplateDefaults(item.template.id, item.itemOptions);
+        if (options != item.itemOptions) {
+            if (item.options == item.itemOptions) {
+                item.options = options;
+            }
+            item.itemOptions = options;
+            item.info = item.getInfo();
+        }
+    }
+
     public static ItemService gI() {
         if (i == null) {
             i = new ItemService();
@@ -82,6 +175,7 @@ public class ItemService {
     public Item createItemFromItemShop(ItemShop itemShop) {
         Item item = new Item();
         item.template = itemShop.temp;
+        item.templateDefaultsPending = true;
         item.quantity = 1;
         item.content = item.getContent();
         item.info = item.getInfo();
@@ -99,6 +193,7 @@ public class ItemService {
         it.content = item.content;
         it.quantity = item.quantity;
         it.createTime = item.createTime;
+        it.templateDefaultsPending = item.templateDefaultsPending;
         for (Item.ItemOption io : item.itemOptions) {
             it.itemOptions.add(new Item.ItemOption(io));
         }
@@ -110,6 +205,12 @@ public class ItemService {
     }
 
     public Item createNewItem(short tempId, int quantity) {
+        Item item = createStoredItem(tempId, quantity);
+        item.templateDefaultsPending = true;
+        return item;
+    }
+
+    public Item createStoredItem(short tempId, int quantity) {
         Item item = new Item();
         item.template = getTemplate(tempId);
         item.quantity = quantity;
@@ -123,6 +224,7 @@ public class ItemService {
     public Item otpts(short tempId, int quantity) {
         Item item = new Item();
         item.template = getTemplate(tempId);
+        item.templateDefaultsPending = true;
         item.quantity = quantity;
         item.createTime = System.currentTimeMillis();
         if (item.template.type == 0) {
@@ -153,6 +255,7 @@ public class ItemService {
     public Item createItemSetKichHoat(int tempId, int quantity) {
         Item item = new Item();
         item.template = getTemplate(tempId);
+        item.templateDefaultsPending = true;
         item.quantity = quantity;
         item.itemOptions = createItemNull().itemOptions;
         item.createTime = System.currentTimeMillis();
@@ -392,7 +495,8 @@ public class ItemService {
     }
 
     public Item createItemFromItemMap(ItemMap itemMap) {
-        Item item = createNewItem(itemMap.itemTemplate.id, itemMap.quantity);
+        Item item = createStoredItem(itemMap.itemTemplate.id, itemMap.quantity);
+        item.templateDefaultsPending = itemMap.templateDefaultsPending;
         item.itemOptions = itemMap.options;
         return item;
     }
@@ -1069,6 +1173,11 @@ public class ItemService {
             return;
         }
         List<ItemOption> options = getDefaultItemOptions(item.template);
+        boolean permanent = item.itemOptions.stream().anyMatch(option -> option != null
+                && option.optionTemplate != null && option.optionTemplate.id == 73 && option.param == 0);
+        if (permanent) {
+            options = options.stream().filter(option -> option.optionTemplate.id != 93).toList();
+        }
         if (!options.isEmpty()) {
             item.itemOptions.clear();
             item.itemOptions.addAll(options);

@@ -26,6 +26,7 @@ const views = {
   players: { title: "Quản lý nhân vật", heading: "players-title" },
   accounts: { title: "Quản lý tài khoản", heading: "accounts-title" },
   gifts: { title: "Tặng vật phẩm", heading: "catalog-title" },
+  balance: { title: "Cân bằng game", heading: "balance-title" },
   events: { title: "Giftcode và sự kiện EXP", heading: "events-title" },
   bosses: { title: "Triệu hồi boss", heading: "bosses-title" },
   world: { title: "Thế giới live", heading: "world-title" },
@@ -849,6 +850,15 @@ function renderInventoryEditor() {
   byId("inventory-quantity").value = String(item.quantity);
   byId("inventory-quantity").readOnly = state.inventoryContainer === "body";
   byId("inventory-options").value = inventoryOptionsText(item);
+  const expiry = item.expiry;
+  byId("inventory-expiry-field").hidden = !expiry;
+  byId("inventory-expiry-mode").value = "";
+  byId("inventory-expiry-days-field").hidden = true;
+  byId("inventory-expiry-days").value = expiry?.remainingDays > 0 ? String(expiry.remainingDays) : "1";
+  byId("inventory-expiry-days").max = String(expiry?.maxDays ?? 65_535);
+  byId("inventory-expiry-current").textContent = !expiry?.timed ? "Vĩnh viễn" : expiry.remainingDays
+    ? "Còn " + count(expiry.remainingDays) + " ngày · Dự kiến hết hạn " + dateForAdmin(expiry.expiresAt)
+    : "Đã hết hạn";
   byId("inventory-upgrade-level").value = String(item.upgradeLevel ?? 0);
   byId("inventory-upgrade-level").max = String(item.maxUpgradeLevel);
   byId("inventory-opened-stars").value = String(item.openedStars ?? 0);
@@ -1693,6 +1703,9 @@ byId("inventory-confirm-form").addEventListener("submit", event => {
   mutateInventory(confirmation.player, confirmation.body);
 });
 
+byId("inventory-expiry-mode").addEventListener("change", event => {
+  byId("inventory-expiry-days-field").hidden = event.currentTarget.value !== "timed";
+});
 inventoryItemForm.addEventListener("submit", event => {
   event.preventDefault();
   const item = activeInventoryItem();
@@ -1705,6 +1718,11 @@ inventoryItemForm.addEventListener("submit", event => {
     }
     const text = byId("inventory-options").value.trim().replace(/\s+/g, " ");
     if (text !== inventoryOptionsText(item)) changes.options = parseInventoryOptions(text);
+    if (item.expiry) {
+      const mode = byId("inventory-expiry-mode").value;
+      if (mode === "timed") changes.expiryDays = inventoryInteger(byId("inventory-expiry-days"), "Số ngày còn lại", 1, item.expiry.maxDays);
+      else if (mode === "permanent" && item.expiry.timed) changes.expiryDays = 0;
+    }
   } catch (error) {
     setMessage("inventory-action-message", error.message);
     return;

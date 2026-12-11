@@ -29,19 +29,42 @@ import nro.models.player_system.Template.BgItem;
 
 public class DataGame {
 
-    public static byte vsData = 9;
+    public static byte vsData = 10;
     public static byte vsMap = 2;
-    public static byte vsSkill = 1;
-    public static byte vsItem = 11;
+    public static volatile byte vsSkill = 1;
+    public static volatile byte vsItem = 11;
+    public static final Object CATALOG_LOCK = new Object();
     public static int vsRes = 1;
     public static short maxSmallVersion = 32767;
     private static final int MAX_RESOURCE_FRAME_BYTES = 0xFFFFFF;
     private static final Map<MySession, ResourceOffer> RESOURCE_OFFERS = new WeakHashMap<>();
+    private static final Map<MySession, Integer> CATALOG_OFFERS = new WeakHashMap<>();
 
     public static String LINK_IP_PORT = "Ngọc Rồng Online:36.50.134.190:14445:0";
     public static Map<Object, Object> MAP_MOUNT_NUM = new HashMap<>();
 
     public static void sendVersionGame(MySession session) {
+        synchronized (CATALOG_LOCK) {
+            sendCatalogOffer(session);
+        }
+    }
+
+    public static boolean catalogOfferCurrent(MySession session) {
+        synchronized (CATALOG_LOCK) {
+            Integer offered = CATALOG_OFFERS.get(session);
+            if (offered != null && offered != catalogVersionPair()) {
+                sendCatalogOffer(session);
+                return false;
+            }
+            return true;
+        }
+    }
+
+    private static int catalogVersionPair() {
+        return (Byte.toUnsignedInt(vsSkill) << 8) | Byte.toUnsignedInt(vsItem);
+    }
+
+    private static void sendCatalogOffer(MySession session) {
         Message msg;
         try {
             msg = Service.gI().messageNotMap((byte) 4);
@@ -59,6 +82,7 @@ public class DataGame {
             for (int i = 0; i < smtieuchuan.length; i++) {
                 msg.writer().writeLong(smtieuchuan[i]);
             }
+            CATALOG_OFFERS.put(session, catalogVersionPair());
             session.sendMessage(msg);
             msg.cleanup();
         } catch (IOException e) {
@@ -134,80 +158,70 @@ public class DataGame {
 
     //vSkill
     public static void updateSkill(MySession session) {
-        Message msg;
-        try {
-            msg = new Message(-28);
-
-            msg.writer().writeByte(7);
-            msg.writer().writeByte(vsSkill);
-            msg.writer().writeByte(0); //count skill option
-
-            msg.writer().writeByte(Manager.NCLASS.size());
-            for (NClass nClass : Manager.NCLASS) {
-                msg.writer().writeUTF(nClass.name);
-
-                msg.writer().writeByte(nClass.skillTemplatess.size());
-                for (SkillTemplate skillTemp : nClass.skillTemplatess) {
-                    msg.writer().writeByte(skillTemp.id);
-                    msg.writer().writeUTF(skillTemp.name);
-                    msg.writer().writeByte(skillTemp.maxPoint);
-                    msg.writer().writeByte(skillTemp.manaUseType);
-                    msg.writer().writeByte(skillTemp.type);
-                    msg.writer().writeShort(skillTemp.iconId);
-                    msg.writer().writeUTF(skillTemp.damInfo);
-                    msg.writer().writeUTF("null");
-                    if (skillTemp.id != 0) {
-                        msg.writer().writeByte(skillTemp.skillss.size());
-                        for (Skill skill : skillTemp.skillss) {
-                            msg.writer().writeShort(skill.skillId);
-                            msg.writer().writeByte(skill.point);
-                            msg.writer().writeLong(skill.powRequire);
-                            msg.writer().writeShort(skill.manaUse);
-                            msg.writer().writeInt(skill.coolDown);
-                            msg.writer().writeShort(skill.dx);
-                            msg.writer().writeShort(skill.dy);
-                            msg.writer().writeByte(skill.maxFight);
-                            msg.writer().writeShort(skill.damage);
-                            msg.writer().writeShort(skill.price);
-                            msg.writer().writeUTF(skill.moreInfo);
+        synchronized (CATALOG_LOCK) {
+            if (!catalogOfferCurrent(session)) {
+                return;
+            }
+            Message msg = new Message(-28);
+            try {
+                msg.writer().writeByte(7);
+                msg.writer().writeByte(vsSkill);
+                msg.writer().writeByte(0); // count skill option
+                msg.writer().writeByte(Manager.NCLASS.size());
+                for (NClass nClass : Manager.NCLASS) {
+                    msg.writer().writeUTF(nClass.name);
+                    msg.writer().writeByte(nClass.skillTemplatess.size());
+                    for (SkillTemplate template : nClass.skillTemplatess) {
+                        msg.writer().writeByte(template.id);
+                        msg.writer().writeUTF(template.name);
+                        msg.writer().writeByte(template.maxPoint);
+                        msg.writer().writeByte(template.manaUseType);
+                        msg.writer().writeByte(template.type);
+                        msg.writer().writeShort(template.iconId);
+                        msg.writer().writeUTF(template.damInfo);
+                        msg.writer().writeUTF("null");
+                        msg.writer().writeByte(template.skillss.size() + (template.id == 0 ? 2 : 0));
+                        for (Skill level : template.skillss) {
+                            writeSkillLevel(msg, template, level);
                         }
-                    } else {
-                        //Thêm 2 skill trống 105, 106
-                        msg.writer().writeByte(skillTemp.skillss.size() + 2);
-                        for (Skill skill : skillTemp.skillss) {
-                            msg.writer().writeShort(skill.skillId);
-                            msg.writer().writeByte(skill.point);
-                            msg.writer().writeLong(skill.powRequire);
-                            msg.writer().writeShort(skill.manaUse);
-                            msg.writer().writeInt(skill.coolDown);
-                            msg.writer().writeShort(skill.dx);
-                            msg.writer().writeShort(skill.dy);
-                            msg.writer().writeByte(skill.maxFight);
-                            msg.writer().writeShort(skill.damage);
-                            msg.writer().writeShort(skill.price);
-                            msg.writer().writeUTF(skill.moreInfo);
-                        }
-                        for (int i = 105; i <= 106; i++) {
-                            msg.writer().writeShort(i);
-                            msg.writer().writeByte(0);
-                            msg.writer().writeLong(0);
-                            msg.writer().writeShort(0);
-                            msg.writer().writeInt(0);
-                            msg.writer().writeShort(0);
-                            msg.writer().writeShort(0);
-                            msg.writer().writeByte(0);
-                            msg.writer().writeShort(0);
-                            msg.writer().writeShort(0);
-                            msg.writer().writeUTF("");
+                        if (template.id == 0) {
+                            // Legacy clients expect two empty skill IDs after the Dragon levels.
+                            for (int id = 105; id <= 106; id++) {
+                                Skill empty = new Skill();
+                                empty.skillId = (short) id;
+                                empty.moreInfo = "";
+                                writeSkillLevel(msg, template, empty);
+                            }
                         }
                     }
                 }
+                session.sendMessage(msg);
+            } catch (Exception e) {
+                Logger.logException(DataGame.class, e);
+            } finally {
+                msg.cleanup();
             }
-            session.doSendMessage(msg);
-            msg.cleanup();
-        } catch (Exception e) {
-            Logger.logException(DataGame.class, e);
         }
+    }
+
+    private static void writeSkillLevel(Message msg, SkillTemplate template, Skill skill) throws IOException {
+        Skill.Balance tuning = skill.balance();
+        msg.writer().writeShort(skill.skillId);
+        msg.writer().writeByte(skill.point);
+        msg.writer().writeLong(tuning.powerRequire());
+        msg.writer().writeShort(tuning.manaUse());
+        msg.writer().writeInt(tuning.cooldownMs());
+        msg.writer().writeShort(tuning.dx());
+        msg.writer().writeShort(tuning.dy());
+        msg.writer().writeByte(tuning.maxTargets());
+        msg.writer().writeShort(switch (template.id) {
+            case Skill.THAI_DUONG_HA_SAN -> Math.min(Short.MAX_VALUE, skill.effectDuration(tuning.damage()));
+            case Skill.THOI_MIEN -> skill.effectDuration(tuning.damage() * 1000) / 1000;
+            case Skill.TRI_THUONG, Skill.TAI_TAO_NANG_LUONG, Skill.HUYT_SAO -> skill.effectPercent(tuning.damage());
+            default -> tuning.damage();
+        });
+        msg.writer().writeShort(skill.price);
+        msg.writer().writeUTF(skill.moreInfo);
     }
 
     public static void sendDataImageVersion(MySession session) {

@@ -31,6 +31,7 @@ public final class AdminWeb {
     private static final Pattern PLAYER_ACTION = Pattern.compile("/api/players/([1-9][0-9]*)/(give|stats|disciple|account|inventory|inventory-batch|character)");
     private static final Pattern PLAYER_TASKS = Pattern.compile("/api/players/([1-9][0-9]*)/tasks");
     private static final Pattern ACCOUNT = Pattern.compile("/api/accounts/([1-9][0-9]*)");
+    private static final Pattern BALANCE_TEMPLATE = Pattern.compile("/api/balance/(items|skills|bosses)/(-?(?:0|[1-9][0-9]*))");
     private static final Pattern ITEM_ICON = Pattern.compile("/item-icons/(0|[1-9][0-9]{0,4})\\.png");
     private static final Map<String, Asset> ASSETS = Map.ofEntries(
             Map.entry("/", new Asset("index.html", "text/html; charset=utf-8")),
@@ -40,6 +41,7 @@ public final class AdminWeb {
             Map.entry("/app.js", new Asset("app.js", "text/javascript; charset=utf-8")),
             Map.entry("/management.js", new Asset("management.js", "text/javascript; charset=utf-8")),
             Map.entry("/operations.js", new Asset("operations.js", "text/javascript; charset=utf-8")),
+            Map.entry("/balance.js", new Asset("balance.js", "text/javascript; charset=utf-8")),
             Map.entry("/guide-quests.json", new Asset("guide-quests.json", "application/json; charset=utf-8")),
             Map.entry("/guide-equipment.json", new Asset("guide-equipment.json", "application/json; charset=utf-8")),
             Map.entry("/guide-disciple.json", new Asset("guide-disciple.json", "application/json; charset=utf-8")),
@@ -170,6 +172,10 @@ public final class AdminWeb {
                 }
             }
             case "/api/items" -> result = AdminQueries.items(search(exchange), itemPage(exchange));
+            case "/api/balance/items" -> result = AdminItemBalance.list(search(exchange), itemPage(exchange));
+            case "/api/balance/skills" -> result = AdminSkillBalance.list(search(exchange));
+            case "/api/balance/bosses" -> result = AdminBossBalance.list();
+            case "/api/balance/bosses/live" -> result = AdminBossBalance.live();
             case "/api/audit" -> result = AdminAudit.history(search(exchange), itemPage(exchange));
             case "/api/accounts" -> result = AdminAccounts.search(search(exchange));
             case "/api/events" -> result = AdminEvents.view();
@@ -182,6 +188,17 @@ public final class AdminWeb {
                 result.addProperty("rate", Manager.RATE_EXP_SERVER);
             }
             default -> {
+                Matcher template = BALANCE_TEMPLATE.matcher(path);
+                if (template.matches()) {
+                    int id = Integer.parseInt(template.group(2));
+                    result = switch (template.group(1)) {
+                        case "items" -> AdminItemBalance.view(id);
+                        case "skills" -> AdminSkillBalance.view(balanceClass(exchange), id);
+                        default -> AdminBossBalance.detail(id);
+                    };
+                    reply(exchange, 200, result);
+                    return;
+                }
                 Matcher action = PLAYER_ACTION.matcher(path);
                 if (action.matches()) {
                     int id = Integer.parseInt(action.group(1));
@@ -214,7 +231,23 @@ public final class AdminWeb {
     }
 
     private static void writeApi(HttpExchange exchange, String path) throws IOException, SQLException {
+        Matcher template = BALANCE_TEMPLATE.matcher(path);
+        if (template.matches()) {
+            int id = Integer.parseInt(template.group(2));
+            JsonObject body = readBody(exchange);
+            JsonObject result = switch (template.group(1)) {
+                case "items" -> AdminItemBalance.update(id, body);
+                case "skills" -> AdminSkillBalance.update(balanceClass(exchange), id, body);
+                default -> AdminBossBalance.save(id, body);
+            };
+            reply(exchange, 200, result);
+            return;
+        }
         switch (path) {
+            case "/api/balance/bosses/live" -> {
+                reply(exchange, 200, AdminBossBalance.editLive(readBody(exchange)));
+                return;
+            }
             case "/api/audit/restore" -> {
                 reply(exchange, 200, AdminAudit.undo(readBody(exchange)));
                 return;
@@ -314,6 +347,15 @@ public final class AdminWeb {
 
     private static byte taskGender(HttpExchange exchange) {
         return switch (queryParameter(exchange, "gender")) {
+            case "", "0" -> 0;
+            case "1" -> 1;
+            case "2" -> 2;
+            default -> throw new IllegalArgumentException("Hành tinh phải là Trái Đất, Namếc hoặc Xayda.");
+        };
+    }
+
+    private static int balanceClass(HttpExchange exchange) {
+        return switch (queryParameter(exchange, "classId")) {
             case "", "0" -> 0;
             case "1" -> 1;
             case "2" -> 2;

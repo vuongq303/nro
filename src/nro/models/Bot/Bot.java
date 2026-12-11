@@ -188,7 +188,7 @@ public class Bot extends Player {
     }
 
     public boolean UseLastTimeSkill() {
-        if (this.playerSkill.skillSelect.lastTimeUseThisSkillbot < (System.currentTimeMillis() - this.playerSkill.skillSelect.coolDown)) {
+        if (this.playerSkill.skillSelect.lastTimeUseThisSkillbot < (System.currentTimeMillis() - this.playerSkill.skillSelect.getCooldown())) {
             this.playerSkill.skillSelect.lastTimeUseThisSkillbot = System.currentTimeMillis();
             return true;
         } else {
