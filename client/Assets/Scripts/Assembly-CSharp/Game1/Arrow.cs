@@ -51,20 +51,22 @@ namespace Game1
 
 		public void update()
 		{
-			if (charBelong.mobFocus == null && charBelong.charFocus == null)
+			Mob targetMob = charBelong.attackMobFocus();
+			Char targetChar = charBelong.attackCharFocus();
+			if (targetMob == null && targetChar == null)
 			{
 				endMe();
 				return;
 			}
-			if (charBelong.mobFocus != null)
+			if (targetMob != null)
 			{
-				axTo = charBelong.mobFocus.x;
-				ayTo = charBelong.mobFocus.y - charBelong.mobFocus.h / 4;
+				axTo = targetMob.x;
+				ayTo = targetMob.y - targetMob.h / 4;
 			}
-			else if (charBelong.charFocus != null)
+			else if (targetChar != null)
 			{
-				axTo = charBelong.charFocus.cx;
-				ayTo = charBelong.charFocus.cy - charBelong.charFocus.ch / 4;
+				axTo = targetChar.cx;
+				ayTo = targetChar.cy - targetChar.ch / 4;
 			}
 			int num = axTo - ax;
 			int num2 = ayTo - ay;
@@ -118,19 +120,19 @@ namespace Game1
 			int num6 = 0;
 			int num7 = 0;
 			int num8 = 0;
-			if (charBelong.mobFocus != null)
+			if (targetMob != null)
 			{
-				num5 = axTo - charBelong.mobFocus.w / 4;
-				num7 = axTo + charBelong.mobFocus.w / 4;
-				num6 = ayTo - charBelong.mobFocus.h / 4;
-				num8 = ayTo + charBelong.mobFocus.h / 4;
+				num5 = axTo - targetMob.w / 4;
+				num7 = axTo + targetMob.w / 4;
+				num6 = ayTo - targetMob.h / 4;
+				num8 = ayTo + targetMob.h / 4;
 			}
-			else if (charBelong.charFocus != null)
+			else if (targetChar != null)
 			{
-				num5 = axTo - charBelong.charFocus.cw / 4;
-				num7 = axTo + charBelong.charFocus.cw / 4;
-				num6 = ayTo - charBelong.charFocus.ch / 4;
-				num8 = ayTo + charBelong.charFocus.ch / 4;
+				num5 = axTo - targetChar.cw / 4;
+				num7 = axTo + targetChar.cw / 4;
+				num6 = ayTo - targetChar.ch / 4;
+				num8 = ayTo + targetChar.ch / 4;
 			}
 			if (life > 0)
 			{

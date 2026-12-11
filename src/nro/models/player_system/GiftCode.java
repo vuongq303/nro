@@ -1,32 +1,21 @@
 package nro.models.player_system;
 
+import java.util.List;
 import nro.models.item.Item.ItemOption;
-import java.sql.Timestamp;
-import java.util.ArrayList;
-import java.util.HashMap;
-import nro.models.player.Player;
 
-/**
- *
- * @author By Mr Blue
- * 
- */
+public record GiftCode(int id, String code, int remaining, long createdAt, long expiresAt, List<Reward> rewards) {
+    public static final int UNLIMITED = -1;
+    public static final int STOPPED = -2;
 
-public class GiftCode {
-
-    public String code;
-    public int countLeft;
-    public int id;
-    public HashMap<Integer, Integer> detail = new HashMap<>();
-    public HashMap<Integer, ArrayList<ItemOption>> option = new HashMap<>();
-    public Timestamp datecreate;
-    public Timestamp dateexpired;
-
-    public boolean isUsedGiftCode(Player player) {
-        return player.giftCode.isUsedGiftCode(code);
+    public String status(long now) {
+        if (remaining == STOPPED) {
+            return "stopped";
+        }
+        if (expiresAt <= now) {
+            return "expired";
+        }
+        return remaining == UNLIMITED || remaining > 0 ? "active" : "exhausted";
     }
 
-    public boolean timeCode() {
-        return this.datecreate.getTime() > this.dateexpired.getTime();
-    }
+    public record Reward(int id, int quantity, List<ItemOption> options) {}
 }

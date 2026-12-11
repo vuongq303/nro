@@ -24,8 +24,12 @@ const discipleFields = {
 const numberFormat = new Intl.NumberFormat("vi-VN");
 const views = {
   players: { title: "Quản lý nhân vật", heading: "players-title" },
+  accounts: { title: "Quản lý tài khoản", heading: "accounts-title" },
   gifts: { title: "Tặng vật phẩm", heading: "catalog-title" },
+  events: { title: "Giftcode và sự kiện EXP", heading: "events-title" },
   bosses: { title: "Triệu hồi boss", heading: "bosses-title" },
+  world: { title: "Thế giới live", heading: "world-title" },
+  audit: { title: "Nhật ký quản trị", heading: "audit-title" },
   guide: { title: "Hướng dẫn", heading: "guide-title" }
 };
 const guideFiles = ["quests", "equipment", "disciple", "world", "systems"];
@@ -71,6 +75,7 @@ const state = {
   inventoryBusy: false,
   inventoryStale: false,
   inventoryConfirmation: null,
+  inventoryBatchMode: false,
   overviewBusy: false,
   playerRows: new Map(),
   selected: null,
@@ -121,6 +126,12 @@ function setConnection(status, label) {
 
 async function api(path, { body } = {}) {
   const headers = { Accept: "application/json", "X-NRO-Admin": "local" };
+  try {
+    const operator = localStorage.getItem("nro-admin-operator");
+    if (operator) headers["X-NRO-Operator"] = encodeURIComponent(operator);
+  } catch (error) {
+    if (error.name !== "SecurityError" && error.name !== "URIError") throw error;
+  }
   const request = { headers, signal: state.lifetime?.signal, cache: "no-store", mode: "same-origin", credentials: "omit" };
   if (body !== undefined) {
     request.method = "POST";
@@ -287,6 +298,7 @@ function select(player) {
   byId("disciple-reload").hidden = true;
   setMessage("disciple-load-message");
   resetInventory();
+  window.dispatchEvent(new CustomEvent("admin:character", { detail: player.id }));
   byId("detail-empty").hidden = true;
   byId("details").hidden = false;
   activateTab(tabs[0]);
@@ -310,6 +322,7 @@ function activateTab(tab) {
   if (tab.id === "tab-tasks" && !state.tasks) loadTasks();
   if (tab.id === "tab-disciple" && !state.disciple) loadDisciple();
   if (tab.id === "tab-inventory" && !state.inventory) loadInventory();
+  window.dispatchEvent(new CustomEvent("admin:tab", { detail: tab.id }));
 }
 
 for (const [index, tab] of tabs.entries()) {
@@ -539,6 +552,7 @@ function showView(view) {
   if (view === "gifts") loadCatalog(state.catalogPage);
   if (view === "bosses") loadBossData(true);
   if (view === "guide") loadGuide();
+  window.dispatchEvent(new CustomEvent("admin:view", { detail: view }));
 }
 
 async function loadGuide() {
@@ -788,6 +802,7 @@ function resetInventory() {
   byId("inventory-reload").disabled = false;
   setMessage("inventory-message");
   setMessage("inventory-action-message");
+  window.dispatchEvent(new Event("admin:inventory-reset"));
 }
 
 function activeInventoryContainer() {
@@ -811,13 +826,14 @@ function updateInventoryControls() {
   byId("inventory-equipment-fields").disabled = locked;
   byId("inventory-delete").disabled = locked;
   for (const button of byId("inventory-slots").querySelectorAll("button")) {
-    button.disabled = busy;
+    button.disabled = busy || button.dataset.batchDisabled === "true";
   }
+  window.dispatchEvent(new Event("admin:inventory-controls"));
 }
 
 function renderInventoryEditor() {
   const item = activeInventoryItem();
-  byId("inventory-editor").hidden = !item;
+  byId("inventory-editor").hidden = !item || state.inventoryBatchMode;
   if (!item) return;
 
   byId("inventory-icon").replaceChildren(itemImage(item));
@@ -872,7 +888,7 @@ function renderInventorySlots() {
     if (item) {
       control.type = "button";
       control.setAttribute("aria-label", number.textContent + " · " + itemName(item) + " · Số lượng " + count(item.quantity));
-      control.setAttribute("aria-pressed", String(slot === state.inventorySlot));
+      control.setAttribute("aria-pressed", String(state.inventoryBatchMode ? isBatchSlotSelected(container.id, slot) : slot === state.inventorySlot));
       const details = document.createElement("span");
       details.className = "inventory-slot-copy";
       const name = document.createElement("strong");
@@ -883,7 +899,18 @@ function renderInventorySlots() {
       qty.textContent = "×" + count(item.quantity);
       details.append(number, name, qty);
       control.append(itemImage(item), details);
+      if (state.inventoryBatchMode) {
+        control.dataset.batchDisabled = String(!(item.maxUpgradeLevel > 0 || item.maxOpenedStars > 0 || item.activationSets?.length));
+        const indicator = document.createElement("span");
+        indicator.className = "batch-mark";
+        indicator.setAttribute("aria-hidden", "true");
+        control.append(indicator);
+      }
       control.addEventListener("click", () => {
+        if (state.inventoryBatchMode) {
+          toggleBatchSlot(container, item, control);
+          return;
+        }
         state.inventorySlot = slot;
         for (const button of byId("inventory-slots").querySelectorAll("button")) {
           button.setAttribute("aria-pressed", String(button === control));
@@ -918,6 +945,7 @@ function showInventory(snapshot, keepSlot) {
   select.value = state.inventoryContainer;
   byId("inventory-live-note").hidden = !snapshot.online;
   byId("inventory-content").hidden = false;
+  window.dispatchEvent(new Event("admin:inventory-snapshot"));
   renderInventorySlots();
 }
 
@@ -1867,6 +1895,8 @@ function startPolling() {
   if (!byId("tasks-panel").hidden && !state.tasks) loadTasks();
   if (!byId("disciple-panel").hidden && !state.disciple) loadDisciple();
   if (!byId("inventory-panel").hidden && !state.inventory) loadInventory();
+  window.dispatchEvent(new CustomEvent("admin:view", { detail: state.view }));
+  if (!byId("character-panel").hidden) window.dispatchEvent(new CustomEvent("admin:tab", { detail: "tab-character" }));
   state.refreshTimer = setInterval(refresh, 5000);
 }
 

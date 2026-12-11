@@ -28,19 +28,23 @@ public final class AdminWeb {
 
     private static final int MAX_BODY_SIZE = 8192;
     private static final String LOOPBACK = "127.0.0.1";
-    private static final Pattern PLAYER_ACTION = Pattern.compile("/api/players/([1-9][0-9]*)/(give|stats|disciple|account|inventory)");
+    private static final Pattern PLAYER_ACTION = Pattern.compile("/api/players/([1-9][0-9]*)/(give|stats|disciple|account|inventory|inventory-batch|character)");
     private static final Pattern PLAYER_TASKS = Pattern.compile("/api/players/([1-9][0-9]*)/tasks");
+    private static final Pattern ACCOUNT = Pattern.compile("/api/accounts/([1-9][0-9]*)");
     private static final Pattern ITEM_ICON = Pattern.compile("/item-icons/(0|[1-9][0-9]{0,4})\\.png");
-    private static final Map<String, Asset> ASSETS = Map.of(
-            "/", new Asset("index.html", "text/html; charset=utf-8"),
-            "/index.html", new Asset("index.html", "text/html; charset=utf-8"),
-            "/styles.css", new Asset("styles.css", "text/css; charset=utf-8"),
-            "/app.js", new Asset("app.js", "text/javascript; charset=utf-8"),
-            "/guide-quests.json", new Asset("guide-quests.json", "application/json; charset=utf-8"),
-            "/guide-equipment.json", new Asset("guide-equipment.json", "application/json; charset=utf-8"),
-            "/guide-disciple.json", new Asset("guide-disciple.json", "application/json; charset=utf-8"),
-            "/guide-world.json", new Asset("guide-world.json", "application/json; charset=utf-8"),
-            "/guide-systems.json", new Asset("guide-systems.json", "application/json; charset=utf-8"));
+    private static final Map<String, Asset> ASSETS = Map.ofEntries(
+            Map.entry("/", new Asset("index.html", "text/html; charset=utf-8")),
+            Map.entry("/index.html", new Asset("index.html", "text/html; charset=utf-8")),
+            Map.entry("/styles.css", new Asset("styles.css", "text/css; charset=utf-8")),
+            Map.entry("/operations.css", new Asset("operations.css", "text/css; charset=utf-8")),
+            Map.entry("/app.js", new Asset("app.js", "text/javascript; charset=utf-8")),
+            Map.entry("/management.js", new Asset("management.js", "text/javascript; charset=utf-8")),
+            Map.entry("/operations.js", new Asset("operations.js", "text/javascript; charset=utf-8")),
+            Map.entry("/guide-quests.json", new Asset("guide-quests.json", "application/json; charset=utf-8")),
+            Map.entry("/guide-equipment.json", new Asset("guide-equipment.json", "application/json; charset=utf-8")),
+            Map.entry("/guide-disciple.json", new Asset("guide-disciple.json", "application/json; charset=utf-8")),
+            Map.entry("/guide-world.json", new Asset("guide-world.json", "application/json; charset=utf-8")),
+            Map.entry("/guide-systems.json", new Asset("guide-systems.json", "application/json; charset=utf-8")));
 
     private static HttpServer server;
 
@@ -49,6 +53,8 @@ public final class AdminWeb {
 
     public static synchronized void start() {
         if (server != null) return;
+        AdminAccounts.initialize();
+        AdminEvents.initialize();
         try {
             String value = System.getenv("NRO_ADMIN_PORT");
             int port = value == null || value.isBlank() ? 8090 : Integer.parseInt(value);
@@ -96,6 +102,7 @@ public final class AdminWeb {
             }
 
             try {
+                AdminAudit.operator(operator(headers));
                 if ("GET".equals(method)) {
                     readApi(exchange, path);
                 } else if ("POST".equals(method)) {
@@ -114,6 +121,8 @@ public final class AdminWeb {
             } catch (RuntimeException e) {
                 Logger.error("Admin web: " + e.getClass().getSimpleName() + ".\n");
                 reply(exchange, 500, jsonText("error", "Server không xử lý được thao tác."));
+            } finally {
+                AdminAudit.clearOperator();
             }
         }
     }
@@ -135,6 +144,18 @@ public final class AdminWeb {
         return origins == null || (origins.size() == 1 && expectedOrigin.equals(origins.get(0)));
     }
 
+    private static String operator(Headers headers) {
+        String encoded = headers.getFirst("X-NRO-Operator");
+        if (encoded == null || encoded.length() > 720) return null;
+        try {
+            String name = URLDecoder.decode(encoded, StandardCharsets.UTF_8).strip();
+            if (name.length() <= 60 && name.chars().noneMatch(Character::isISOControl)) return name;
+        } catch (IllegalArgumentException invalidEncoding) {
+            return null;
+        }
+        return null;
+    }
+
     private static void readApi(HttpExchange exchange, String path) throws IOException, SQLException {
         JsonObject result;
         switch (path) {
@@ -149,6 +170,10 @@ public final class AdminWeb {
                 }
             }
             case "/api/items" -> result = AdminQueries.items(search(exchange), itemPage(exchange));
+            case "/api/audit" -> result = AdminAudit.history(search(exchange), itemPage(exchange));
+            case "/api/accounts" -> result = AdminAccounts.search(search(exchange));
+            case "/api/events" -> result = AdminEvents.view();
+            case "/api/world" -> result = AdminWorld.view();
             case "/api/tasks" -> result = AdminTaskCatalog.list(taskGender(exchange));
             case "/api/bosses" -> result = AdminBosses.list();
             case "/api/maps" -> result = AdminBossMaps.list();
@@ -158,12 +183,22 @@ public final class AdminWeb {
             }
             default -> {
                 Matcher action = PLAYER_ACTION.matcher(path);
-                if (action.matches() && "disciple".equals(action.group(2))) {
-                    reply(exchange, 200, AdminDisciple.view(Integer.parseInt(action.group(1))));
-                    return;
+                if (action.matches()) {
+                    int id = Integer.parseInt(action.group(1));
+                    result = switch (action.group(2)) {
+                        case "character" -> AdminCharacter.view(id);
+                        case "disciple" -> AdminDisciple.view(id);
+                        case "inventory" -> AdminInventory.view(id);
+                        default -> null;
+                    };
+                    if (result != null) {
+                        reply(exchange, 200, result);
+                        return;
+                    }
                 }
-                if (action.matches() && "inventory".equals(action.group(2))) {
-                    reply(exchange, 200, AdminInventory.view(Integer.parseInt(action.group(1))));
+                Matcher account = ACCOUNT.matcher(path);
+                if (account.matches()) {
+                    reply(exchange, 200, AdminAccounts.view(Integer.parseInt(account.group(1))));
                     return;
                 }
                 Matcher tasks = PLAYER_TASKS.matcher(path);
@@ -179,6 +214,27 @@ public final class AdminWeb {
     }
 
     private static void writeApi(HttpExchange exchange, String path) throws IOException, SQLException {
+        switch (path) {
+            case "/api/audit/restore" -> {
+                reply(exchange, 200, AdminAudit.undo(readBody(exchange)));
+                return;
+            }
+            case "/api/events" -> {
+                reply(exchange, 200, AdminEvents.action(readBody(exchange)));
+                return;
+            }
+            case "/api/world" -> {
+                reply(exchange, 200, AdminWorld.action(readBody(exchange)));
+                return;
+            }
+            default -> {
+                Matcher account = ACCOUNT.matcher(path);
+                if (account.matches()) {
+                    reply(exchange, 200, AdminAccounts.update(Integer.parseInt(account.group(1)), readBody(exchange)));
+                    return;
+                }
+            }
+        }
         if ("/api/bosses/spawn".equals(path)) {
             try {
                 reply(exchange, 200, AdminBosses.spawn(readBody(exchange)));
@@ -199,20 +255,22 @@ public final class AdminWeb {
         } else if ("/api/rate".equals(path)) {
             int rate = AdminOperations.integer(body, "rate", Byte.MAX_VALUE);
             if (rate < 1) throw new IllegalArgumentException("Hệ số phải từ 1 đến 127.");
-            Manager.RATE_EXP_SERVER = (byte) rate;
-            Logger.log(Logger.YELLOW, "[Admin web] set EXP rate to " + rate + "\n");
-            result = "Đã áp dụng hệ số x" + rate + " đến khi server khởi động lại.";
+            result = AdminEvents.setManualRate(rate);
         } else {
             int id = Integer.parseInt(match.group(1));
-            if ("disciple".equals(match.group(2))) {
-                reply(exchange, 200, AdminDisciple.update(id, body));
+            String action = match.group(2);
+            JsonObject response = switch (action) {
+                case "character" -> AdminCharacter.update(id, body);
+                case "disciple" -> AdminDisciple.update(id, body);
+                case "inventory" -> AdminInventory.change(id, body);
+                case "inventory-batch" -> AdminInventory.batch(id, body);
+                default -> null;
+            };
+            if (response != null) {
+                reply(exchange, 200, response);
                 return;
             }
-            if ("inventory".equals(match.group(2))) {
-                reply(exchange, 200, AdminInventory.change(id, body));
-                return;
-            }
-            result = switch (match.group(2)) {
+            result = switch (action) {
                 case "give" -> AdminOperations.give(id, body);
                 case "stats" -> AdminOperations.stats(id, body);
                 default -> AdminOperations.account(id, body);

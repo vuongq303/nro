@@ -12,8 +12,6 @@ import nro.models.player_system.Template.*;
 import nro.models.clan.Clan;
 import nro.models.clan.ClanMember;
 import static nro.models.data.DataGame.MAP_MOUNT_NUM;
-import nro.models.player_system.GiftCode;
-import nro.models.managers.GiftCodeManager;
 import nro.models.intrinsic.Intrinsic;
 import nro.models.item.Item;
 import nro.models.item.Item.ItemOption;
@@ -897,48 +895,6 @@ public final class Manager {
                 RadarService.gI().RADAR_TEMPLATE.add(rd);
             }
             Logger.success(Logger.PURPLE + "Successfully loaded radar template (" + RadarService.gI().RADAR_TEMPLATE.size() + ")\n");
-
-            //Load giftcode
-            ps = ConnectionDatabase.prepareStatement("SELECT * FROM giftcode");
-            rs = ps.executeQuery();
-            while (rs.next()) {
-                GiftCode giftcode = new GiftCode();
-                giftcode.code = rs.getString("code");
-                giftcode.id = rs.getInt("id");
-                giftcode.countLeft = rs.getInt("count_left");
-                if (giftcode.countLeft == -1) {
-                    giftcode.countLeft = 999999999;
-                }
-                giftcode.datecreate = rs.getTimestamp("datecreate");
-                giftcode.dateexpired = rs.getTimestamp("expired");
-                JSONArray jar = (JSONArray) JSONValue.parse(rs.getString("detail"));
-                if (jar != null) {
-                    for (int i = 0; i < jar.size(); ++i) {
-                        JSONObject jsonObj = (JSONObject) jar.get(i);
-
-                        int id = Integer.parseInt(jsonObj.get("id").toString());
-                        int quantity = Integer.parseInt(jsonObj.get("quantity").toString());
-
-                        JSONArray option = (JSONArray) jsonObj.get("options");
-                        ArrayList<ItemOption> optionList = new ArrayList<>();
-
-                        if (option != null) {
-                            for (int u = 0; u < option.size(); u++) {
-                                JSONObject jsonobject = (JSONObject) option.get(u);
-                                int optionId = Integer.parseInt(jsonobject.get("id").toString());
-                                int param = Integer.parseInt(jsonobject.get("param").toString());
-                                optionList.add(new Item.ItemOption(optionId, param));
-                            }
-                        }
-
-                        giftcode.option.put(id, optionList);
-                        giftcode.detail.put(id, quantity);
-                    }
-                }
-
-                GiftCodeManager.gI().listGiftCode.add(giftcode);
-            }
-            Logger.success(Logger.RED + "Successfully loaded giftcode (" + GiftCodeManager.gI().listGiftCode.size() + ")\n");
 
             Topsukien = realTop(queryTopsukien, ConnectionDatabase);
             Logger.success(Logger.PURPLE + "Successfully Top Su Kien (" + Topsukien.size() + ")\n");

@@ -1,6 +1,7 @@
 package nro.models.admin;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
@@ -66,6 +67,7 @@ public final class AdminOperations {
         if (!source.isBlank() && isEffectGift(itemId, type)) {
             throw new IllegalArgumentException("Vật phẩm dùng ngay không có lựa chọn nguồn.");
         }
+        AdminAudit.ensureStorage();
         synchronized (Client.PLAYER_STATE_LOCK) {
             Player live = livePlayer(id);
             String result;
@@ -111,8 +113,13 @@ public final class AdminOperations {
             connection.setAutoCommit(false);
             try {
                 PlayerRow row = readPlayer(connection, id);
+                JsonArray before = array(live == null ? row.bag() : AdminItems.serializeItems(live.inventory.itemsBag));
                 grant = AdminItems.plan(live, row.bag(), itemId, quantity, options, source, row.gender());
                 writeField(connection, id, "UPDATE player SET items_bag = ? WHERE id = ?", grant.serializedBag());
+                String reason = "Tặng " + quantity + " × " + AdminItems.requireTemplate(itemId).name;
+                recordPlayer(connection, id, row, "item.give", reason,
+                        giftSlots(grant.slots().keySet(), before),
+                        giftSlots(grant.slots().keySet(), array(grant.serializedBag())));
                 connection.commit();
             } catch (SQLException | RuntimeException e) {
                 connection.rollback();
@@ -163,6 +170,8 @@ public final class AdminOperations {
                 }
                 set(inventory, currency.index, balance);
                 writeField(connection, id, "UPDATE player SET data_inventory = ? WHERE id = ?", inventory.toString());
+                recordPlayer(connection, id, row, "item.give", "Cộng " + credited + " " + currency.label,
+                        new JsonPrimitive(Long.toString(previous)), new JsonPrimitive(Long.toString(balance)));
                 connection.commit();
             } catch (SQLException | RuntimeException e) {
                 connection.rollback();
@@ -186,7 +195,9 @@ public final class AdminOperations {
             if (live == null || live.isDie() || quantity != 1) {
                 throw new IllegalArgumentException("Chọn số lượng 1 và nhân vật đang sống, online để hồi đầy HP và KI.");
             }
+            JsonObject before = hpKi(live);
             InventoryService.gI().addItemBag(live, ItemService.gI().createNewItem((short) itemId));
+            recordExternal("item.give", id, (int) live.getSession().userId, live.name, "Hồi đầy HP và KI", before, hpKi(live));
             return "Đã hồi đầy HP và KI.";
         }
         if (itemId == 453) {
@@ -194,12 +205,14 @@ public final class AdminOperations {
             try (Connection connection = LocalManager.getConnection()) {
                 connection.setAutoCommit(false);
                 try {
-                    readPlayer(connection, id);
+                    PlayerRow row = readPlayer(connection, id);
                     try (PreparedStatement statement = connection.prepareStatement(
                             "UPDATE player SET have_tennis_space_ship = 1 WHERE id = ?")) {
                         statement.setInt(1, id);
                         statement.executeUpdate();
                     }
+                    recordPlayer(connection, id, row, "item.give", "Mở tàu Tennis",
+                            new JsonPrimitive(row.tennis()), new JsonPrimitive(true));
                     connection.commit();
                 } catch (SQLException | RuntimeException e) {
                     connection.rollback();
@@ -221,6 +234,7 @@ public final class AdminOperations {
                 try {
                     PlayerRow row = readPlayer(connection, id);
                     JsonArray slots = array(items == null ? (bag ? row.bag() : row.box()) : AdminItems.serializeItems(items));
+                    int previousCapacity = slots.size();
                     int max = bag ? Inventory.MAX_ITEMS_BAG : Inventory.MAX_ITEMS_BOX;
                     if (quantity > max - slots.size()) {
                         throw new IllegalArgumentException("Số ô mở rộng vượt giới hạn " + max + " ô.");
@@ -230,6 +244,8 @@ public final class AdminOperations {
                     }
                     String sql = bag ? "UPDATE player SET items_bag = ? WHERE id = ?" : "UPDATE player SET items_box = ? WHERE id = ?";
                     writeField(connection, id, sql, slots.toString());
+                    recordPlayer(connection, id, row, "item.give", bag ? "Mở thêm ô hành trang" : "Mở thêm ô rương đồ",
+                            new JsonPrimitive(previousCapacity), new JsonPrimitive(slots.size()));
                     connection.commit();
                 } catch (SQLException | RuntimeException e) {
                     connection.rollback();
@@ -249,6 +265,48 @@ public final class AdminOperations {
     private static void requireEffectOptionsBlank(String options) {
         if (!options.isBlank()) {
             throw new IllegalArgumentException("Vật phẩm này có hiệu ứng trực tiếp. Hãy để trống ô chỉ số.");
+        }
+    }
+
+    private static JsonArray giftSlots(Set<Integer> changed, JsonArray saved) {
+        JsonArray slots = new JsonArray();
+        for (int index : changed.stream().sorted().toList()) {
+            Item item = AdminItems.readStoredItem(saved.get(index), false);
+            JsonObject slot = new JsonObject();
+            slot.addProperty("slot", index + 1);
+            if (item.isNotNullItem()) {
+                slot.addProperty("item", item.template.name);
+                slot.addProperty("id", item.template.id);
+                slot.addProperty("quantity", item.quantity);
+                JsonArray options = new JsonArray();
+                for (Item.ItemOption option : item.itemOptions) {
+                    options.add(option.getOptionString());
+                }
+                slot.add("options", options);
+            }
+            slots.add(slot);
+        }
+        return slots;
+    }
+
+    private static JsonObject hpKi(Player player) {
+        JsonObject values = new JsonObject();
+        values.addProperty("hp", player.nPoint.hp);
+        values.addProperty("ki", player.nPoint.mp);
+        return values;
+    }
+
+    private static void recordPlayer(Connection connection, int id, PlayerRow row, String action, String reason,
+                                     JsonElement before, JsonElement after) throws SQLException {
+        AdminAudit.record(connection, action, id, row.accountId() > 0 ? row.accountId() : null, row.name(), reason, before, after);
+    }
+
+    static void recordExternal(String action, Integer id, Integer accountId, String name, String reason,
+                               JsonElement before, JsonElement after) {
+        try {
+            AdminAudit.record(action, id, accountId, name, reason, before, after);
+        } catch (SQLException e) {
+            Logger.logException(AdminOperations.class, e, "Lỗi lưu nhật ký " + action);
         }
     }
 
@@ -280,6 +338,7 @@ public final class AdminOperations {
                 && (!editTask || expectedTaskId == null || expectedTaskIndex == null)) {
             throw new IllegalArgumentException("Cần cả nhiệm vụ và bước hiện tại khi xác nhận chuyển nhiệm vụ.");
         }
+        AdminAudit.ensureStorage();
 
         synchronized (Client.PLAYER_STATE_LOCK) {
             Player live = livePlayer(id);
@@ -293,15 +352,22 @@ public final class AdminOperations {
                     JsonArray points = null;
                     JsonArray task = null;
                     JsonArray pet = null;
+                    JsonObject before = new JsonObject();
+                    JsonObject after = new JsonObject();
                     AdminTaskCatalog.Position originalTask = null;
                     if (gold != null || gem != null || ruby != null) {
                         inventory = array(live == null ? row.inventory() : PlayerDAO.serializeInventory(live));
+                        diffValue(before, after, "gold", inventory.get(0).getAsLong(), gold);
+                        diffValue(before, after, "gem", inventory.get(1).getAsLong(), gem);
+                        diffValue(before, after, "ruby", inventory.get(2).getAsLong(), ruby);
                         set(inventory, 0, gold);
                         set(inventory, 1, gem);
                         set(inventory, 2, ruby);
                     }
                     if (power != null || potential != null) {
                         points = array(live == null ? row.points() : PlayerDAO.serializePoints(live));
+                        diffValue(before, after, "power", points.get(1).getAsLong(), power);
+                        diffValue(before, after, "potential", points.get(2).getAsLong(), potential);
                         set(points, 1, power);
                         set(points, 2, potential);
                     }
@@ -312,6 +378,7 @@ public final class AdminOperations {
                         }
                         AdminDiscipleStats.validateLegacyPower(pet, live == null ? null : live.pet, petPower);
                         JsonArray petPoints = array(pet.get(1).getAsString());
+                        diffValue(before, after, "petPower", petPoints.get(1).getAsLong(), petPower);
                         set(petPoints, 1, petPower);
                         pet.set(1, new JsonPrimitive(petPoints.toString()));
                     }
@@ -336,6 +403,8 @@ public final class AdminOperations {
                         if (movedTask) {
                             long started = System.currentTimeMillis();
                             task = new AdminTaskCatalog.Position(idToSet, indexToSet, 0, started).serialize();
+                            before.add("task", originalTask.serialize());
+                            after.add("task", task);
                             if (live != null) {
                                 updatedTask = template;
                                 updatedTask.index = indexToSet;
@@ -370,6 +439,13 @@ public final class AdminOperations {
                         statement.setString(5, task == null ? null : task.toString());
                         statement.setInt(6, id);
                         statement.executeUpdate();
+                    }
+                    if (eventPoint != null) {
+                        long previous = live == null ? row.eventPoint() : live.event.getEventPoint();
+                        diffValue(before, after, "eventPoint", previous, eventPoint);
+                    }
+                    if (before.size() != 0) {
+                        recordPlayer(connection, id, row, "player.stats", movedTask ? "Chuyển nhiệm vụ" : "Sửa chỉ số", before, after);
                     }
                     connection.commit();
                 } catch (SQLException | RuntimeException e) {
@@ -418,6 +494,13 @@ public final class AdminOperations {
         return new IllegalArgumentException("Tiến độ nhiệm vụ đã thay đổi. Hãy tải lại trước khi chọn bước.");
     }
 
+    private static void diffValue(JsonObject before, JsonObject after, String key, long previous, Long value) {
+        if (value != null && previous != value) {
+            before.addProperty(key, Long.toString(previous));
+            after.addProperty(key, Long.toString(value));
+        }
+    }
+
     private static boolean sendPowerChange(Player player, long previous, long power) {
         // The game client receives signed 32-bit power deltas in command -3.
         if (previous < -NPoint.MAX_POWER || previous > NPoint.MAX_POWER) return false;
@@ -454,44 +537,12 @@ public final class AdminOperations {
             }
 
             boolean ban = "ban".equals(action);
-            int accountId = updateAccountBan(id, ban);
+            int accountId = AdminAccounts.legacyBanPlayer(id, ban);
             if (ban) {
-                Player live = Client.gI().getPlayerByUser(accountId);
-                if (live != null) {
-                    Client.gI().kickSession(live.getSession());
-                }
+                AdminAccounts.disconnect(accountId);
             }
             audit(action + " for " + id);
             return ban ? "Đã khóa tài khoản." : "Đã mở khóa tài khoản.";
-        }
-    }
-
-    private static int updateAccountBan(int playerId, boolean ban) throws SQLException {
-        try (Connection connection = LocalManager.getConnection()) {
-            connection.setAutoCommit(false);
-            try {
-                int accountId;
-                try (PreparedStatement statement = connection.prepareStatement("""
-                        SELECT a.id FROM player p JOIN account a ON a.id = p.account_id
-                        WHERE p.id = ? FOR UPDATE
-                        """)) {
-                    statement.setInt(1, playerId);
-                    try (ResultSet rows = statement.executeQuery()) {
-                        if (!rows.next()) throw new IllegalArgumentException("Không tìm thấy tài khoản của nhân vật.");
-                        accountId = rows.getInt(1);
-                    }
-                }
-                try (PreparedStatement statement = connection.prepareStatement("UPDATE account SET ban = ? WHERE id = ?")) {
-                    statement.setBoolean(1, ban);
-                    statement.setInt(2, accountId);
-                    statement.executeUpdate();
-                }
-                connection.commit();
-                return accountId;
-            } catch (SQLException | RuntimeException e) {
-                connection.rollback();
-                throw e;
-            }
         }
     }
 
@@ -503,6 +554,7 @@ public final class AdminOperations {
         synchronized (Client.PLAYER_STATE_LOCK) {
             Service.gI().sendThongBaoAllPlayer(message);
         }
+        recordExternal("server.announce", null, null, null, "Thông báo toàn máy chủ", null, new JsonPrimitive(message));
         audit("send server announcement");
         return "Đã gửi thông báo cho người chơi online.";
     }
@@ -517,14 +569,16 @@ public final class AdminOperations {
 
     private static PlayerRow readPlayer(Connection connection, int id) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement("""
-                SELECT items_bag, items_box, data_inventory, data_point, pet, data_task, gender
+                SELECT items_bag, items_box, data_inventory, data_point, pet, data_task, gender,
+                       account_id, name, event_point, have_tennis_space_ship
                 FROM player WHERE id = ? FOR UPDATE
                 """)) {
             statement.setInt(1, id);
             try (ResultSet rows = statement.executeQuery()) {
                 if (!rows.next()) throw unknownPlayer();
                 return new PlayerRow(rows.getString("items_bag"), rows.getString("items_box"), rows.getString("data_inventory"),
-                        rows.getString("data_point"), rows.getString("pet"), rows.getString("data_task"), rows.getByte("gender"));
+                        rows.getString("data_point"), rows.getString("pet"), rows.getString("data_task"), rows.getByte("gender"),
+                        rows.getInt("account_id"), rows.getString("name"), rows.getLong("event_point"), rows.getBoolean("have_tennis_space_ship"));
             }
         }
     }
@@ -574,6 +628,7 @@ public final class AdminOperations {
         Logger.log(Logger.YELLOW, "[Admin web] " + action + "\n");
     }
 
-    private record PlayerRow(String bag, String box, String inventory, String points, String pet, String task, byte gender) {
+    private record PlayerRow(String bag, String box, String inventory, String points, String pet, String task, byte gender,
+                             int accountId, String name, long eventPoint, boolean tennis) {
     }
 }

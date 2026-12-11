@@ -1,6 +1,7 @@
 package nro.models.database;
 
 import com.google.gson.Gson;
+import nro.models.admin.AdminAccounts;
 import nro.models.radar.OptionCard;
 import nro.models.radar.Card;
 import nro.models.data.LocalManager;
@@ -66,7 +67,15 @@ public class MrBlue {
         try {
             rs = LocalManager.executeQuery("select * from account where username = ? and password = ?", session.uu, session.pp);
             if (rs.first()) {
-                session.userId = rs.getInt("account.id");
+                int accountId = rs.getInt("account.id");
+                if (rs.getBoolean("ban") || AdminAccounts.isTimedBanned(accountId)) {
+                    session.userId = 0;
+                    session.isAdmin = false;
+                    session.actived = false;
+                    Service.gI().sendThongBaoOK(session, "Tài khoản này đang bị khóa. Liên hệ Admin để biết thêm thông tin");
+                    return null;
+                }
+                session.userId = accountId;
                 session.isAdmin = rs.getBoolean("is_admin");
                 session.lastTimeLogout = rs.getTimestamp("last_time_logout").getTime();
                 session.actived = rs.getBoolean("active");
@@ -85,9 +94,7 @@ public class MrBlue {
                 long createTime = rs.getTimestamp("create_time").getTime();
                 int deltaTime = (int) ((System.currentTimeMillis() - createTime) / 1000);
 
-                if (rs.getBoolean("ban")) {
-                    Service.gI().sendThongBaoOK(session, "Tài khoản này đang bị khóa. Liên hệ Admin để biết thêm thông tin");
-                } else if (secondsPass1 < Manager.SECOND_WAIT_LOGIN) {
+                if (secondsPass1 < Manager.SECOND_WAIT_LOGIN) {
                     if (secondsPass < secondsPass1) {
                         Service.gI().sendWaitToLogin(session, Manager.SECOND_WAIT_LOGIN - secondsPass);
                         return null;

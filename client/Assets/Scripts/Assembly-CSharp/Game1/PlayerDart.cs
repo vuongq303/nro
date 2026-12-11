@@ -42,7 +42,7 @@ namespace Game1
 			va = info.va;
 			this.x = x;
 			this.y = y;
-			IMapObject mapObject = ((charBelong.mobFocus != null) ? ((IMapObject)charBelong.mobFocus) : ((IMapObject)charBelong.charFocus));
+			IMapObject mapObject = (IMapObject)charBelong.attackMobFocus() ?? charBelong.attackCharFocus();
 			setAngle(Res.angle(mapObject.getX() - x, mapObject.getY() - y));
 		}
 
@@ -59,13 +59,13 @@ namespace Game1
 			{
 				return;
 			}
-			if (charBelong.mobFocus == null && charBelong.charFocus == null)
+			Char targetChar = charBelong.attackCharFocus();
+			IMapObject mapObject2 = (IMapObject)charBelong.attackMobFocus() ?? targetChar;
+			if (mapObject2 == null)
 			{
 				endMe();
 				return;
 			}
-			IMapObject mapObject = ((charBelong.mobFocus != null) ? ((IMapObject)charBelong.mobFocus) : ((IMapObject)charBelong.charFocus));
-			IMapObject mapObject2 = mapObject;
 			for (int i = 0; i < info.nUpdate; i++)
 			{
 				if (info.tail.Length != 0)
@@ -78,9 +78,9 @@ namespace Game1
 				life++;
 				if (Res.abs(dx) < 20 && Res.abs(dy) < 20)
 				{
-					if (charBelong.charFocus != null && charBelong.charFocus.me)
+					if (targetChar != null && targetChar.me)
 					{
-						charBelong.charFocus.doInjure(charBelong.charFocus.damHP, 0L, charBelong.charFocus.isCrit, charBelong.charFocus.isMob);
+						targetChar.doInjure(targetChar.damHP, 0L, targetChar.isCrit, targetChar.isMob);
 					}
 					endMe();
 					return;

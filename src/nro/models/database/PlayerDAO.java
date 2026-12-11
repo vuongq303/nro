@@ -13,6 +13,7 @@ import nro.models.player.Player;
 import nro.models.skill.Skill;
 import nro.models.map.service.MapService;
 import nro.models.utils.Logger;
+import java.util.List;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -370,6 +371,35 @@ public class PlayerDAO {
         return values.toJSONString();
     }
 
+    public static String serializeItemSlot(Item item) {
+        JSONArray slot = new JSONArray();
+        JSONArray options = new JSONArray();
+        boolean occupied = item != null && item.isNotNullItem();
+        slot.add(occupied ? item.template.id : -1);
+        slot.add(occupied ? item.quantity : 0);
+        if (occupied) {
+            for (Item.ItemOption option : item.itemOptions) {
+                JSONArray pair = new JSONArray();
+                pair.add(option.optionTemplate.id);
+                pair.add(option.param);
+                options.add(pair.toJSONString());
+            }
+        }
+        slot.add(options.toJSONString());
+        slot.add(item == null ? 0L : item.createTime);
+        return slot.toJSONString();
+    }
+
+    public static String serializeItemSlots(List<Item> items) {
+        JSONArray result = new JSONArray();
+        synchronized (items) {
+            for (Item item : items) {
+                result.add(serializeItemSlot(item));
+            }
+        }
+        return result.toJSONString();
+    }
+
     public static String serializePoints(Player player) {
         return serializePoints(player, player.nPoint.hp, player.nPoint.mp);
     }
@@ -539,30 +569,7 @@ public class PlayerDAO {
                 dataArray.clear();
 
                 //data bag
-                for (Item item : player.inventory.itemsBag) {
-                    JSONArray opt = new JSONArray();
-                    if (item.isNotNullItem()) {
-                        dataItem.add(item.template.id);
-                        dataItem.add(item.quantity);
-                        JSONArray options = new JSONArray();
-                        for (Item.ItemOption io : item.itemOptions) {
-                            opt.add(io.optionTemplate.id);
-                            opt.add(io.param);
-                            options.add(opt.toJSONString());
-                            opt.clear();
-                        }
-                        dataItem.add(options.toJSONString());
-                    } else {
-                        dataItem.add(-1);
-                        dataItem.add(0);
-                        dataItem.add(opt.toJSONString());
-                    }
-                    dataItem.add(item.createTime);
-                    dataArray.add(dataItem.toJSONString());
-                    dataItem.clear();
-                }
-                String itemsBag = dataArray.toJSONString();
-                dataArray.clear();
+                String itemsBag = serializeItemSlots(player.inventory.itemsBag);
 
                 //data box
                 for (Item item : player.inventory.itemsBox) {

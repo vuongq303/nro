@@ -653,6 +653,12 @@ namespace Game1
 
 		private bool hasSendAttack;
 
+		private Skill focusedAttackSkill;
+		private Mob focusedAttackMob;
+		private Char focusedAttackChar;
+		private int focusedAttackMap;
+		private int focusedAttackZone;
+
 		public bool isMabuHold;
 
 		private long timeBlue;
@@ -2637,7 +2643,12 @@ namespace Game1
 			{
 				return;
 			}
-			if (skillPaint != null && ((charFocus != null && isMeCanAttackOtherPlayer(charFocus) && charFocus.statusMe == 14) || (mobFocus != null && mobFocus.status == 0)))
+			Mob targetMob = attackMobFocus();
+			Char targetChar = attackCharFocus();
+			Skill castSkill = focusedAttackSkill ?? myskill;
+			bool targetGone = (targetMob != null && targetMob.status == 0)
+				|| (me && focusedAttackChar != null && (focusedAttackChar.statusMe == 14 || focusedAttackChar.statusMe == 5));
+			if (skillPaint != null && targetGone)
 			{
 				if (!me)
 				{
@@ -2656,8 +2667,20 @@ namespace Game1
 				skillPaintRandomPaint = null;
 				eff0 = (eff1 = (eff2 = null));
 				i0 = (i1 = (i2 = 0));
-				mobFocus = null;
-				charFocus = null;
+				if (mobFocus == targetMob)
+				{
+					mobFocus = null;
+				}
+				if (charFocus == targetChar)
+				{
+					charFocus = null;
+				}
+				if (me && focusedAttackSkill != null)
+				{
+					hasSendAttack = true;
+					clearFocusedAttack();
+					dart = null;
+				}
 				effPaints = null;
 				currentMovePoint = null;
 				arr = null;
@@ -2718,7 +2741,7 @@ namespace Game1
 				int arrowId = array2[num].arrowId;
 				if (arrowId >= 100)
 				{
-					IMapObject mapObject = ((mobFocus != null) ? ((IMapObject)mobFocus) : ((IMapObject)charFocus));
+					IMapObject mapObject = targetMob != null ? (IMapObject)targetMob : targetChar;
 					IMapObject mapObject2 = mapObject;
 					if (mapObject2 != null)
 					{
@@ -2738,21 +2761,21 @@ namespace Game1
 							}
 						}
 						dart = new PlayerDart(this, arrowId - 100, skillPaintRandomPaint, cx + (array2[num].adx - 10) * cdir, cy + array2[num].ady + num4);
-						if (myskill != null)
+						if (castSkill != null)
 						{
-							if (myskill.template.id == 1)
+							if (castSkill.template.id == 1)
 							{
 								SoundMn.gI().traidatKame();
 							}
-							else if (myskill.template.id == 3)
+							else if (castSkill.template.id == 3)
 							{
 								SoundMn.gI().namekKame();
 							}
-							else if (myskill.template.id == 5)
+							else if (castSkill.template.id == 5)
 							{
 								SoundMn.gI().xaydaKame();
 							}
-							else if (myskill.template.id == 11)
+							else if (castSkill.template.id == 11)
 							{
 								SoundMn.gI().nameLazer();
 							}
@@ -2773,10 +2796,12 @@ namespace Game1
 					};
 				}
 			}
-			if ((mobFocus != null || (!me && charFocus != null) || (me && charFocus != null && (isMeCanAttackOtherPlayer(charFocus) || isSelectingSkillBuffToPlayer()) && arr == null && dart == null)) && indexSkill == array.Length - 1)
+			if ((targetMob != null || (!me && targetChar != null)
+				|| (me && targetChar != null && (isMeCanAttackOtherPlayer(targetChar) || castSkill?.template.type == 2)
+					&& arr == null && dart == null)) && indexSkill == array.Length - 1)
 			{
 				setAttack();
-				if (me && myskill.template.isAttackSkill())
+				if (me && castSkill?.template.isAttackSkill() == true)
 				{
 					saveLoadPreviousSkill();
 				}
@@ -4373,10 +4398,118 @@ namespace Game1
 			return false;
 		}
 
+		public long getRequiredSkillKi(Skill skill)
+		{
+			int kaioPercent = skill.template.id == 9 ? getKaiokenSetPercent() : 0;
+			if (kaioPercent > 0)
+			{
+				return cMPFull * kaioPercent / 100;
+			}
+			switch (skill.template.manaUseType)
+			{
+			case 1:
+				return cMPFull * skill.manaUse / 100;
+			case 2:
+				return 1;
+			default:
+				return skill.manaUse;
+			}
+		}
+
+		private int getKaiokenSetPercent()
+		{
+			if (arrItemBody == null)
+			{
+				return 0;
+			}
+			int pieces = 0;
+			for (int slot = 0; slot < arrItemBody.Length && slot < 5; slot++)
+			{
+				ItemOption[] options = arrItemBody[slot]?.itemOption;
+				if (options == null)
+				{
+					continue;
+				}
+				foreach (ItemOption option in options)
+				{
+					int id = option?.optionTemplate?.id ?? -1;
+					// Like SetClothes on the server, only the first set marker counts on each piece.
+					if (id >= 245 && id <= 248)
+					{
+						pieces++;
+						break;
+					}
+					if ((id >= 127 && id <= 144) || (id >= 237 && id <= 244)
+						|| id == 250 || id == 252 || id == 253 || id == 255)
+					{
+						break;
+					}
+				}
+			}
+			return pieces == 5 ? 2 : pieces == 4 ? 4 : 0;
+		}
+
+		private bool canPayKaiokenHp()
+		{
+			int percent = getKaiokenSetPercent();
+			long cost = percent > 0 ? cHPFull * percent / 100 : cHPFull / 100 * 10;
+			return cHP > cost;
+		}
+
+		private void rememberFocusedAttack()
+		{
+			clearFocusedAttack();
+			if (isSelectingSkillUseAlone() || (mobFocus == null && charFocus == null))
+			{
+				return;
+			}
+			focusedAttackSkill = myskill;
+			focusedAttackChar = charFocus;
+			focusedAttackMob = charFocus == null ? mobFocus : null;
+			focusedAttackMap = TileMap.mapID;
+			focusedAttackZone = TileMap.zoneID;
+		}
+
+		private void clearFocusedAttack()
+		{
+			focusedAttackSkill = null;
+			focusedAttackMob = null;
+			focusedAttackChar = null;
+		}
+
+		internal Mob attackMobFocus()
+		{
+			return focusedAttackSkill != null ? focusedAttackMob : mobFocus;
+		}
+
+		internal Char attackCharFocus()
+		{
+			return focusedAttackSkill != null ? focusedAttackChar : charFocus;
+		}
+
+		private bool focusedAttackTargetPresent()
+		{
+			if (focusedAttackMap != TileMap.mapID || focusedAttackZone != TileMap.zoneID || isLoadingMap || meDead)
+			{
+				return false;
+			}
+			if (focusedAttackChar != null)
+			{
+				return focusedAttackChar.statusMe != 14 && focusedAttackChar.statusMe != 5
+					&& (focusedAttackChar == this || GameScr.findCharInMap(focusedAttackChar.charID) == focusedAttackChar);
+			}
+			Mob mob = focusedAttackMob;
+			if (mob == null || mob.status == 0 || mob.status == 1)
+			{
+				return false;
+			}
+			return mob.isMobMe ? GameScr.findCharInMap(mob.mobId)?.mobMe == mob : GameScr.vMob.contains(mob);
+		}
+
 		public void setSkillPaint(SkillPaint skillPaint, int sType)
 		{
-			hasSendAttack = false;
-			if (stone || (me && myskill.template.id == 9 && cHP <= cHPFull / 10))
+			if (skillPaint == null || stone || (me && (myskill?.template == null
+				|| (myskill.template.id == 9 && !canPayKaiokenHp()))))
 			{
 				return;
 			}
@@ -4415,27 +4548,22 @@ namespace Game1
 					myskill.paintCanNotUseSkill = true;
 					return;
 				}
-				myskill.lastTimeUseThisSkill = num;
-				if (myskill.template.manaUseType == 2)
+				rememberFocusedAttack();
+				if (focusedAttackSkill == null)
 				{
-					cMP = 1L;
-				}
-				else if (myskill.template.manaUseType != 1)
-				{
-					cMP -= myskill.manaUse;
-				}
-				else
-				{
-					cMP -= myskill.manaUse * cMPFull / 100;
-				}
-				myCharz().cStamina--;
-				GameScr.gI().isInjureMp = true;
-				GameScr.gI().twMp = 0;
-				if (cMP < 0)
-				{
-					cMP = 0L;
+					myskill.lastTimeUseThisSkill = num;
+					bool hasKaioCost = myskill.template.id == 9 && getKaiokenSetPercent() > 0;
+					cMP = myskill.template.manaUseType == 2 && !hasKaioCost ? 1L : cMP - getRequiredSkillKi(myskill);
+					myCharz().cStamina--;
+					GameScr.gI().isInjureMp = true;
+					GameScr.gI().twMp = 0;
+					if (cMP < 0)
+					{
+						cMP = 0L;
+					}
 				}
 			}
+			hasSendAttack = false;
 			if (me)
 			{
 				if (myskill.template.id == 7)
@@ -4527,7 +4655,7 @@ namespace Game1
 				skillPaint = GameScr.sks[skillPaint.id - 44];
 				EffecMn.addEff(new Effect(23, cx, cy + ch / 2, 3, 2, 1));
 			}
-			setAutoSkillPaint(skillPaint, sType);
+			startSkillPaint(skillPaint, sType);
 		}
 
 		public void useSkillNotFocus()
@@ -4628,6 +4756,16 @@ namespace Game1
 		}
 
 		public void setAutoSkillPaint(SkillPaint skillPaint, int sType)
+		{
+			if (me)
+			{
+				clearFocusedAttack();
+				hasSendAttack = true;
+			}
+			startSkillPaint(skillPaint, sType);
+		}
+
+		private void startSkillPaint(SkillPaint skillPaint, int sType)
 		{
 			this.skillPaint = skillPaint;
 			if (skillPaint.id >= 0 && skillPaint.id <= 6)
@@ -4733,6 +4871,10 @@ namespace Game1
 		{
 			if (me)
 			{
+				if (hasSendAttack)
+				{
+					return;
+				}
 				SkillPaint skillPaint = skillPaintRandomPaint;
 				if (dart != null)
 				{
@@ -4742,22 +4884,31 @@ namespace Game1
 				{
 					return;
 				}
+				Skill castSkill = focusedAttackSkill;
+				if (castSkill != null && !focusedAttackTargetPresent())
+				{
+					hasSendAttack = true;
+					clearFocusedAttack();
+					return;
+				}
+				Char targetChar = castSkill == null ? charFocus : focusedAttackChar;
+				Mob targetMob = castSkill == null ? mobFocus : focusedAttackMob;
 				MyVector myVector = new MyVector();
 				MyVector myVector2 = new MyVector();
-				if (charFocus != null)
+				if (targetChar != null)
 				{
-					myVector2.addElement(charFocus);
+					myVector2.addElement(targetChar);
 				}
-				else if (mobFocus != null)
+				else if (targetMob != null)
 				{
-					myVector.addElement(mobFocus);
+					myVector.addElement(targetMob);
 				}
 				effPaints = new EffectPaint[myVector.size() + myVector2.size()];
 				for (int i = 0; i < myVector.size(); i++)
 				{
 					effPaints[i] = new EffectPaint();
 					effPaints[i].effCharPaint = GameScr.efs[skillPaint.effectHappenOnMob - 1];
-					if (!isSelectingSkillUseAlone())
+					if (castSkill != null || !isSelectingSkillUseAlone())
 					{
 						effPaints[i].eMob = (Mob)myVector.elementAt(i);
 					}
@@ -4768,23 +4919,31 @@ namespace Game1
 					effPaints[j + myVector.size()].effCharPaint = GameScr.efs[skillPaint.effectHappenOnMob - 1];
 					effPaints[j + myVector.size()].eChar = (Char)myVector2.elementAt(j);
 				}
-				int type = 0;
-				if (mobFocus != null)
-				{
-					type = 1;
-				}
-				else if (charFocus != null)
-				{
-					type = 2;
-				}
-				if (myVector.size() == 0 && myVector2.size() == 0)
+				int type = targetChar != null ? 2 : targetMob != null ? 1 : 0;
+				if (type == 0)
 				{
 					stopUseChargeSkill();
+					return;
 				}
-				if (me && !isSelectingSkillUseAlone() && !hasSendAttack)
+				if (castSkill != null || !isSelectingSkillUseAlone())
 				{
-					Service.gI().sendPlayerAttack(myVector, myVector2, type);
 					hasSendAttack = true;
+					Skill selected = myskill;
+					bool restoreSkill = castSkill != null && selected != null
+						&& castSkill.template.id != selected.template.id;
+					if (castSkill != null)
+					{
+						castSkill.lastTimeUseThisSkill = mSystem.currentTimeMillis();
+					}
+					if (restoreSkill)
+					{
+						Service.gI().selectSkill(castSkill.template.id);
+					}
+					Service.gI().sendPlayerAttack(myVector, myVector2, type);
+					if (restoreSkill)
+					{
+						Service.gI().selectSkill(selected.template.id);
+					}
 				}
 				return;
 			}

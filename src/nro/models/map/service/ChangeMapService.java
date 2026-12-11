@@ -293,6 +293,14 @@ public class ChangeMapService {
         changeMap(pl, null, mapId, zone, x, y, NON_SPACE_SHIP);
     }
 
+    public boolean returnPlayerHome(Player player) {
+        if (player == null || player.gender < ConstPlayer.TRAI_DAT || player.gender > ConstPlayer.XAYDA) {
+            return false;
+        }
+        Zone home = MapService.gI().getZoneByMapIDAndZoneID(21 + player.gender, 0);
+        return home != null && changeMap(player, home, -1, -1, 200, 336, NON_SPACE_SHIP);
+    }
+
     /**
      * Chuyển map
      *

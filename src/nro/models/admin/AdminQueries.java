@@ -56,12 +56,12 @@ public final class AdminQueries {
         JsonArray players = new JsonArray();
         String sql = """
                 SELECT p.id, p.account_id, p.name, p.data_inventory, p.data_point, p.data_task,
-                       p.pet, p.event_point, a.ban, a.active
+                       p.pet, p.event_point, %s AS ban, a.active
                 FROM player AS p LEFT JOIN account AS a ON a.id = p.account_id
                 WHERE ? = '' OR p.id = ? OR p.account_id = ? OR LOCATE(?, p.name) > 0
                 ORDER BY p.id DESC
                 LIMIT 60
-                """;
+                """.formatted(AdminAccounts.characterBanExpression());
         try (Connection connection = LocalManager.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, search);

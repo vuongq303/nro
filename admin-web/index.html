@@ -6,17 +6,30 @@
   <meta name="referrer" content="no-referrer">
   <title>Quản trị Ngọc Rồng</title>
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/operations.css">
   <script src="/app.js" defer></script>
+  <script src="/management.js" defer></script>
+  <script src="/operations.js" defer></script>
 </head>
 <body>
   <div class="app-shell">
     <aside class="sidebar">
       <div class="brand"><span class="brand-mark" aria-hidden="true">NR</span> <span>Quản trị Ngọc Rồng</span></div>
       <nav class="workspace-nav" aria-label="Chức năng quản trị">
+        <div class="nav-section" role="group" aria-label="Nhân vật và vật phẩm">
         <button type="button" id="nav-players" aria-current="page" aria-controls="players-view"><span class="nav-symbol nav-player" aria-hidden="true"></span>Nhân vật</button>
+        <button type="button" id="nav-accounts" aria-controls="accounts-view"><span class="nav-symbol nav-player" aria-hidden="true"></span>Tài khoản</button>
         <button type="button" id="nav-gifts" aria-controls="gifts-view"><span class="nav-symbol nav-gift" aria-hidden="true"></span>Tặng vật phẩm</button>
+        </div>
+        <div class="nav-section" role="group" aria-label="Vận hành máy chủ">
+        <button type="button" id="nav-events" aria-controls="events-view"><span class="nav-symbol nav-gift" aria-hidden="true"></span>Giftcode và EXP</button>
         <button type="button" id="nav-bosses" aria-controls="bosses-view"><span class="nav-symbol nav-boss" aria-hidden="true"></span>Triệu hồi boss</button>
+        <button type="button" id="nav-world" aria-controls="world-view"><span class="nav-symbol nav-boss" aria-hidden="true"></span>Thế giới live</button>
+        <button type="button" id="nav-audit" aria-controls="audit-view"><span class="nav-symbol nav-guide" aria-hidden="true"></span>Nhật ký</button>
+        </div>
+        <div class="nav-section" role="group" aria-label="Tài liệu">
         <button type="button" id="nav-guide" aria-controls="guide-view"><span class="nav-symbol nav-guide" aria-hidden="true"></span>Hướng dẫn</button>
+        </div>
       </nav>
     </aside>
 
@@ -86,6 +99,7 @@
               <div class="detail-actions">
                 <div class="tabs" role="tablist" aria-label="Thao tác nhân vật">
                   <button type="button" id="tab-stats" role="tab" aria-controls="stats-panel" aria-selected="true">Chỉ số</button>
+                  <button type="button" id="tab-character" role="tab" aria-controls="character-panel" aria-selected="false" tabindex="-1">Năng lực</button>
                   <button type="button" id="tab-tasks" role="tab" aria-controls="tasks-panel" aria-selected="false" tabindex="-1">Nhiệm vụ</button>
                   <button type="button" id="tab-disciple" role="tab" aria-controls="disciple-panel" aria-selected="false" tabindex="-1">Đệ tử</button>
                   <button type="button" id="tab-inventory" role="tab" aria-controls="inventory-panel" aria-selected="false" tabindex="-1">Kho đồ</button>
@@ -105,6 +119,29 @@
                     <div><label for="stat-potential">Tiềm năng</label><input id="stat-potential" name="potential" inputmode="numeric" pattern="[0-9]+"></div>
                   </div>
                   <button type="submit" class="button primary">Lưu thay đổi</button>
+                </form>
+              </section>
+              <section id="character-panel" class="tab-panel" role="tabpanel" aria-labelledby="tab-character" hidden>
+                <div class="inventory-heading"><h3>Năng lực nhân vật</h3><button type="button" id="character-reload" class="button secondary">Tải lại</button></div>
+                <p id="character-message" class="form-message" role="status" hidden></p>
+                <form id="character-form" class="inventory-form" novalidate hidden>
+                  <fieldset id="character-fields">
+                    <legend>Chỉ số gốc và giới hạn sức mạnh</legend>
+                    <p id="character-power" class="small-text"></p>
+                    <div><label for="character-tier">Bậc giới hạn</label><select id="character-tier"></select></div>
+                    <div id="character-base-fields" class="form-grid"></div>
+                  </fieldset>
+                  <fieldset><legend>Chiêu thức</legend><div id="character-skills" class="disciple-skills"></div></fieldset>
+                  <fieldset>
+                    <legend>Nội tại</legend>
+                    <div><label for="character-intrinsic">Nội tại hiện hành</label><select id="character-intrinsic"></select></div>
+                    <div class="form-grid" id="character-intrinsic-values">
+                      <div><label for="character-intrinsic-first">Chỉ số 1</label><input id="character-intrinsic-first" type="number" step="1" inputmode="numeric"></div>
+                      <div><label for="character-intrinsic-second">Chỉ số 2</label><input id="character-intrinsic-second" type="number" step="1" inputmode="numeric"></div>
+                    </div>
+                  </fieldset>
+                  <p id="character-online-note" class="small-text" hidden>Lưu thay đổi có thể ngắt kết nối nhân vật.</p>
+                  <button type="submit" class="button primary">Lưu năng lực</button>
                 </form>
               </section>
               <section id="tasks-panel" class="tab-panel" role="tabpanel" aria-labelledby="tab-tasks" hidden>
@@ -177,9 +214,30 @@
                       <select id="inventory-container"></select>
                     </div>
                     <p id="inventory-capacity" class="small-text"></p>
+                    <button type="button" id="inventory-batch-mode" class="button secondary" aria-pressed="false">Chọn nhiều ô</button>
                   </div>
                   <p id="inventory-live-note" class="small-text inventory-live-note" hidden>Lưu thay đổi sẽ ngắt kết nối nhân vật để cập nhật kho đồ.</p>
                   <ol id="inventory-slots" class="inventory-slots" aria-label="Các ô vật phẩm"></ol>
+                  <form id="inventory-batch-form" class="inventory-form" novalidate hidden>
+                    <fieldset>
+                      <legend>Chỉnh nhiều trang bị</legend>
+                      <p id="inventory-batch-count" class="small-text" aria-live="polite"></p>
+                      <div id="inventory-batch-selection" class="manage-tags"></div>
+                      <div class="form-grid">
+                        <div><label for="batch-level">Cấp nâng cấp</label><input id="batch-level" type="number" min="0" max="8" step="1" inputmode="numeric"></div>
+                        <div><label for="batch-stars">Ô sao đã mở</label><input id="batch-stars" type="number" min="0" max="10" step="1" inputmode="numeric"></div>
+                        <div><label for="batch-activation">Bộ kích hoạt</label><select id="batch-activation"></select></div>
+                        <div><label for="batch-attack">Tăng sức đánh (%)</label><input id="batch-attack" type="number" min="1" max="100" step="1" inputmode="numeric"></div>
+                      </div>
+                      <p class="small-text">Để trống các trường muốn giữ. Phần trăm sức đánh được thêm vào mỗi món.</p>
+                      <div class="account-actions">
+                        <button type="submit" id="batch-preview-button" class="button secondary">Xem trước</button>
+                        <button type="button" id="batch-apply-button" class="button primary" disabled>Áp dụng</button>
+                      </div>
+                      <p id="inventory-batch-message" class="form-message" role="status" hidden></p>
+                      <div id="inventory-batch-results" class="manage-list" aria-live="polite"></div>
+                    </fieldset>
+                  </form>
                   <section id="inventory-editor" class="inventory-editor" aria-labelledby="inventory-item-name" hidden>
                     <div class="inventory-item-heading">
                       <div id="inventory-icon" aria-hidden="true"></div>
@@ -234,6 +292,7 @@
                 <h3>Điều khiển tài khoản</h3>
                 <p id="account-status" class="account-status"></p>
                 <div class="account-actions">
+                  <button type="button" class="button secondary" id="open-player-account">Mở hồ sơ tài khoản</button>
                   <button type="button" class="button secondary" id="kick-player">Ngắt kết nối</button>
                   <button type="button" class="button danger" id="ban-player">Khóa tài khoản</button>
                   <button type="button" class="button secondary" id="unban-player">Mở khóa tài khoản</button>
@@ -244,6 +303,79 @@
           </section>
         </div>
       </div>
+
+      <div id="accounts-view" class="work-grid" hidden>
+        <section class="panel" aria-labelledby="accounts-title">
+          <div class="panel-header"><h2 id="accounts-title" tabindex="-1">Tài khoản</h2></div>
+          <div class="search-wrap catalog-search"><span class="search-icon" aria-hidden="true"></span><input id="accounts-query" type="search" placeholder="Tên đăng nhập hoặc ID" aria-label="Tìm tài khoản" autocomplete="off"></div>
+          <p id="accounts-message" class="empty-list" role="status" hidden></p>
+          <div id="accounts-results" class="player-results"></div>
+        </section>
+        <section class="panel manage-panel" aria-labelledby="account-detail-name">
+          <h2 id="account-detail-name">Chọn tài khoản</h2>
+          <p id="account-detail-message" class="form-message" role="status" hidden></p>
+          <div id="account-detail-body" class="manage-stack" hidden>
+            <p id="account-detail-summary" class="small-text"></p>
+            <div id="account-characters" class="account-actions" aria-label="Nhân vật của tài khoản"></div>
+            <div class="account-actions">
+              <button type="button" class="button secondary" id="account-role"></button>
+              <button type="button" class="button secondary" id="account-active"></button>
+              <button type="button" class="button secondary" id="account-kick">Ngắt kết nối</button>
+            </div>
+            <form id="account-ban-form" class="inventory-form" novalidate>
+              <fieldset>
+                <legend>Khóa tài khoản</legend>
+                <div id="account-ban-duration-field"><label for="account-ban-duration">Số phút khóa</label><input id="account-ban-duration" type="number" min="1" step="1" placeholder="Để trống để khóa vĩnh viễn"></div>
+                <div><label for="account-ban-reason">Lý do</label><input id="account-ban-reason" maxlength="240" required></div>
+                <div class="account-actions"><button type="submit" class="button danger">Khóa tài khoản</button><button type="button" id="account-unban" class="button secondary">Mở khóa</button></div>
+              </fieldset>
+            </form>
+            <h3>Lịch sử tài khoản</h3>
+            <div id="account-history" class="manage-list"></div>
+          </div>
+        </section>
+      </div>
+
+      <div id="events-view" class="gift-grid" hidden>
+        <section class="panel manage-panel" aria-labelledby="events-title">
+          <div class="inventory-heading"><h2 id="events-title" tabindex="-1">Giftcode</h2><button type="button" id="events-reload" class="button secondary">Tải lại</button></div>
+          <p id="events-message" class="form-message" role="status" hidden></p>
+          <form id="giftcode-form" class="inventory-form" novalidate>
+            <fieldset>
+              <legend>Tạo giftcode</legend>
+              <div class="form-grid">
+                <div><label for="giftcode-code">Mã</label><input id="giftcode-code" maxlength="32" autocomplete="off"></div>
+                <div><label for="giftcode-limit">Số lượt dùng</label><input id="giftcode-limit" type="number" min="1" step="1" inputmode="numeric"></div>
+              </div>
+              <div><label for="giftcode-end">Hạn sử dụng</label><input id="giftcode-end" type="datetime-local"></div>
+              <div id="giftcode-rewards" class="manage-list" aria-label="Vật phẩm thưởng"></div>
+              <div class="account-actions"><button type="button" id="giftcode-add-reward" class="button secondary">Thêm quà</button><button type="submit" class="button primary">Tạo mã</button></div>
+            </fieldset>
+          </form>
+          <h3 class="manage-subheading">Mã đã tạo</h3>
+          <div id="giftcode-list" class="manage-list"></div>
+        </section>
+        <section class="panel manage-panel" aria-labelledby="exp-event-title">
+          <h2 id="exp-event-title">Lịch EXP</h2>
+          <p id="exp-event-summary" class="small-text"></p>
+          <form id="exp-event-form" class="inventory-form" novalidate>
+            <fieldset>
+              <legend>Đặt lịch</legend>
+              <div><label for="exp-event-rate">Hệ số EXP</label><input id="exp-event-rate" type="number" min="1" max="127" step="1" inputmode="numeric"></div>
+              <div><label for="exp-event-start">Bắt đầu</label><input id="exp-event-start" type="datetime-local"></div>
+              <div><label for="exp-event-end">Kết thúc</label><input id="exp-event-end" type="datetime-local"></div>
+              <div class="account-actions"><button type="submit" class="button primary">Lưu lịch</button><button type="button" class="button secondary" id="exp-event-cancel">Hủy lịch</button></div>
+            </fieldset>
+          </form>
+        </section>
+      </div>
+
+      <section id="world-view" aria-labelledby="world-title" hidden>
+        <div id="world-root"></div>
+      </section>
+      <section id="audit-view" aria-labelledby="audit-title" hidden>
+        <div id="audit-root"></div>
+      </section>
 
       <div id="gifts-view" class="gift-grid" hidden>
         <section class="panel catalog-panel" aria-labelledby="catalog-title">
@@ -459,5 +591,15 @@
   </dialog>
 
   <p id="global-message" class="toast" role="status" hidden></p>
+  <dialog id="manage-confirm-dialog" aria-labelledby="manage-confirm-title" aria-describedby="manage-confirm-text">
+    <form id="manage-confirm-form">
+      <h2 id="manage-confirm-title"></h2>
+      <p id="manage-confirm-text" class="dialog-description"></p>
+      <div class="dialog-actions">
+        <button type="button" id="manage-confirm-cancel" class="button quiet" autofocus>Hủy</button>
+        <button type="submit" class="button danger">Xác nhận</button>
+      </div>
+    </form>
+  </dialog>
 </body>
 </html>

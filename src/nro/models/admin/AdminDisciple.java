@@ -47,6 +47,7 @@ final class AdminDisciple {
         if (skills.size() > 5 || ((stats == null || stats.size() == 0) && skills.size() == 0)) {
             throw new IllegalArgumentException("Hãy chọn chỉ số hoặc tối đa 5 ô kỹ năng đệ tử.");
         }
+        AdminAudit.ensureStorage();
 
         synchronized (Client.PLAYER_STATE_LOCK) {
             Player online = livePlayer(playerId);
@@ -121,6 +122,10 @@ final class AdminDisciple {
                         statement.setInt(2, playerId);
                         statement.executeUpdate();
                     }
+                    AdminAudit.record(connection, "disciple.update", playerId,
+                            online == null ? null : (int) online.getSession().userId,
+                            online == null ? null : online.name, "Chỉnh chỉ số hoặc kỹ năng đệ tử",
+                            new JsonParser().parse(original), encoded);
                 }
                 connection.commit();
                 return new Attempt(encoded, statsEdit, skillEdit, changed);

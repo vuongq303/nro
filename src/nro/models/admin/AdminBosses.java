@@ -70,6 +70,14 @@ final class AdminBosses {
         result.addProperty("actorId", boss.id);
         result.addProperty("x", x);
         result.addProperty("y", y);
+        JsonObject spawned = new JsonObject();
+        spawned.addProperty("boss", boss.name);
+        spawned.addProperty("actorId", boss.id);
+        spawned.addProperty("mapId", mapId);
+        spawned.addProperty("zoneId", zoneId);
+        spawned.addProperty("x", x);
+        spawned.addProperty("y", y);
+        AdminOperations.recordExternal("boss.spawn", null, null, null, "Triệu hồi boss", null, spawned);
         return result;
     }
 

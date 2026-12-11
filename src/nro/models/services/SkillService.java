@@ -43,7 +43,8 @@ public class SkillService {
     }
 
     public boolean useSkill(Player player, Player plTarget, Mob mobTarget, int status, Message msg) {
-        if (player == null || player.playerSkill == null || player.playerSkill.skillSelect == null
+        if (player == null || player.nPoint == null || player.isDie() || player.playerSkill == null
+                || player.playerSkill.skillSelect == null || player.playerSkill.skillSelect.template == null
                 || (plTarget != null && plTarget.zone != player.zone)
                 || (mobTarget != null && mobTarget.zone != player.zone)) {
             return false;

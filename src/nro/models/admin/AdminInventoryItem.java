@@ -20,6 +20,8 @@ final class AdminInventoryItem {
     private static final int MAX_OPTION_PARAM = 65_535;
     private static final int MAX_FLAT_HP_KI = MAX_OPTION_PARAM * 1000;
     private static final int EXPIRY_OPTION = 93;
+    private static final int ATTACK_PERCENT_OPTION = 50;
+    static final int MAX_ATTACK_PERCENT = 100;
     private static final int NORMAL_STACK_LIMIT = 99_999;
     private static final int MATERIAL_STACK_LIMIT = 100_000_000;
 
@@ -92,9 +94,10 @@ final class AdminInventoryItem {
         Integer upgradeLevel = equipment ? optional(input, "upgradeLevel", AdminEquipmentEdit.maxUpgradeLevel()) : null;
         Integer openedStars = equipment ? optional(input, "openedStars", AdminEquipmentEdit.maxOpenedStars()) : null;
         Integer activationId = equipment ? optional(input, "activationId", MAX_OPTION_ID) : null;
+        Integer attackPercent = equipment ? optional(input, "attackPercent", MAX_ATTACK_PERCENT) : null;
         boolean replaceOptions = update && input.has("options");
         boolean editEquipment = upgradeLevel != null || openedStars != null || activationId != null;
-        if (quantity == null && !replaceOptions && !editEquipment) {
+        if (quantity == null && !replaceOptions && !editEquipment && attackPercent == null) {
             throw new IllegalArgumentException("Hãy nhập ít nhất một thay đổi cho vật phẩm.");
         }
         if (quantity != null && quantity < 1) {
@@ -120,6 +123,17 @@ final class AdminInventoryItem {
         }
         if (editEquipment) {
             AdminEquipmentEdit.apply(updated, upgradeLevel, openedStars, activationId);
+        }
+        if (attackPercent != null) {
+            ItemOptionTemplate template = configuredOption(ATTACK_PERCENT_OPTION);
+            if (attackPercent < 1 || template == null || !AdminEquipmentEdit.supportsUpgrade(updated)) {
+                throw new IllegalArgumentException("Chỉ có thể thêm 1–100% sức đánh cho áo, quần, găng, giày và nhẫn/rađa.");
+            }
+            boolean exists = updated.itemOptions.stream().anyMatch(option -> option.optionTemplate.id == ATTACK_PERCENT_OPTION
+                    && option.param == attackPercent);
+            if (!exists) {
+                updated.itemOptions.add(new ItemOption(template, attackPercent));
+            }
         }
         validateOptionCount(updated.itemOptions.size());
         updated.options = item.options == item.itemOptions ? updated.itemOptions : item.options;

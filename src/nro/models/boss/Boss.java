@@ -461,6 +461,24 @@ public class Boss extends Player implements IBoss {
         return this.adminSpawnEnded;
     }
 
+    public final synchronized void stopAdminEncounter() {
+        if (!this.adminSpawn) {
+            throw new IllegalStateException("Không thể thu hồi boss tự nhiên.");
+        }
+        // Removal is not a defeat. Skip death, rewards and scripted phase transitions.
+        this.adminSpawnEnded = true;
+        this.beforeDispose = true;
+        this.prepareBom = false;
+        this.bossStatus = BossStatus.REST;
+        this.adminSpawnLocation = null;
+        this.adminSpawnZone = null;
+        this.lastZone = null;
+        this.playerTarger = null;
+        if (this.nPoint != null) {
+            this.nPoint.hp = 0;
+        }
+    }
+
     protected final Zone companionJoinZone() {
         Zone current = this.parentBoss.zone;
         return current != null ? current : this.parentBoss.adminSpawnZone;

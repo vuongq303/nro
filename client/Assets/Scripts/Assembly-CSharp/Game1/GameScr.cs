@@ -2272,7 +2272,7 @@ namespace Game1
 			{
 				return false;
 			}
-			Char @char = findCharInMap(m.mobId);
+			Char @char = m.isMobMe ? findCharInMap(m.mobId) : null;
 			if (@char != null && @char.cTypePk != 5)
 			{
 				return Char.myCharz().isMeCanAttackOtherPlayer(@char);
@@ -2282,15 +2282,21 @@ namespace Game1
 
 		private bool checkSkillValid()
 		{
-			if (Char.myCharz().myskill != null && ((Char.myCharz().myskill.template.manaUseType != 1 && Char.myCharz().cMP < Char.myCharz().myskill.manaUse) || (Char.myCharz().myskill.template.manaUseType == 1 && Char.myCharz().cMP < Char.myCharz().cMPFull * Char.myCharz().myskill.manaUse / 100)))
+			return checkSkillValid(Char.myCharz().myskill);
+		}
+
+		private bool checkSkillValid(Skill skill)
+		{
+			if (!isLearnedSkill(skill))
+			{
+				GameCanvas.startOKDlg(mResources.SKILL_FAIL);
+				return false;
+			}
+			Char player = Char.myCharz();
+			if (player.cMP < player.getRequiredSkillKi(skill))
 			{
 				info1.addInfo(mResources.NOT_ENOUGH_MP, 0);
 				auto = 0;
-				return false;
-			}
-			if (Char.myCharz().myskill == null || (Char.myCharz().myskill.template.maxPoint > 0 && Char.myCharz().myskill.point == 0))
-			{
-				GameCanvas.startOKDlg(mResources.SKILL_FAIL);
 				return false;
 			}
 			return true;
@@ -2298,15 +2304,13 @@ namespace Game1
 
 		private bool checkSkillValid2()
 		{
-			if ((Char.myCharz().myskill == null || ((Char.myCharz().myskill.template.manaUseType == 1 || Char.myCharz().cMP >= Char.myCharz().myskill.manaUse) && (Char.myCharz().myskill.template.manaUseType != 1 || Char.myCharz().cMP >= Char.myCharz().cMPFull * Char.myCharz().myskill.manaUse / 100))) && Char.myCharz().myskill != null)
-			{
-				if (Char.myCharz().myskill.template.maxPoint > 0)
-				{
-					return Char.myCharz().myskill.point != 0;
-				}
-				return true;
-			}
-			return false;
+			Char player = Char.myCharz();
+			return isLearnedSkill(player.myskill) && player.cMP >= player.getRequiredSkillKi(player.myskill);
+		}
+
+		private static bool isLearnedSkill(Skill skill)
+		{
+			return skill != null && skill.template != null && (skill.template.maxPoint <= 0 || skill.point > 0);
 		}
 
 		public void resetButton()
@@ -3875,11 +3879,11 @@ namespace Game1
 
 		public void doUseSkill(Skill skill, bool isShortcut)
 		{
-			if ((TileMap.mapID == 112 || TileMap.mapID == 113) && Char.myCharz().cTypePk == 0)
+			if (skill == null || ((TileMap.mapID == 112 || TileMap.mapID == 113) && Char.myCharz().cTypePk == 0))
 			{
 				return;
 			}
-			if (Char.myCharz().isSelectingSkillUseAlone())
+			if (skill.template.isUseAlone())
 			{
 				doUseSkillNotFocus(skill);
 				return;
@@ -3897,7 +3901,7 @@ namespace Game1
 
 		public void doUseSkillNotFocus(Skill skill)
 		{
-			if (((TileMap.mapID != 112 && TileMap.mapID != 113) || Char.myCharz().cTypePk != 0) && checkSkillValid())
+			if (((TileMap.mapID != 112 && TileMap.mapID != 113) || Char.myCharz().cTypePk != 0) && checkSkillValid(skill))
 			{
 				selectedIndexSkill = -1;
 				if (skill != null)
