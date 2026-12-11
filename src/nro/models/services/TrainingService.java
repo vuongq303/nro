@@ -129,7 +129,7 @@ public class TrainingService {
 
     public void tangTnsmLuyenTap(Player player, long tnsm) {
         if (player.isPl()) {
-            player.tnsmLuyenTap += Math.max(100, tnsm / (100 * (Service.gI().getCurrLevel(player) + 1)));
+            player.tnsmLuyenTap += Math.max(100, tnsm / (100 * (Service.gI().getRewardLevel(player) + 1)));
             if (player.tnsmLuyenTap > 10_000_000) {
                 player.tnsmLuyenTap = 10_000_000;
             }

@@ -178,8 +178,8 @@ public class BotAttackplayer extends Bot {
         if (isPl() && targetPlayer.isPl()
                 && typePk == ConstPlayer.PK_PVP_2 && targetPlayer.typePk == ConstPlayer.PK_PVP_2) {
             long reward = nPoint.calSucManhTiemNang(realDame / 10);
-            int levelDivisor = Math.abs(Service.gI().getCurrLevel(this) - Service.gI().getCurrLevel(targetPlayer)) + 1;
-            Service.gI().addCombatSMTN(targetPlayer, nPoint, reward, levelDivisor, false);
+            int levelDivisor = Service.gI().getRewardLevelDifference(this, targetPlayer) + 1;
+            Service.gI().addSMTN(targetPlayer, (byte) 2, reward / levelDivisor, false);
         }
     }
 

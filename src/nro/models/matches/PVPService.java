@@ -157,7 +157,7 @@ public class PVPService {
             return;
         }
 
-        if (Service.gI().getCurrLevel(pl) != Service.gI().getCurrLevel(plMap)) {
+        if (Service.gI().getRewardLevelDifference(pl, plMap) > 0) {
             Service.gI().sendThongBao(pl, "Luyện tập cùng đối thủ ở cấp " + Service.gI().getCurrStrLevel(pl) + " để đạt hiệu quả tốt nhất");
         }
 

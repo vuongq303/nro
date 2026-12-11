@@ -1677,10 +1677,6 @@ public class NPoint {
         return addExp(multiplyExp(value / 100, percent), value % 100 * percent / 100);
     }
 
-    public long reducePowerGain(long gain) {
-        return power >= 40_000_000_000L ? gain / 30 : gain;
-    }
-
     public short getTileHutHp(boolean isMob) {
         if (isMob) {
             return (short) (this.tlHutHp + this.tlHutHpMob);

@@ -1025,8 +1025,8 @@ public class SkillService {
             Service.gI().reload_HP_NV(plInjure);
             if (plAtt.isPl() && plInjure.isPl() && plAtt.typePk == ConstPlayer.PK_PVP_2 && plInjure.typePk == ConstPlayer.PK_PVP_2) {
                 long reward = plAtt.nPoint.calSucManhTiemNang(dameHit / 10);
-                int levelDivisor = Math.abs(Service.gI().getCurrLevel(plAtt) - Service.gI().getCurrLevel(plInjure)) + 1;
-                Service.gI().addCombatSMTN(plInjure, plAtt.nPoint, reward, levelDivisor, false);
+                int levelDivisor = Service.gI().getRewardLevelDifference(plAtt, plInjure) + 1;
+                Service.gI().addSMTN(plInjure, (byte) 2, reward / levelDivisor, false);
             }
             if (plInjure.isDie() && !plAtt.isBoss && !plInjure.isBoss && MapService.gI().isMapMaBu(plInjure.zone.map.mapId)) {
                 plAtt.fightMabu.changePoint((byte) 5);

@@ -145,10 +145,8 @@ public class Clan {
 
             // Kiểm tra các điều kiện
             if (pl != null && !plOri.equals(pl) && pl.zone != null && plOri.zone.equals(pl.zone)) {
-                int levelOri = Service.gI().getCurrLevel(plOri); // Cấp độ người khởi xướng
-                int levelTarget = Service.gI().getCurrLevel(pl); // Cấp độ mục tiêu
-                int levelDiff = Math.abs(levelTarget - levelOri); // Chênh lệch cấp độ
-                long tnsm = param / (levelDiff == 0 ? 1 : levelDiff);
+                int levelDiff = Service.gI().getRewardLevelDifference(plOri, pl);
+                long tnsm = param / Math.max(1, levelDiff);
                 // Thêm SMTN cho người nhận
                 Service.gI().addSMTN(pl, (byte) 1, tnsm, false);
             }

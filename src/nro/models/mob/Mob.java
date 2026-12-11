@@ -199,7 +199,7 @@ public class Mob {
             plAtt.satellite.isDefend = false;
         }
         long reward = getTiemNangForPlayer(plAtt, damage);
-        Service.gI().addCombatSMTN(plAtt, plAtt.nPoint, reward, 1, true);
+        Service.gI().addSMTN(plAtt, (byte) 2, reward, true);
         TrainingService.gI().tangTnsmLuyenTap(plAtt, reward);
         plAtt.total_damage_maydam += damage;
         Service.gI().updatePlayerTotalDamage(plAtt);
@@ -227,9 +227,9 @@ public class Mob {
     }
 
     public long getTiemNangForPlayer(Player pl, long dame) {
-        int levelPlayer = Service.gI().getCurrLevel(pl);
         int levelMob = this.level;
-        int checkLevel = Math.abs(levelPlayer - this.level);
+        int levelPlayer = Service.gI().getMobRewardLevel(pl, levelMob);
+        int checkLevel = Math.abs(levelPlayer - levelMob);
         long tiemNang = (long) (dame + (point.getHpFull() * 0.0005));
         switch (this.tempId) {
             case 0:
@@ -239,11 +239,7 @@ public class Mob {
         if (checkLevel > 5 && levelPlayer > levelMob) {
             tiemNang = 1;
         } else {
-            if (checkLevel < 0) {
-                checkLevel = Math.abs(levelMob - levelPlayer);
-            } else {
-                tiemNang /= (int) (checkLevel * 0.5) + 1.25;
-            }
+            tiemNang /= (int) (checkLevel * 0.5) + 1.25;
         }
         if (tiemNang < 1) {
             tiemNang = 1;

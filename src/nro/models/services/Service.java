@@ -33,7 +33,6 @@ import nro.models.managers.TopBanDoKhoBau;
 import nro.models.managers.TopConDuongRanDoc;
 import nro.models.managers.TopKhiGasHuyDiet;
 import nro.models.map.Zone;
-import nro.models.player.NPoint;
 import nro.models.player.Player;
 import nro.models.network.MySession;
 import nro.models.skill.Skill;
@@ -58,6 +57,8 @@ import nro.models.server.Manager;
  *
  */
 public class Service {
+
+    private static final int MAX_REWARD_LEVEL = 13; // Cấp ngay trước mốc 40 tỷ sức mạnh.
 
     public static final int[] flagTempId = {363, 364, 365, 366, 367, 368, 369, 370, 371, 519, 520, 747};
     public static final int[] flagIconId = {2761, 2330, 2323, 2327, 2326, 2324, 2329, 2328, 2331, 4386, 4385, 2325};
@@ -956,41 +957,28 @@ public class Service {
     }
 
     public void addSMTN(Player player, byte type, long param, boolean isOri) {
-        addSMTN(player, type, param, param, isOri);
-    }
-
-    public void addCombatSMTN(Player recipient, NPoint attacker, long reward, int levelDivisor, boolean isOri) {
-        if (attacker == null || reward <= 0) {
-            return;
-        }
-        long powerReward = Math.max(1L, attacker.reducePowerGain(reward));
-        addSMTN(recipient, (byte) 2, powerReward / levelDivisor, reward / levelDivisor, isOri);
-    }
-
-    private void addSMTN(Player player, byte type, long powerReward, long potentialReward, boolean isOri) {
-        if (player.nPoint == null || (powerReward <= 0 && potentialReward <= 0)) {
+        if (player.nPoint == null || param <= 0) {
             return;
         }
 
         if (player.isPet) {
-            player.nPoint.powerUp(powerReward);
-            player.nPoint.tiemNangUp(potentialReward);
+            player.nPoint.powerUp(param);
+            player.nPoint.tiemNangUp(param);
 
             Player master = ((Pet) player).master;
             if (master.nPoint != null) {
-                long masterPowerReward = master.nPoint.reducePowerGain(powerReward / 2);
-                addSMTN(master, type, masterPowerReward, potentialReward / 2, true);
+                addSMTN(master, type, param / 2, true);
             }
             return;
         }
         if (player.isBot) {
-            player.nPoint.power += Math.min(powerReward, Long.MAX_VALUE - Math.max(0L, player.nPoint.power));
-            player.nPoint.tiemNangUp(potentialReward);
+            player.nPoint.power += Math.min(param, Long.MAX_VALUE - Math.max(0L, player.nPoint.power));
+            player.nPoint.tiemNangUp(param);
             return;
         }
 
-        long powerGain = type == 1 ? 0 : player.nPoint.powerUp(powerReward);
-        long potentialGain = type == 1 || type == 2 ? player.nPoint.tiemNangUp(potentialReward) : 0;
+        long powerGain = type == 1 ? 0 : player.nPoint.powerUp(param);
+        long potentialGain = type == 1 || type == 2 ? player.nPoint.tiemNangUp(param) : 0;
         sendPowerAndPotentialGain(player, powerGain, potentialGain);
 
         long actualGain = Math.max(powerGain, potentialGain);
@@ -1055,6 +1043,19 @@ public class Service {
 
     public String getCurrStrLevel(Player pl) {
         return ListCaption(pl.gender).get(getCurrLevel(pl));
+    }
+
+    public int getRewardLevel(Player player) {
+        return Math.min(getCurrLevel(player), MAX_REWARD_LEVEL);
+    }
+
+    public int getRewardLevelDifference(Player first, Player second) {
+        return Math.abs(getRewardLevel(first) - getRewardLevel(second));
+    }
+
+    public int getMobRewardLevel(Player player, int mobLevel) {
+        // Từ cấp 13, người chơi có thể bắt kịp quái mà không chịu thêm phạt khi vượt cấp quái.
+        return Math.min(getCurrLevel(player), Math.max(MAX_REWARD_LEVEL, mobLevel));
     }
 
     public int getCurrLevel(Player pl) {

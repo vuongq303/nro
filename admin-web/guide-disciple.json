@@ -189,21 +189,21 @@
       "summary": "Đánh quái cho sức mạnh và tiềm năng. Tiềm năng dùng để tăng chỉ số gốc cho bản thân hoặc đệ tử.",
       "keywords": ["tiềm năng", "sức mạnh", "đánh quái", "x exp", "bùa trí tuệ", "giáp gốc", "chí mạng gốc", "chênh cấp", "hết tiềm năng"],
       "steps": [
-        "Chọn quái gần cấp của nhân vật. Khi nhân vật cao hơn quái quá 5 cấp, phần tiềm năng cơ bản từ đòn đánh tụt xuống 1 trước các hệ số.",
+        "Chọn quái gần cấp của nhân vật. Khi cấp tính thưởng cao hơn quái quá 5 cấp, phần thưởng cơ bản từ đòn đánh là 1 trước khi tính các hệ số.",
         "Mở bảng Tiềm năng, chọn chỉ số của nhân vật hoặc mở bảng Thông tin đệ tử để tăng chỉ số của đệ tử.",
         "Mỗi lượt HP gốc hoặc KI gốc tăng 20. Mỗi lượt sức đánh gốc, giáp gốc hoặc chí mạng gốc tăng 1. Game trừ tiềm năng của đối tượng được tăng và xét trần theo bậc đã mở.",
-        "Khi đệ tử đánh quái, đệ tử nhận sức mạnh và tiềm năng. Sư phụ nhận một nửa tiềm năng của đệ tử và một nửa sức mạnh trước khi xét hệ số của sư phụ."
+        "Khi đệ tử đánh quái, sư phụ nhận thêm một nửa phần thưởng sức mạnh và tiềm năng của đệ tử, trước khi áp dụng trần sức mạnh của từng nhân vật."
       ],
       "notes": [
         "Khi nhân vật chạm trần sức mạnh, tiềm năng vẫn tiếp tục tăng. Hãy mở bậc mới để tiếp tục nhận sức mạnh từ đòn đánh.",
-        "Trang bị, bùa, một số hiệu ứng và hệ số máy chủ thay đổi lượng thưởng. Từ 40 tỷ sức mạnh, tiềm năng được cộng đủ sau khi tính các hệ số này và chênh cấp. Phần thưởng sức mạnh từ chiến đấu vẫn áp dụng hệ số chia 30.",
+        "Trang bị, bùa, một số hiệu ứng và hệ số máy chủ thay đổi lượng thưởng. Từ 40 tỷ sức mạnh, tăng thêm sức mạnh sẽ không làm giảm lượng sức mạnh và tiềm năng nhận từ cùng một con quái.",
         "Đệ tử cũng tự dùng tiềm năng để tăng ngẫu nhiên một chỉ số trong lúc cập nhật. Tiềm năng của đệ tử có thể giảm ngay cả khi bạn chưa bấm tăng."
       ],
       "sources": [
         {"label": "Tiềm năng theo đòn đánh và chênh cấp", "path": "src/nro/models/mob/Mob.java", "line": 229},
-        {"label": "Cộng sức mạnh, tiềm năng và chia cho sư phụ", "path": "src/nro/models/services/Service.java", "line": 957},
-        {"label": "Hệ số thưởng và giảm sức mạnh ở mốc 40 tỷ", "path": "src/nro/models/player/NPoint.java", "line": 1599},
-        {"label": "Tăng chỉ số bằng tiềm năng", "path": "src/nro/models/player/NPoint.java", "line": 1886},
+        {"label": "Cộng sức mạnh, tiềm năng và chia cho sư phụ", "path": "src/nro/models/services/Service.java", "line": 959},
+        {"label": "Hệ số thưởng sức mạnh và tiềm năng", "path": "src/nro/models/player/NPoint.java", "line": 1599},
+        {"label": "Tăng chỉ số bằng tiềm năng", "path": "src/nro/models/player/NPoint.java", "line": 1885},
         {"label": "Đệ tử tự tăng điểm", "path": "src/nro/models/player/Pet.java", "line": 758}
       ]
     },
