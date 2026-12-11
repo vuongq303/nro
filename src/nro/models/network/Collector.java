@@ -1,5 +1,6 @@
 package nro.models.network;
 
+import java.io.BufferedInputStream;
 import java.net.Socket;
 import java.io.DataInputStream;
 import java.io.IOException;
@@ -10,7 +11,7 @@ import nro.models.interfaces.ISession;
 public final class Collector
         implements Runnable {
 
-    private ISession session;
+    private final ISession session;
     private DataInputStream dis;
     private IMessageSendCollect collect;
     private IMessageHandler messageHandler;
@@ -22,7 +23,7 @@ public final class Collector
 
     public Collector setSocket(Socket socket) {
         try {
-            this.dis = new DataInputStream(socket.getInputStream());
+            this.dis = new DataInputStream(new BufferedInputStream(socket.getInputStream()));
         } catch (IOException iOException) {
         }
         return this;
@@ -31,23 +32,29 @@ public final class Collector
     @Override
     public void run() {
         try {
-            while (this.session != null && this.session.isConnected()) {
+            while (this.session.isConnected()) {
                 Message msg = this.collect.readMessage(this.session, this.dis);
-                if (msg.command == -27) {
-                    this.session.sendKey();
-                } else {
-                    this.messageHandler.onMessage(this.session, msg);
+                try {
+                    if (!this.session.isConnected()) {
+                        break;
+                    }
+                    if (msg.command == -27) {
+                        this.session.sendKey();
+                    } else {
+                        this.messageHandler.onMessage(this.session, msg);
+                    }
+                } finally {
+                    msg.cleanup();
                 }
-                msg.cleanup();
             }
-        } catch (Exception exception) {
-        }
-        try {
-            Network.gI().getAcceptHandler().sessionDisconnect(this.session);
-        } catch (Exception exception) {
-        }
-        if (this.session != null) {
-            this.session.disconnect();
+        } catch (Exception ignored) {
+        } finally {
+            try {
+                Network.gI().getAcceptHandler().sessionDisconnect(this.session);
+            } catch (Exception ignored) {
+            } finally {
+                this.session.disconnect();
+            }
         }
     }
 
@@ -68,9 +75,4 @@ public final class Collector
         }
     }
 
-    public void dispose() {
-        this.session = null;
-        this.dis = null;
-        this.collect = null;
-    }
 }

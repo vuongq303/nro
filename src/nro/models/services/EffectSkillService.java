@@ -12,6 +12,7 @@ import java.util.List;
 import nro.models.utils.Util;
 import nro.models.map.MaBuHold;
 import nro.models.player.EffectSkill;
+import nro.models.player.NewSkill;
 import nro.models.utils.Logger;
 
 /**
@@ -444,31 +445,49 @@ public class EffectSkillService {
 
     public void startUseMafuba(Player player, int time) {
         if (player.effectSkill != null) {
-            player.effectSkill.isUseMafuba = true;
             player.effectSkill.timeUseMafuba = time;
             player.effectSkill.lastTimeUseMafuba = System.currentTimeMillis();
+            player.effectSkill.isUseMafuba = true;
         }
     }
 
     public void finishUseMafuba(Player player) {
-        if (player.effectSkill != null && player.newSkill != null && player.location != null) {
-            player.effectSkill.isUseMafuba = false;
-            for (Player playerMap : player.newSkill.playersTaget) {
-                try {
-                    if (player.location != null && playerMap.location != null) {
-                        EffectSkillService.gI().setIsBinh(player, playerMap, 11000 * (player.newSkill.typeItem == 0 ? 1 : 2));
-                        int x = player.location.x + ((player.newSkill.dir == -1) ? (-75) : 75);
-                        int y = player.location.y;
-                        if (player.zone != null && !MapService.gI().isMapBlackBallWar(player.zone.map.mapId)) {
-                            Service.gI().setPos(playerMap, x, y);
-                        }
-                    }
-                } catch (Exception e) {
-                    e.printStackTrace();
-                }
+        EffectSkill effect = player.effectSkill;
+        NewSkill cast = player.newSkill;
+        if (effect == null || cast == null) {
+            return;
+        }
+        synchronized (cast) {
+            if (!effect.isUseMafuba) {
+                return;
             }
-            for (Mob mobMap : player.newSkill.mobsTaget) {
-                mobMap.effectSkill.setBinh(player, System.currentTimeMillis(), 11000 * (player.effectSkill.typeBinh == 0 ? 1 : 2));
+            effect.isUseMafuba = false;
+            try {
+                if (player.beforeDispose || player.location == null || player.isDie()
+                        || !cast.isCastInCurrentZone()) {
+                    return;
+                }
+                int duration = 11000 * (cast.typeItem == 0 ? 1 : 2);
+                int x = player.location.x + (cast.dir == -1 ? -75 : 75);
+                int y = player.location.y;
+                boolean moveTargets = !MapService.gI().isMapBlackBallWar(player.zone.map.mapId);
+                for (Player playerMap : cast.playersTaget) {
+                    if (playerMap.zone != player.zone || playerMap.beforeDispose || playerMap.location == null || playerMap.isDie()) {
+                        continue;
+                    }
+                    setIsBinh(player, playerMap, duration);
+                    if (moveTargets) {
+                        Service.gI().setPos(playerMap, x, y);
+                    }
+                }
+                for (Mob mobMap : cast.mobsTaget) {
+                    if (mobMap.zone == player.zone && !mobMap.isDie()) {
+                        mobMap.effectSkill.setBinh(player, System.currentTimeMillis(), 11000 * (effect.typeBinh == 0 ? 1 : 2));
+                    }
+                }
+            } finally {
+                cast.playersTaget.clear();
+                cast.mobsTaget.clear();
             }
         }
     }

@@ -886,7 +886,7 @@ namespace Game1
 		{
 			if (image != null && image.texture != null)
 			{
-				drawRegion(image, 0, 0, image.texture.width, image.texture.height, 0, x, y, anchor);
+				__drawRegion(image, 0, 0, image.texture.width, image.texture.height, 0, x * (float)zoomLevel, y * (float)zoomLevel, anchor);
 			}
 		}
 
@@ -1001,7 +1001,15 @@ namespace Game1
 			float num5 = (float)num2 / 256f;
 			float num6 = num3 / 256f;
 			Color color = new Color(num6, num5, num4);
-			Color[] pixels = img0.texture.GetPixels();
+			Color[] pixels;
+			try
+			{
+				pixels = img0.texture.GetPixels();
+			}
+			catch (UnityException)
+			{
+				return img0;
+			}
 			float num7 = color.r;
 			float num8 = color.g;
 			float num9 = color.b;

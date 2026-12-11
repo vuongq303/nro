@@ -1,13 +1,15 @@
 package nro.models.player;
 
 import nro.models.item.Item;
+import nro.models.map.Zone;
 import nro.models.mob.Mob;
 import nro.models.skill.Skill;
 import nro.models.services.SkillService;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Timer;
-import java.util.TimerTask;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 /**
  *
@@ -19,8 +21,12 @@ public class NewSkill {
     public static final int TIME_GONG = 2000;
     public static final int TIME_END_24_25 = 3000;
     public static final int TIME_END_26 = 11000;
+    private static final int CAST_TICK_MS = 250;
+    private static final ScheduledThreadPoolExecutor CASTS = createCastExecutor();
 
     private Player player;
+    private Zone castZone;
+    private ScheduledFuture<?> castTask;
 
     public NewSkill(Player player) {
         this.player = player;
@@ -44,7 +50,7 @@ public class NewSkill {
 
     public List<Mob> mobsTaget;
 
-    public boolean isStartSkillSpecial;
+    public volatile boolean isStartSkillSpecial;
 
     public byte stepSkillSpecial;
 
@@ -85,13 +91,40 @@ public class NewSkill {
         return 0;
     }
 
-    private void update() {
-        if (this.isStartSkillSpecial = true) {
-            SkillService.gI().updateSkillSpecial(player);
-        }
+    private static ScheduledThreadPoolExecutor createCastExecutor() {
+        int workerCount = Math.min(4, Math.max(2, Runtime.getRuntime().availableProcessors()));
+        ScheduledThreadPoolExecutor result = new ScheduledThreadPoolExecutor(workerCount, task -> {
+            Thread worker = new Thread(task, "Skill casting");
+            worker.setDaemon(true);
+            return worker;
+        });
+        result.setRemoveOnCancelPolicy(true);
+        return result;
     }
 
-    public void setSkillSpecial(byte dir, short _xPlayer, short _yPlayer, short _xObjTaget, short _yObjTaget) {
+    public static void scheduleCompletion(Runnable completion, int delayMs) {
+        CASTS.schedule(completion, delayMs, TimeUnit.MILLISECONDS);
+    }
+
+    private synchronized void update() {
+        if (!isStartSkillSpecial) {
+            return;
+        }
+        if (player == null || player.beforeDispose || player.zone != castZone) {
+            closeSkillSpecial();
+            return;
+        }
+        SkillService.gI().updateSkillSpecial(player);
+    }
+
+    public synchronized boolean setSkillSpecial(byte dir, short _xPlayer, short _yPlayer, short _xObjTaget, short _yObjTaget) {
+        if (player == null || player.beforeDispose || player.zone == null || player.playerSkill == null
+                || player.playerSkill.skillSelect == null || player.playerSkill.skillSelect.template == null
+                || isStartSkillSpecial || player.effectSkill != null && player.effectSkill.isUseMafuba) {
+            return false;
+        }
+        playersTaget.clear();
+        mobsTaget.clear();
         if (player.itemTime != null && player.itemTime.isUseNCD) {
             typeItem = 2;
         } else {
@@ -122,7 +155,13 @@ public class NewSkill {
         this.isStartSkillSpecial = true;
         this.stepSkillSpecial = 0;
         this.lastTimeSkillSpecial = System.currentTimeMillis();
-        this.start(250);
+        this.castZone = player.zone;
+        this.castTask = CASTS.scheduleWithFixedDelay(this::update, CAST_TICK_MS, CAST_TICK_MS, TimeUnit.MILLISECONDS);
+        return true;
+    }
+
+    public boolean isCastInCurrentZone() {
+        return player != null && castZone != null && player.zone == castZone;
     }
 
     public void sonPhiPhai() {
@@ -131,50 +170,20 @@ public class NewSkill {
         }
     }
 
-    public void closeSkillSpecial() {
+    public synchronized void closeSkillSpecial() {
         this.isStartSkillSpecial = false;
         this.stepSkillSpecial = 0;
         this.playersTaget.clear();
         this.mobsTaget.clear();
-        this.close();
-    }
-
-    private Timer timer;
-    private TimerTask timerTask;
-    private boolean isActive = false;
-
-    private void close() {
-        try {
-            this.isActive = false;
-            this.timer.cancel();
-            this.timerTask.cancel();
-            this.timer = null;
-            this.timerTask = null;
-        } catch (Exception e) {
-            this.timer = null;
-            this.timerTask = null;
+        if (this.castTask != null) {
+            this.castTask.cancel(false);
+            this.castTask = null;
         }
     }
 
-    public void start(int leep) {
-        if (this.isActive == false) {
-            this.isActive = true;
-            this.timer = new Timer();
-            this.timerTask = new TimerTask() {
-                @Override
-                public void run() {
-                    if (player == null || player.newSkill == null) {
-                        close();
-                        return;
-                    }
-                    NewSkill.this.update();
-                }
-            };
-            this.timer.schedule(timerTask, leep, leep);
-        }
-    }
-
-    public void dispose() {
+    public synchronized void dispose() {
+        closeSkillSpecial();
+        this.castZone = null;
         this.player = null;
         this.skillSelect = null;
     }

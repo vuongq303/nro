@@ -1,6 +1,5 @@
 package nro.models.network;
 
-import nro.models.network.Message;
 import java.io.DataOutputStream;
 import java.io.DataInputStream;
 import nro.models.interfaces.IMessageSendCollect;
@@ -13,24 +12,20 @@ public class MessageSendCollect implements IMessageSendCollect {
 
     @Override
     public Message readMessage(ISession session, DataInputStream dis) throws Exception {
-        int size;
+        boolean encrypted = session.sentKey();
         byte cmd = dis.readByte();
-        if (session.sentKey()) {
+        int size;
+        if (encrypted) {
             cmd = this.readKey(session, cmd);
-        }
-        if (session.sentKey()) {
-            byte b1 = dis.readByte();
-            byte b2 = dis.readByte();
-            size = (this.readKey(session, b1) & 0xFF) << 8 | this.readKey(session, b2) & 0xFF;
+            int high = this.readKey(session, dis.readByte()) & 0xFF;
+            int low = this.readKey(session, dis.readByte()) & 0xFF;
+            size = high << 8 | low;
         } else {
             size = dis.readUnsignedShort();
         }
         byte[] data = new byte[size];
-        int len = 0;
-        for (int byteRead = 0; len != -1 && byteRead < size; byteRead += len) {
-            len = dis.read(data, byteRead, size - byteRead);
-        }
-        if (session.sentKey()) {
+        dis.readFully(data);
+        if (encrypted) {
             for (int i = 0; i < data.length; ++i) {
                 data[i] = this.readKey(session, data[i]);
             }
@@ -49,6 +44,13 @@ public class MessageSendCollect implements IMessageSendCollect {
 
     @Override
     public void doSendMessage(ISession session, DataOutputStream dos, Message msg) throws Exception {
+        this.writeMessage(session, dos, msg);
+        dos.flush();
+        msg.cleanup();
+    }
+
+    @Override
+    public void writeMessage(ISession session, DataOutputStream dos, Message msg) throws Exception {
         byte[] data = msg.getData();
         if (session.sentKey()) {
             byte b = this.writeKey(session, msg.command);
@@ -82,8 +84,6 @@ public class MessageSendCollect implements IMessageSendCollect {
         } else {
             dos.writeShort(0);
         }
-        dos.flush();
-        msg.cleanup();
     }
 
     @Override

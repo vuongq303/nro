@@ -937,7 +937,6 @@ public class Controller implements IMessageHandler {
             }
             ServerNotify.gI().sendNotifyTab(player);
             ItemTimeService.gI().sendCanAutoPlay(player);
-            player.start();
         } catch (Exception e) {
         }
     }

@@ -923,9 +923,9 @@ namespace Game1
 
 		public static void connect()
 		{
-			if (Management.GameServerAddress != null && !Session_ME.gI().isConnected())
+			if (!Session_ME.gI().isConnected())
 			{
-				Session_ME.gI().connect(Management.GameServerAddress, Management.GameServerPort);
+				Session_ME.gI().connect(GameMidlet.IP, GameMidlet.PORT);
 			}
 		}
 

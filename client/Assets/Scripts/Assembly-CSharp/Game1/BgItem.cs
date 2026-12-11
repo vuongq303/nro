@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace Game1
 {
 	public class BgItem
@@ -51,8 +53,31 @@ namespace Game1
 
 		public static sbyte[] newSmallVersion;
 
+		private static readonly HashSet<int> unblendedImages = new HashSet<int>(idNotBlend);
+
+		private static readonly HashSet<int> miniBackgroundImages = new HashSet<int>(isMiniBgz);
+
+		private short keyedImageId;
+		private sbyte keyedLayer;
+		private string imageKey;
+		private string blendedKey;
+
 		public static void clearHashTable()
 		{
+		}
+
+		internal static void removeCachedImages(string key)
+		{
+			removeCachedImage(key);
+			removeCachedImage(key + "blend1");
+			removeCachedImage(key + "blend3");
+		}
+
+		private static void removeCachedImage(string key)
+		{
+			Image image = (Image)imgNew.get(key);
+			imgNew.remove(key);
+			image?.releaseOwnedTexture();
 		}
 
 		public static bool isExistKeyNews(string keyNew)
@@ -69,66 +94,53 @@ namespace Game1
 
 		public bool isNotBlend()
 		{
-			if (mGraphics.zoomLevel == 1)
-			{
-				return true;
-			}
-			if (TileMap.isInAirMap())
-			{
-				return true;
-			}
-			for (int i = 0; i < idNotBlend.Length; i++)
-			{
-				if (idImage == idNotBlend[i])
-				{
-					return true;
-				}
-			}
-			return false;
+			return mGraphics.zoomLevel == 1 || TileMap.isInAirMap() || unblendedImages.Contains(idImage);
 		}
 
-		public bool isMiniBg()
+		public bool isMiniBg() => miniBackgroundImages.Contains(idImage);
+
+		private void updateImageKeys()
 		{
-			for (int i = 0; i < isMiniBgz.Length; i++)
+			if (imageKey == null || keyedImageId != idImage || keyedLayer != layer)
 			{
-				if (idImage == isMiniBgz[i])
-				{
-					return true;
-				}
+				keyedImageId = idImage;
+				keyedLayer = layer;
+				imageKey = idImage.ToString();
+				blendedKey = imageKey + "blend" + layer;
 			}
-			return false;
 		}
 
 		public void changeColor()
 		{
-			if (isNotBlend() || layer == 2 || layer == 4 || imgNew.containsKey(idImage + "blend" + layer))
+			updateImageKeys();
+			changeColor((Image)imgNew.get(imageKey));
+		}
+
+		internal void changeColor(Image image)
+		{
+			updateImageKeys();
+			if (image == null || image.getRealImageWidth() <= 4 || layer == 2 || layer == 4 || isNotBlend()
+				|| imgNew.get(blendedKey) is Image)
 			{
 				return;
 			}
-			Image image = (Image)imgNew.get(idImage + string.Empty);
-			if (image != null && image.getRealImageWidth() > 4)
-			{
-				sbyte[] array = Rms.loadRMS("x" + mGraphics.zoomLevel + "blend" + idImage + "layer" + layer);
-				if (array == null)
-				{
-					imgNew.put(idImage + "blend" + layer, BgItemMn.blendImage(image, layer, idImage));
-					return;
-				}
-				Image v = Image.createImage(array, 0, array.Length);
-				imgNew.put(idImage + "blend" + layer, v);
-			}
+			sbyte[] bytes = Rms.loadRMS("x" + mGraphics.zoomLevel + "blend" + idImage + "layer" + layer);
+			Image blended = bytes == null ? null : Image.createImage(bytes, 0, bytes.Length);
+			imgNew.put(blendedKey, blended ?? BgItemMn.blendImage(image, layer, idImage));
 		}
 
 		public void paint(mGraphics g)
 		{
-			if (ModFunc.GiamDungLuong || Char.isLoadingMap || (idImage == 279 && GameScr.gI().tMabuEff >= 110))
+			if (ModFunc.GiamDungLuong || Char.isLoadingMap || idImage == 96 || (idImage == 279 && GameScr.gI().tMabuEff >= 110))
 			{
 				return;
 			}
 			int cmx = GameScr.cmx;
 			int cmy = GameScr.cmy;
-			Image image = ((layer == 2 || layer == 4) ? ((Image)imgNew.get(idImage + string.Empty)) : (isNotBlend() ? ((Image)imgNew.get(idImage + string.Empty)) : ((Image)imgNew.get(idImage + "blend" + layer))));
-			if (image == null || idImage == 96)
+			updateImageKeys();
+			string key = layer == 2 || layer == 4 || isNotBlend() ? imageKey : blendedKey;
+			Image image = (Image)imgNew.get(key) ?? (Image)imgNew.get(imageKey);
+			if (image?.texture == null)
 			{
 				return;
 			}
@@ -144,16 +156,22 @@ namespace Game1
 			{
 				transX = -cmx / 3 + 200;
 			}
-			if (isMiniBg() && layer < 4)
+			if (layer < 4 && isMiniBg())
 			{
 				transX = -(cmx >> 4) + 50;
 				transY = (cmy >> 5) - 15;
 			}
 			int num = x + dx + transX;
 			int num2 = y + dy + transY;
-			if (x + dx + image.getWidth() + transX >= cmx && x + dx + transX <= cmx + GameCanvas.w && y + dy + transY + image.getHeight() >= cmy && y + dy + transY <= cmy + GameCanvas.h)
+			int width = image.getWidth();
+			int height = image.getHeight();
+			if (num2 + height < cmy || num2 > cmy + GameCanvas.h)
 			{
-				g.drawRegion(image, 0, 0, mGraphics.getImageWidth(image), mGraphics.getImageHeight(image), trans, x + dx + transX, y + dy + transY, 0);
+				return;
+			}
+			if (num + width >= cmx && num <= cmx + GameCanvas.w)
+			{
+				g.drawRegion(image, 0, 0, width, height, trans, num, num2, 0);
 				if (idImage == 11 && TileMap.mapID != 122)
 				{
 					g.setClip(num, num2 + 24, 48, 14);
@@ -164,9 +182,12 @@ namespace Game1
 					g.setClip(GameScr.cmx, GameScr.cmy, GameScr.gW, GameScr.gH);
 				}
 			}
-			if (TileMap.isDoubleMap() && idImage > 137 && idImage != 156 && idImage != 159 && idImage != 157 && idImage != 165 && idImage != 167 && idImage != 168 && idImage != 169 && idImage != 170 && idImage != 238 && TileMap.pxw - (x + dx + transX) >= cmx && TileMap.pxw - (x + dx + transX + image.getWidth()) <= cmx + GameCanvas.w && y + dy + transY + image.getHeight() >= cmy && y + dy + transY <= cmy + GameCanvas.h && (idImage < 241 || idImage >= 266))
+			int mirroredX = TileMap.pxw - num;
+			if (idImage > 137 && mirroredX >= cmx && mirroredX - width <= cmx + GameCanvas.w
+				&& TileMap.isDoubleMap() && idImage != 156 && idImage != 159 && idImage != 157 && idImage != 165
+				&& idImage != 167 && idImage != 168 && idImage != 169 && idImage != 170 && idImage != 238 && (idImage < 241 || idImage >= 266))
 			{
-				g.drawRegion(image, 0, 0, mGraphics.getImageWidth(image), mGraphics.getImageHeight(image), 2, TileMap.pxw - (x + dx + transX), y + dy + transY, StaticObj.TOP_RIGHT);
+				g.drawRegion(image, 0, 0, width, height, 2, mirroredX, num2, StaticObj.TOP_RIGHT);
 			}
 		}
 	}

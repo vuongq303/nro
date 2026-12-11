@@ -22,11 +22,17 @@ namespace Game1
 
 		public int height;
 
+		private static readonly short[] DefaultAnimation = new short[1];
+
 		public ImageInfo getImageInfo(sbyte id)
 		{
+			if (imgInfo == null)
+			{
+				return null;
+			}
 			for (int i = 0; i < imgInfo.Length; i++)
 			{
-				if (imgInfo[i].ID == id)
+				if (imgInfo[i]?.ID == id)
 				{
 					return imgInfo[i];
 				}
@@ -41,15 +47,11 @@ namespace Game1
 
 		public short[] get(int index)
 		{
-			if (index >= anim_data.Length)
+			if ((uint)index >= (uint)anim_data.Length)
 			{
 				index = 0;
 			}
-			if (anim_data[index] == null)
-			{
-				return new short[1];
-			}
-			return anim_data[index];
+			return anim_data[index] ?? DefaultAnimation;
 		}
 
 		public void readData(string patch)
@@ -272,34 +274,38 @@ namespace Game1
 
 		public void paintFrame(mGraphics g, int f, int x, int y, int trans, int layer)
 		{
-			if (this.frame == null || this.frame.Length == 0)
+			if (img?.texture == null || this.frame == null || (uint)f >= (uint)this.frame.Length)
 			{
 				return;
 			}
 			Frame frame = this.frame[f];
-			for (int i = 0; i < frame.dx.Length; i++)
+			if (frame?.dx == null || frame.dy == null || frame.idImg == null)
+			{
+				return;
+			}
+			int partCount = Math.Min(frame.dx.Length, Math.Min(frame.dy.Length, frame.idImg.Length));
+			int offsetY = layer > 0 && layer < 4 ? GameCanvas.transY : 0;
+			for (int i = 0; i < partCount; i++)
 			{
 				ImageInfo imageInfo = getImageInfo(frame.idImg[i]);
-				try
+				if (imageInfo == null || imageInfo.w <= 0 || imageInfo.h <= 0)
 				{
-					switch (trans)
-					{
-					case -1:
-						g.drawRegion(img, imageInfo.x0, imageInfo.y0, imageInfo.w, imageInfo.h, 0, x + frame.dx[i], y + frame.dy[i], 0);
-						break;
-					case 0:
-						g.drawRegion(img, imageInfo.x0, imageInfo.y0, imageInfo.w, imageInfo.h, 0, x + frame.dx[i], y + frame.dy[i] - ((layer < 4 && layer > 0) ? GameCanvas.transY : 0), 0);
-						break;
-					case 1:
-						g.drawRegion(img, imageInfo.x0, imageInfo.y0, imageInfo.w, imageInfo.h, 2, x - frame.dx[i], y + frame.dy[i] - ((layer < 4 && layer > 0) ? GameCanvas.transY : 0), StaticObj.TOP_RIGHT);
-						break;
-					case 2:
-						g.drawRegion(img, imageInfo.x0, imageInfo.y0, imageInfo.w, imageInfo.h, 7, x - frame.dx[i], y + frame.dy[i] - ((layer < 4 && layer > 0) ? GameCanvas.transY : 0), StaticObj.VCENTER_HCENTER);
-						break;
-					}
+					continue;
 				}
-				catch (Exception)
+				switch (trans)
 				{
+				case -1:
+					g.drawRegion(img, imageInfo.x0, imageInfo.y0, imageInfo.w, imageInfo.h, 0, x + frame.dx[i], y + frame.dy[i], 0);
+					break;
+				case 0:
+					g.drawRegion(img, imageInfo.x0, imageInfo.y0, imageInfo.w, imageInfo.h, 0, x + frame.dx[i], y + frame.dy[i] - offsetY, 0);
+					break;
+				case 1:
+					g.drawRegion(img, imageInfo.x0, imageInfo.y0, imageInfo.w, imageInfo.h, 2, x - frame.dx[i], y + frame.dy[i] - offsetY, StaticObj.TOP_RIGHT);
+					break;
+				case 2:
+					g.drawRegion(img, imageInfo.x0, imageInfo.y0, imageInfo.w, imageInfo.h, 7, x - frame.dx[i], y + frame.dy[i] - offsetY, StaticObj.VCENTER_HCENTER);
+					break;
 				}
 			}
 		}

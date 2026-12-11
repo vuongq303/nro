@@ -4,6 +4,7 @@ import java.net.Socket;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.channels.ServerSocketChannel;
+import java.nio.channels.SocketChannel;
 import java.nio.channels.Selector;
 import java.nio.channels.SelectionKey;
 import java.util.Iterator;
@@ -20,7 +21,7 @@ public class Network implements INetwork, Runnable {
     private int port = -1;
     private ServerSocketChannel serverSocketChannel;
     private Class sessionClone = Session.class;
-    private boolean start;
+    private volatile boolean start;
     private boolean randomKey;
     private IServerClose serverClose;
     private ISessionAcceptHandler acceptHandler;
@@ -125,12 +126,10 @@ public class Network implements INetwork, Runnable {
                     }
 
                     ServerSocketChannel server = (ServerSocketChannel) key.channel();
-                    Socket socket = server.accept().socket();
-                    socket.setTcpNoDelay(true);
-
-                    ISession session = SessionFactory.gI().cloneSession(this.sessionClone, socket);
-                    this.acceptHandler.sessionInit(session);
-                    SessionManager.gI().putSession(session);
+                    SocketChannel connection = server.accept();
+                    if (connection != null) {
+                        this.initializeSession(connection.socket());
+                    }
                 }
             } catch (IOException ex) {
                 Logger.error("IOException in Network loop: " + ex.getMessage());
@@ -142,6 +141,28 @@ public class Network implements INetwork, Runnable {
             } catch (Exception ex2) {
                 Logger.error("Exception in Network loop: " + ex2.toString());
             }
+        }
+    }
+
+    private void initializeSession(Socket socket) throws Exception {
+        ISession session = null;
+        try {
+            socket.setTcpNoDelay(true);
+            socket.setKeepAlive(true);
+            session = SessionFactory.gI().cloneSession(this.sessionClone, socket);
+            SessionManager.gI().putSession(session);
+            this.acceptHandler.sessionInit(session);
+        } catch (Exception failure) {
+            if (session == null) {
+                try {
+                    socket.close();
+                } catch (IOException closeFailure) {
+                    failure.addSuppressed(closeFailure);
+                }
+            } else {
+                session.disconnect();
+            }
+            throw failure;
         }
     }
 

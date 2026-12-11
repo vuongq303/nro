@@ -6,11 +6,9 @@ namespace Game1
 
 		public long count = -1L;
 
-		public int timeImageNull;
-
 		public int idImage;
 
-		public long timerequest;
+		internal int? lastRequestTick;
 
 		public sbyte nFrame = 1;
 

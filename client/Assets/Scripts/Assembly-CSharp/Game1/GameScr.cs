@@ -3550,6 +3550,29 @@ namespace Game1
 			}
 		}
 
+		private void updateSuperPower()
+		{
+			if (!isSuperPower)
+			{
+				return;
+			}
+			if (tPower < 0)
+			{
+				if (--tPower <= -20)
+				{
+					isSuperPower = false;
+					tPower = dxPower = 0;
+				}
+				return;
+			}
+			dxPower += 5;
+			tPower += dxPower;
+			if (tPower >= xPower && tPower >= TileMap.pxw)
+			{
+				tPower = -1;
+			}
+		}
+
 		public void activeRongThanEff(bool isMe)
 		{
 			activeRongThan = true;
@@ -3823,7 +3846,7 @@ namespace Game1
 
 		public bool isCharging()
 		{
-			if (!Char.myCharz().isFlyAndCharge && !Char.myCharz().isUseSkillAfterCharge && !Char.myCharz().isStandAndCharge && !Char.myCharz().isWaitMonkey && !isSuperPower)
+			if (!Char.myCharz().isFlyAndCharge && !Char.myCharz().isUseSkillAfterCharge && !Char.myCharz().isStandAndCharge && !Char.myCharz().isWaitMonkey)
 			{
 				return Char.myCharz().isFreez;
 			}
@@ -4308,6 +4331,7 @@ namespace Game1
 
 		public override void update()
 		{
+			updateSuperPower();
 			if (ModFunc.GI().canUpdate)
 			{
 				AutoXmap.Update();
@@ -5054,39 +5078,16 @@ namespace Game1
 				{
 					g.drawImage(ItemMap.imageFlare, cmdMenu.x + 15, cmdMenu.y + 30, mGraphics.BOTTOM | mGraphics.HCENTER);
 				}
-				if (isSuperPower)
+				if (isSuperPower && tPower > 0)
 				{
-					dxPower += 5;
-					if (tPower >= 0)
+					g.setColor(16777215);
+					if (!GameCanvas.lowGraphic)
 					{
-						tPower += dxPower;
-					}
-					Res.outz("x power= " + xPower);
-					if (tPower < 0)
-					{
-						tPower--;
-						if (tPower == -20)
-						{
-							isSuperPower = false;
-							tPower = 0;
-							dxPower = 0;
-						}
-					}
-					else if ((xPower - tPower > 0 || tPower < TileMap.pxw) && tPower > 0)
-					{
-						g.setColor(16777215);
-						if (!GameCanvas.lowGraphic)
-						{
-							g.fillArg(0, 0, GameCanvas.w, GameCanvas.h, 0, 0);
-						}
-						else
-						{
-							g.fillRect(0, 0, GameCanvas.w, GameCanvas.h);
-						}
+						g.fillArg(0, 0, GameCanvas.w, GameCanvas.h, 0, 0);
 					}
 					else
 					{
-						tPower = -1;
+						g.fillRect(0, 0, GameCanvas.w, GameCanvas.h);
 					}
 				}
 				for (int num24 = 0; num24 < Char.vItemTime.size(); num24++)

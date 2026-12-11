@@ -1027,7 +1027,9 @@ public final class Manager {
 
     public void loadProperties() throws IOException {
         Properties properties = new Properties();
-        properties.load(new FileInputStream("Config.properties"));
+        try (FileInputStream input = new FileInputStream("Config.properties")) {
+            properties.load(input);
+        }
         Object value;
         if ((value = properties.get("server.sv")) != null) {
             SERVER = Byte.parseByte(String.valueOf(value));
@@ -1039,18 +1041,19 @@ public final class Manager {
         if ((value = properties.get("server.port")) != null) {
             ServerManager.PORT = Integer.parseInt(String.valueOf(value));
         }
-        String linkServer = "";
-        if ((value = properties.get("server.ip")) != null) {
-            ServerManager.IP = String.valueOf(value);
-            linkServer += ServerManager.NAME + ":" + ServerManager.IP + ":" + ServerManager.PORT + ":0,";
+        String address = properties.getProperty("server.ip", "").trim();
+        if (!address.isEmpty()) {
+            ServerManager.IP = address;
         }
+        StringJoiner servers = new StringJoiner(",");
+        servers.add(ServerManager.NAME + ":" + ServerManager.IP + ":" + ServerManager.PORT + ":0");
         for (int i = 1; i <= 10; i++) {
             value = properties.get("server.sv" + i);
             if (value != null) {
-                linkServer += String.valueOf(value) + ":0,";
+                servers.add(value + ":0");
             }
         }
-        DataGame.LINK_IP_PORT = linkServer.substring(0, linkServer.length() - 1);
+        DataGame.LINK_IP_PORT = servers.toString();
         if ((value = properties.get("server.waitlogin")) != null) {
             SECOND_WAIT_LOGIN = Byte.parseByte(String.valueOf(value));
         }

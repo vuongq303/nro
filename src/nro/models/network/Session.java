@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.SocketException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import nro.models.interfaces.IKeySessionHandler;
 import nro.models.interfaces.IMessageHandler;
 import nro.models.interfaces.IMessageSendCollect;
@@ -19,11 +20,11 @@ public class Session implements ISession {
     private final Socket socket;
     private final String ip;
     private byte[] KEYS = "NRO".getBytes();
-    private boolean sentKey;
-    private volatile boolean connected;
+    private volatile boolean sentKey;
+    private final AtomicBoolean connected = new AtomicBoolean(true);
 
-    private Sender sender;
-    private Collector collector;
+    private final Sender sender;
+    private final Collector collector;
     private final Thread tSender;
     private final Thread tCollector;
 
@@ -38,8 +39,6 @@ public class Session implements ISession {
 
     public Session(Socket socket) {
         this.socket = socket;
-        this.connected = true;
-
         try {
             this.socket.setSendBufferSize(0x100000);
             this.socket.setReceiveBufferSize(0x100000);
@@ -140,7 +139,7 @@ public class Session implements ISession {
 
     @Override
     public boolean isConnected() {
-        return this.connected;
+        return this.connected.get() && !this.socket.isClosed();
     }
 
     @Override
@@ -165,35 +164,25 @@ public class Session implements ISession {
 
     @Override
     public void disconnect() {
-        this.connected = false;
-        this.sentKey = false;
-        this.abortTransport();
-
-        if (this.sender != null) {
-            this.sender.close();
-        }
-        if (this.collector != null) {
-            this.collector.close();
-        }
-
-        this.dispose();
+        closeTransport();
     }
 
     @Override
     public void dispose() {
-        this.connected = false;
-        if (this.sender != null) {
-            this.sender.dispose();
-        }
-        if (this.collector != null) {
-            this.collector.dispose();
-        }
+        closeTransport();
+    }
 
-        if (this.tSender.isAlive()) {
-            this.tSender.interrupt();
+    private void closeTransport() {
+        if (!this.connected.compareAndSet(true, false)) {
+            return;
         }
-        if (this.tCollector.isAlive()) {
-            this.tCollector.interrupt();
+        this.sentKey = false;
+        this.abortTransport();
+        this.sender.close();
+        this.collector.close();
+
+        if (this.tSender != Thread.currentThread()) {
+            this.tSender.interrupt();
         }
 
         SessionManager.gI().removeSession(this);

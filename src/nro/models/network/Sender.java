@@ -13,8 +13,9 @@ import nro.models.interfaces.ISession;
 
 public final class Sender implements Runnable {
 
+    private static final int MAX_BATCH_MESSAGES = 32;
     @NonNull
-    private ISession session;
+    private final ISession session;
     @NonNull
     private final BlockingDeque<Object> messages = new LinkedBlockingDeque<>();
     private final AtomicBoolean resourceStreamPending = new AtomicBoolean();
@@ -28,11 +29,8 @@ public final class Sender implements Runnable {
         if (socket == null) {
             throw new NullPointerException("socket is marked non-null but is null");
         }
-        try {
-            this.session = session;
-            this.setSocket(socket);
-        } catch (Exception exception) {
-        }
+        this.session = session;
+        this.setSocket(socket);
     }
 
     public Sender setSocket(@NonNull Socket socket) {
@@ -48,35 +46,50 @@ public final class Sender implements Runnable {
 
     @Override
     public void run() {
-        ISession current = this.session;
         try {
-            while (current != null && current.isConnected()) {
-                Object pending = this.messages.take();
+            Object pending = null;
+            while (this.session.isConnected()) {
+                if (pending == null) {
+                    pending = this.messages.take();
+                }
                 if (pending instanceof Message message) {
-                    try {
-                        if (current.isConnected()) {
-                            this.doSendMessage(message);
-                        }
-                    } finally {
-                        message.cleanup();
-                    }
+                    pending = this.writeBatch(message);
                 } else if (pending instanceof ResourceStream stream) {
                     try {
-                        if (current.isConnected()) {
+                        if (this.session.isConnected()) {
                             stream.send();
                         }
                     } finally {
                         this.resourceStreamPending.set(false);
                     }
+                    pending = null;
                 }
             }
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
         } catch (Exception exception) {
-            if (current instanceof Session origin) {
+            if (this.session instanceof Session origin) {
                 origin.abortTransport();
             }
         }
+    }
+
+    private synchronized Object writeBatch(Message first) throws Exception {
+        Object pending = first;
+        int remaining = MAX_BATCH_MESSAGES;
+        while (pending instanceof Message message) {
+            try {
+                if (!this.session.isConnected()) {
+                    return null;
+                }
+                this.sendCollect.writeMessage(this.session, this.dos, message);
+            } finally {
+                message.cleanup();
+            }
+            pending = --remaining > 0 ? this.messages.poll() : null;
+        }
+        this.dos.flush();
+        return pending;
     }
 
     @FunctionalInterface
@@ -85,8 +98,7 @@ public final class Sender implements Runnable {
     }
 
     void queueResourceStream(ResourceStream stream) {
-        ISession current = this.session;
-        if (current != null && current.isConnected() && this.resourceStreamPending.compareAndSet(false, true)) {
+        if (this.session.isConnected() && this.resourceStreamPending.compareAndSet(false, true)) {
             this.messages.add(stream);
         }
     }
@@ -96,11 +108,8 @@ public final class Sender implements Runnable {
     }
 
     public void sendMessage(Message msg) {
-        try {
-            if (this.session.isConnected()) {
-                this.messages.add(msg);
-            }
-        } catch (Exception exception) {
+        if (this.session.isConnected()) {
+            this.messages.add(msg);
         }
     }
 
@@ -114,18 +123,6 @@ public final class Sender implements Runnable {
 
     public void close() {
         this.messages.clear();
-        if (this.dos != null) {
-            try {
-                this.dos.close();
-            } catch (IOException iOException) {
-            }
-        }
-    }
-
-    public void dispose() {
-        this.session = null;
-        this.messages.clear();
-        this.sendCollect = null;
-        this.dos = null;
+        this.resourceStreamPending.set(false);
     }
 }

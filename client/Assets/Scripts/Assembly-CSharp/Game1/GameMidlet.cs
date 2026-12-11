@@ -4,9 +4,9 @@ namespace Game1
 {
 	public class GameMidlet
 	{
-		public static string IP = "";
+		public static string IP = Management.GameServerAddress;
 
-		public static int PORT = 113;
+		public static int PORT = Management.GameServerPort;
 
 		public static string IP2;
 

@@ -6,6 +6,8 @@ namespace Game1
 {
 	public class ImgByName
 	{
+		private const int RequestRetryMilliseconds = 5000;
+
 		public static MyHashTable hashImagePath = new MyHashTable();
 
 		public static void SetImage(string name, Image img, sbyte nFrame)
@@ -18,7 +20,8 @@ namespace Game1
 
 		public static MainImage getImagePath(string nameImg, MyHashTable hash)
 		{
-			MainImage mainImage = (MainImage)hash.get(string.Empty + nameImg);
+			nameImg ??= string.Empty;
+			MainImage mainImage = (MainImage)hash.get(nameImg);
 			if (mainImage == null)
 			{
 				mainImage = new MainImage();
@@ -28,16 +31,16 @@ namespace Game1
 					mainImage.img = fromRms.img;
 					mainImage.nFrame = fromRms.nFrame;
 				}
-				hash.put(string.Empty + nameImg, mainImage);
+				hash.put(nameImg, mainImage);
 			}
 			mainImage.count = GameCanvas.timeNow / 1000;
 			if (mainImage.img == null)
 			{
-				mainImage.timeImageNull--;
-				if (mainImage.timeImageNull <= 0)
+				int now = Environment.TickCount;
+				if (!mainImage.lastRequestTick.HasValue || unchecked(now - mainImage.lastRequestTick.Value) >= RequestRetryMilliseconds)
 				{
+					mainImage.lastRequestTick = now;
 					Service.gI().getImgByName(nameImg);
-					mainImage.timeImageNull = 200;
 				}
 			}
 			return mainImage;
@@ -68,22 +71,17 @@ namespace Game1
 
 		public static void saveRMS(string nameImg, sbyte nFrame, sbyte[] data)
 		{
-			string text = mGraphics.zoomLevel + "ImgByName_" + nameImg;
-			DataOutputStream dataOutputStream = new DataOutputStream(data.Length + 1);
-			int i = 0;
+			string key = mGraphics.zoomLevel + "ImgByName_" + nameImg;
 			try
 			{
-				dataOutputStream.writeByte(nFrame > 0 ? nFrame : (sbyte)1);
-				for (i = 0; i < data.Length; i++)
-				{
-					dataOutputStream.writeByte(data[i]);
-				}
-				Rms.saveRMS(text, dataOutputStream.toByteArray());
-				dataOutputStream.close();
+				sbyte[] encoded = new sbyte[data.Length + 1];
+				encoded[0] = nFrame > 0 ? nFrame : (sbyte)1;
+				Buffer.BlockCopy(data, 0, encoded, 1, data.Length);
+				Rms.saveRMS(key, encoded);
 			}
 			catch (Exception ex)
 			{
-				Debug.LogError(i + ">>Errr save rms: " + text + "  " + ex.ToString());
+				Debug.LogWarning("Could not cache named texture " + nameImg + ": " + ex.Message);
 			}
 		}
 

@@ -117,7 +117,7 @@ public class EffectSkill {
     public int idOutfitHalloween;
 
     //Use Mafuba
-    public boolean isUseMafuba;
+    public volatile boolean isUseMafuba;
     public long lastTimeUseMafuba;
     public int timeUseMafuba;
 
@@ -146,6 +146,7 @@ public class EffectSkill {
     }
 
     public void removeSkillEffectWhenDie() {
+        isUseMafuba = false;
         if (isMonkey) {
             EffectSkillService.gI().monkeyDown(player);
         }

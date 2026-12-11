@@ -599,6 +599,8 @@ namespace Game1
 
 		public int indexSkill;
 
+		private bool skillFrameUpdated;
+
 		public int i0;
 
 		public int i1;
@@ -1689,7 +1691,7 @@ namespace Game1
 							GameScr.gI().auto = 0;
 							if (cgender == 2)
 							{
-								myCharz().setAutoSkillPaint(GameScr.sks[myCharz().myskill.skillId], flag ? 1 : 0);
+								setAutoSkillPaint(GameScr.findSkillAnimation(myskill?.skillId ?? -1), flag ? 1 : 0);
 								Service.gI().skill_not_focus(8);
 							}
 							if (cgender == 1)
@@ -1699,7 +1701,7 @@ namespace Game1
 						}
 						else if (cgender == 2)
 						{
-							setAutoSkillPaint(GameScr.sks[skillTemplateId], flag ? 1 : 0);
+							setAutoSkillPaint(GameScr.findSkillAnimation(skillTemplateId), flag ? 1 : 0);
 						}
 						if (cgender == 2 && statusMe != 14 && statusMe != 5)
 						{
@@ -2442,7 +2444,7 @@ namespace Game1
 						{
 							ServerEffect.addServerEffect(1, cx, cy + GameCanvas.transY, 1);
 						}
-						if (me)
+						if (me && myskill?.template?.id == 8)
 						{
 							long num8 = mSystem.currentTimeMillis();
 							if (num8 - last >= 1000)
@@ -2635,11 +2637,18 @@ namespace Game1
 			{
 				return;
 			}
+			// Attack dispatch and frame effects must progress even when this actor cannot be drawn.
+			if (skillPaint != null && skillFrameUpdated)
+			{
+				indexSkill++;
+				skillFrameUpdated = false;
+			}
 			Mob targetMob = attackMobFocus();
 			Char targetChar = attackCharFocus();
 			Skill castSkill = focusedAttackSkill ?? myskill;
 			bool targetGone = (targetMob != null && targetMob.status == 0)
-				|| (me && focusedAttackChar != null && (focusedAttackChar.statusMe == 14 || focusedAttackChar.statusMe == 5));
+				|| (me && focusedAttackChar != null && castSkill?.template?.isBuffToPlayer() != true
+					&& (focusedAttackChar.statusMe == 14 || focusedAttackChar.statusMe == 5));
 			if (skillPaint != null && targetGone)
 			{
 				if (!me)
@@ -2721,6 +2730,7 @@ namespace Game1
 			{
 				return;
 			}
+			skillFrameUpdated = true;
 			SkillInfoPaint frame = array[indexSkill];
 			if (frame != null && frame.effS0Id != 0)
 			{
@@ -2799,11 +2809,11 @@ namespace Game1
 				}
 			}
 			if ((targetMob != null || (!me && targetChar != null)
-				|| (me && targetChar != null && (isMeCanAttackOtherPlayer(targetChar) || castSkill?.template.type == 2)
+				|| (me && targetChar != null && (isMeCanAttackOtherPlayer(targetChar) || castSkill?.template?.type == 2)
 					&& arr == null && dart == null)) && indexSkill == array.Length - 1)
 			{
 				setAttack();
-				if (me && castSkill?.template.isAttackSkill() == true)
+				if (me && castSkill?.template?.isAttackSkill() == true)
 				{
 					saveLoadPreviousSkill();
 				}
@@ -4522,7 +4532,8 @@ namespace Game1
 			}
 			if (focusedAttackChar != null)
 			{
-				return focusedAttackChar.statusMe != 14 && focusedAttackChar.statusMe != 5
+				return (focusedAttackSkill?.template?.isBuffToPlayer() == true
+						|| focusedAttackChar.statusMe != 14 && focusedAttackChar.statusMe != 5)
 					&& (focusedAttackChar == this || GameScr.findCharInMap(focusedAttackChar.charID) == focusedAttackChar);
 			}
 			Mob mob = focusedAttackMob;
@@ -4539,15 +4550,20 @@ namespace Game1
 			{
 				return;
 			}
+			bool leftMapOrDied = ischangingMap || isLoadingMap || meDead || statusMe == 14 || statusMe == 5;
 			if (skillPaint == null && dart == null && arr == null)
 			{
 				clearFocusedAttack();
 				skillPlaybackDeadline = 0;
+				if (isCreateDark || isUseSkillAfterCharge || leftMapOrDied && (isFlyAndCharge || isStandAndCharge))
+				{
+					stopUseChargeSkill();
+				}
 				return;
 			}
 			bool targetLost = focusedAttackSkill != null && !focusedAttackTargetPresent();
 			bool expired = skillPlaybackDeadline != 0 && System.Diagnostics.Stopwatch.GetTimestamp() >= skillPlaybackDeadline;
-			if (!targetLost && !expired && !ischangingMap && !isLoadingMap && !meDead && statusMe != 14 && statusMe != 5)
+			if (!targetLost && !expired && !leftMapOrDied)
 			{
 				return;
 			}
@@ -4569,7 +4585,7 @@ namespace Game1
 			hasSendAttack = true;
 			clearFocusedAttack();
 			skillPlaybackDeadline = 0;
-			if (isCreateDark || isUseSkillAfterCharge)
+			if (isCreateDark || isUseSkillAfterCharge || leftMapOrDied && (isFlyAndCharge || isStandAndCharge))
 			{
 				stopUseChargeSkill();
 			}
@@ -4593,7 +4609,7 @@ namespace Game1
 
 		private bool trySetSkillPaint(SkillPaint skillPaint, int sType)
 		{
-			if (skillPaint == null || stone || (me && (myskill?.template == null
+			if ((!me && skillPaint == null) || stone || (me && (myskill?.template == null
 				|| (myskill.template.id == 9 && !canPayKaiokenHp()))))
 			{
 				return false;
@@ -4713,6 +4729,14 @@ namespace Game1
 					return true;
 				}
 			}
+			if (skillPaint == null)
+			{
+				if (focusedAttackSkill != null)
+				{
+					setAttack();
+				}
+				return true;
+			}
 			if ((isMonkey == 1 && skillPaint.id >= 35 && skillPaint.id <= 41) || skillPaint.id == 165)
 			{
 				skillPaint = GameScr.findSkillAnimation(106) ?? skillPaint;
@@ -4778,11 +4802,15 @@ namespace Game1
 			isStandAndCharge = false;
 			isUseSkillAfterCharge = false;
 			isCreateDark = false;
-			if (me && statusMe != 14 && statusMe != 5)
+			if (me)
 			{
-				isLockMove = false;
+				if (statusMe != 14 && statusMe != 5 && statusMe != 16 && !isLoadingMap && !ischangingMap
+					&& !stone && !isFreez && !sleepEff && !blindEff && holdEffID == 0 && !isMafuba)
+				{
+					isLockMove = false;
+				}
+				GameScr.gI().auto = 0;
 			}
-			GameScr.gI().auto = 0;
 			if (isCharge)
 			{
 				isCharge = false;
@@ -4795,7 +4823,6 @@ namespace Game1
 			{
 				return;
 			}
-			GameScr.gI().auto = 0;
 			if (!isGround)
 			{
 				if (!isFlyAndCharge)
@@ -4826,6 +4853,7 @@ namespace Game1
 				last = mSystem.currentTimeMillis();
 				if (me)
 				{
+					GameScr.gI().auto = 0;
 					isLockMove = true;
 					if (cgender == 1)
 					{
@@ -4842,6 +4870,10 @@ namespace Game1
 
 		public void setAutoSkillPaint(SkillPaint skillPaint, int sType)
 		{
+			if (skillPaint == null)
+			{
+				return;
+			}
 			if (me)
 			{
 				clearFocusedAttack();
@@ -4937,6 +4969,7 @@ namespace Game1
 			}
 			this.sType = sType;
 			indexSkill = 0;
+			skillFrameUpdated = false;
 			i0 = (i1 = (i2 = (dx0 = (dx1 = (dx2 = (dy0 = (dy1 = (dy2 = 0))))))));
 			eff0 = null;
 			eff1 = null;
@@ -4985,11 +5018,11 @@ namespace Game1
 				{
 					skillPaint = dart.skillPaint;
 				}
-				if (skillPaint == null)
+				Skill castSkill = focusedAttackSkill;
+				if (skillPaint == null && castSkill == null)
 				{
 					return;
 				}
-				Skill castSkill = focusedAttackSkill;
 				if (castSkill != null && !focusedAttackTargetPresent())
 				{
 					hasSendAttack = true;
@@ -5008,7 +5041,7 @@ namespace Game1
 				{
 					myVector.addElement(targetMob);
 				}
-				EffectCharPaint impact = getSkillEffect(skillPaint.effectHappenOnMob);
+				EffectCharPaint impact = getSkillEffect(skillPaint?.effectHappenOnMob ?? 0);
 				effPaints = impact == null || (targetChar == null && targetMob == null) ? null
 					: new[] { new EffectPaint { effCharPaint = impact, eChar = targetChar,
 						eMob = castSkill != null || !isSelectingSkillUseAlone() ? targetMob : null } };
@@ -5176,20 +5209,7 @@ namespace Game1
 						paintCharBody(g, shadowX, shadowY, cdir, 7, isPaintBag: true);
 					}
 				}
-				if (!isPaint() && skillPaint != null && (skillPaint.id < 70 || skillPaint.id > 76) && (skillPaint.id < 77 || skillPaint.id > 83))
-				{
-					if (skillPaint != null)
-					{
-						indexSkill = skillInfoPaint().Length;
-						skillPaint = null;
-					}
-					effPaints = null;
-					eff = null;
-					effTask = null;
-					indexEff = -1;
-					indexEffTask = -1;
-				}
-				else if (statusMe != 15 && (moveFast == null || moveFast[0] <= 0))
+				if (statusMe != 15 && (moveFast == null || moveFast[0] <= 0))
 				{
 					PaintCharName_HP_MP_Overhead(g);
 					if (skillPaint == null || skillInfoPaint() == null || indexSkill >= skillInfoPaint().Length)
@@ -5963,7 +5983,11 @@ namespace Game1
 				paintCharWithoutSkill(g);
 				return;
 			}
-			cf = array[indexSkill].status;
+			int frameStatus = array[indexSkill].status;
+			if (CharInfo != null && (uint)frameStatus < (uint)CharInfo.Length)
+			{
+				cf = frameStatus;
+			}
 			paintCharWithoutSkill(g);
 			if (cdir == 1)
 			{
@@ -6085,7 +6109,6 @@ namespace Game1
 					}
 				}
 			}
-			indexSkill++;
 		}
 
 		public void moveTo(int toX, int toY, int type)

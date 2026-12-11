@@ -378,18 +378,9 @@ namespace Game1
 
 		public static void initCloud()
 		{
-			if (mSystem.clientType == 1)
+			if (mSystem.clientType == 1 || GameCanvas.lowGraphic || !isFog)
 			{
-				imgFog = null;
-				return;
-			}
-			if (GameCanvas.lowGraphic)
-			{
-				imgFog = null;
-				return;
-			}
-			if (!isFog)
-			{
+				imgFog?.releaseOwnedTexture();
 				imgFog = null;
 				return;
 			}
@@ -414,16 +405,20 @@ namespace Game1
 
 		public static void paintFog(mGraphics g)
 		{
-			if (mSystem.clientType == 1 || GameCanvas.lowGraphic || !isFog || imgFog == null)
+			if (mSystem.clientType == 1 || GameCanvas.lowGraphic || !isFog || imgFog == null || fogw <= 0)
 			{
 				return;
 			}
-			for (int i = xfog; i < TileMap.pxw; i += fogw)
+			int leftEdge = GameScr.cmx - imgFog.getWidth();
+			int end = System.Math.Min(TileMap.pxw, GameScr.cmx + GameCanvas.w);
+			int start = xfog;
+			if (leftEdge > start)
 			{
-				if (i >= GameScr.cmx - fogw)
-				{
-					g.drawImageFog(imgFog, i, yfog, 0);
-				}
+				start += (leftEdge - start + fogw - 1) / fogw * fogw;
+			}
+			for (int x = start; x < end; x += fogw)
+			{
+				g.drawImageFog(imgFog, x, yfog, 0);
 			}
 		}
 

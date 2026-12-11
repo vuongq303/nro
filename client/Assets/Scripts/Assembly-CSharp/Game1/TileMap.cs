@@ -281,64 +281,62 @@ namespace Game1
 
 		public static void getTile()
 		{
+			Image[] previous = imgTile;
+			imgTile = loadTileImages();
+			if (previous != null)
+			{
+				foreach (Image image in previous)
+				{
+					image?.releaseOwnedTexture();
+				}
+			}
+		}
+
+		private static Image[] loadTileImages()
+		{
 			if (Main.typeClient == 3 || Main.typeClient == 5)
 			{
 				if (mGraphics.zoomLevel == 1)
 				{
-					imgTile = new Image[1];
-					imgTile[0] = GameCanvas.loadImage("/t/" + tileID + ".png");
-					return;
+					return new[] { GameCanvas.loadImage("/t/" + tileID + ".png") };
 				}
-				imgTile = new Image[100];
-				for (int i = 0; i < imgTile.Length; i++)
+				Image[] images = new Image[100];
+				for (int i = 0; i < images.Length; i++)
 				{
-					imgTile[i] = GameCanvas.loadImage("/t/" + tileID + "/" + (i + 1) + ".png");
+					images[i] = GameCanvas.loadImage("/t/" + tileID + "/" + (i + 1) + ".png");
 				}
-				return;
+				return images;
 			}
 			if (mGraphics.zoomLevel == 1)
 			{
-				if (imgTile != null)
+				Image[] images = new Image[100];
+				for (int i = 0; i < images.Length; i++)
 				{
-					for (int j = 0; j < imgTile.Length; j++)
-					{
-						if (imgTile[j] != null)
-						{
-							imgTile[j].texture = null;
-							imgTile[j] = null;
-						}
-					}
+					string path = "/t/" + tileID + "/t_" + (i < 9 ? "0" : string.Empty) + (i + 1);
+					images[i] = GameCanvas.loadImage(path);
 				}
-				imgTile = new Image[100];
-				string empty = string.Empty;
-				for (int k = 0; k < imgTile.Length; k++)
-				{
-					empty = ((k >= 9) ? ("/t/" + tileID + "/t_" + (k + 1)) : ("/t/" + tileID + "/t_0" + (k + 1)));
-					imgTile[k] = GameCanvas.loadImage(empty);
-				}
-				return;
+				return images;
 			}
-			Image image = GameCanvas.loadImageRMS("/t/" + tileID + "$1.png");
-			if (image != null)
+			string tilePath = "/t/" + tileID;
+			Image firstTile = GameCanvas.loadImageRMS(tilePath + "$1.png");
+			if (firstTile != null)
 			{
 				Rms.DeleteStorage("x" + mGraphics.zoomLevel + "t" + tileID);
-				imgTile = new Image[100];
-				for (int l = 0; l < imgTile.Length; l++)
+				Image[] images = new Image[100];
+				images[0] = firstTile;
+				for (int i = 1; i < images.Length; i++)
 				{
-					imgTile[l] = GameCanvas.loadImageRMS("/t/" + tileID + "$" + (l + 1) + ".png");
+					images[i] = GameCanvas.loadImageRMS(tilePath + "$" + (i + 1) + ".png");
 				}
+				return images;
 			}
-			else
+			Image atlas = GameCanvas.loadImageRMS(tilePath + ".png");
+			if (atlas == null)
 			{
-				image = GameCanvas.loadImageRMS("/t/" + tileID + ".png");
-				imgTile = null;
-				if (image != null)
-				{
-					Rms.DeleteStorage("$");
-					imgTile = new Image[1];
-					imgTile[0] = image;
-				}
+				return null;
 			}
+			Rms.DeleteStorage("$");
+			return new[] { atlas };
 		}
 
 		public static void paintTile(mGraphics g, int frame, int indexX, int indexY)
@@ -368,7 +366,7 @@ namespace Game1
 
 		public static void paintTilemap(mGraphics g)
 		{
-			if (ModFunc.GiamDungLuong || Char.isLoadingMap || maps == null)
+			if (ModFunc.GiamDungLuong || Char.isLoadingMap || maps == null || types == null)
 			{
 				return;
 			}
@@ -381,23 +379,25 @@ namespace Game1
 			int endY = System.Math.Min(tmh, GameScr.gssye);
 			int startX = System.Math.Max(1, GameScr.gssx);
 			int endX = System.Math.Min(tmw - 1, GameScr.gssxe);
+			int waterfallFrame = 24 * (GameCanvas.gameTick % 8 >> 1);
 			for (int j = startX; j < endX; j++)
 			{
-				for (int k = startY; k < endY; k++)
+				int index = startY * tmw + j;
+				for (int k = startY; k < endY; k++, index += tmw)
 				{
-					int num = maps[k * tmw + j] - 1;
-					int flags = tileTypeAt(j, k);
+					int num = maps[index] - 1;
+					int flags = types[index];
 					if ((flags & 0x100) == 256)
 					{
 						continue;
 					}
 					if ((flags & 0x20) == 32)
 					{
-						g.drawRegion(imgWaterfall, 0, 24 * (GameCanvas.gameTick % 8 >> 1), 24, 24, 0, j * size, k * size, 0);
+						g.drawRegion(imgWaterfall, 0, waterfallFrame, 24, 24, 0, j * size, k * size, 0);
 					}
 					else if ((flags & 0x80) == 128)
 					{
-						g.drawRegion(imgTopWaterfall, 0, 24 * (GameCanvas.gameTick % 8 >> 1), 24, 24, 0, j * size, k * size, 0);
+						g.drawRegion(imgTopWaterfall, 0, waterfallFrame, 24, 24, 0, j * size, k * size, 0);
 					}
 					else
 					{
@@ -405,12 +405,11 @@ namespace Game1
 						{
 							continue;
 						}
-						if (tileID == 2 && (flags & 0x200) == 512 && num != -1)
+						if (tileID == 2 && (flags & 0x210) == 0x210 && num != -1)
 						{
 							paintTile(g, num, j * size, k * size, 24, 1);
 							paintTile(g, num, j * size, k * size + 1, 24, 24);
 						}
-						_ = tileID;
 						if ((flags & 0x10) == 16)
 						{
 							bx = j * size - GameScr.cmx;
@@ -471,28 +470,32 @@ namespace Game1
 
 		public static void paintOutTilemap(mGraphics g)
 		{
-			if (GameCanvas.lowGraphic)
+			if (GameCanvas.lowGraphic || Char.isLoadingMap || types == null)
 			{
 				return;
 			}
-			int num = 0;
-			for (int i = GameScr.gssx; i < GameScr.gssxe; i++)
+			bool hasWaterEffect = isWaterEff();
+			Image waterImage = tileID == 5 ? imgWaterlowN : tileID == 8 ? imgWaterlowN2 : imgWaterflow;
+			int waterFrame = (GameCanvas.gameTick % 8 >> 2) * 24;
+			int startY = System.Math.Max(0, GameScr.gssy);
+			int endY = System.Math.Min(tmh, GameScr.gssye);
+			int endX = System.Math.Min(tmw, GameScr.gssxe);
+			for (int i = System.Math.Max(0, GameScr.gssx); i < endX; i++)
 			{
-				for (int j = GameScr.gssy; j < GameScr.gssye; j++)
+				int index = startY * tmw + i;
+				for (int j = startY; j < endY; j++, index += tmw)
 				{
-					num++;
-					if ((tileTypeAt(i, j) & 0x40) != 64)
+					if ((types[index] & 0x40) != 64)
 					{
 						continue;
 					}
-					Image arg = ((tileID == 5) ? imgWaterlowN : ((tileID != 8) ? imgWaterflow : imgWaterlowN2));
-					if (!isWaterEff())
+					if (!hasWaterEffect)
 					{
-						g.drawRegion(arg, 0, 0, 24, 24, 0, i * size, j * size - 1, 0);
-						g.drawRegion(arg, 0, 0, 24, 24, 0, i * size, j * size - 3, 0);
+						g.drawRegion(waterImage, 0, 0, 24, 24, 0, i * size, j * size - 1, 0);
+						g.drawRegion(waterImage, 0, 0, 24, 24, 0, i * size, j * size - 3, 0);
 					}
-					g.drawRegion(arg, 0, (GameCanvas.gameTick % 8 >> 2) * 24, 24, 24, 0, i * size, j * size - 12, 0);
-					if (yWater == 0 && isWaterEff())
+					g.drawRegion(waterImage, 0, waterFrame, 24, 24, 0, i * size, j * size - 12, 0);
+					if (yWater == 0 && hasWaterEffect)
 					{
 						yWater = j * size - 12;
 						int color = 16777215;

@@ -1,7 +1,6 @@
 package nro.models.player;
 
 import java.time.LocalDateTime;
-import nro.models.utils.Functions;
 import nro.models.npc.NonInteractiveNPC;
 import nro.models.radar.Card;
 import nro.models.radar.RadarCard;
@@ -55,7 +54,6 @@ import nro.models.daily_Giftcode.DailyGiftData;
 import nro.models.daily_Giftcode.DailyGiftService;
 import nro.models.services.InventoryService;
 import nro.models.services_dungeon.NgocRongNamecService;
-import nro.models.server.Maintenance;
 import nro.models.services.shenron.Shenron_Event;
 import java.util.Date;
 import java.util.HashMap;
@@ -75,14 +73,13 @@ import nro.models.task.BadgesTaskService;
  * @author By Mr Blue
  *
  */
-public class Player implements Runnable {
+public class Player {
 
     public long lastTimeEatPea;
     public Map<Integer, Long> activeEffects = new HashMap<>();
     @Setter
     @Getter
     public volatile MySession session;
-    private Thread updateThread;
     public long id;
     public String name;
     public byte gender;
@@ -413,24 +410,6 @@ public class Player implements Runnable {
 
     public boolean isPl() {
         return isPlayer && !isBot && !isPet && !isBoss && !isNewPet && !isNewPet1 && !(this instanceof NonInteractiveNPC);
-    }
-
-    @Override
-    public void run() {
-        Functions.sleep(500);
-        MySession currentSession;
-        while (!Maintenance.isRunning && (currentSession = this.session) != null && currentSession.isConnected() && this.name != null) {
-            long st = System.currentTimeMillis();
-            update();
-            Functions.sleep(Math.max(1000 - (System.currentTimeMillis() - st), 10));
-        }
-    }
-
-    public synchronized void start() {
-        if (updateThread == null || !updateThread.isAlive()) {
-            updateThread = new Thread(this, "Update player " + this.name);
-            updateThread.start();
-        }
     }
 
     public void update() {
@@ -1652,6 +1631,9 @@ public class Player implements Runnable {
     }
 
     public void dispose() {
+        if (newSkill != null) {
+            newSkill.dispose();
+        }
         if (itemsTradeWVP != null) {
             if (!itemsTradeWVP.isEmpty()) {
                 for (Item item : itemsTradeWVP) {

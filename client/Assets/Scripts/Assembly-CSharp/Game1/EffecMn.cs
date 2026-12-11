@@ -107,9 +107,14 @@ namespace Game1
 
 		public static void update()
 		{
-			for (int i = 0; i < vEff.size(); i++)
+			for (int i = 0; i < vEff.size();)
 			{
-				((Effect)vEff.elementAt(i)).update();
+				Effect effect = (Effect)vEff.elementAt(i);
+				effect.update();
+				if (ReferenceEquals(effect, vEff.elementAt(i)))
+				{
+					i++;
+				}
 			}
 		}
 	}

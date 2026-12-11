@@ -128,7 +128,9 @@ namespace Game1
 
 		private bool isGetTime;
 
-		private short[] data;
+		private const int MissingAssetGraceTicks = 60;
+
+		private int missingAssetTicks;
 
 		public int cLastStatusMe;
 
@@ -301,9 +303,9 @@ namespace Game1
 
 		public void paintUnderBackground(mGraphics g, int xLayer, int yLayer)
 		{
-			if (isPaintz() && getEffDataById(effId).img != null)
+			if (isPaintz())
 			{
-				getEffDataById(effId).paintFrame(g, currFrame, x + xLayer, y + yLayer, trans, layer);
+				getEffDataById(effId)?.paintFrame(g, currFrame, x + xLayer, y + yLayer, trans, layer);
 			}
 		}
 
@@ -338,16 +340,21 @@ namespace Game1
 
 		public void paint(mGraphics g)
 		{
-			if (ModFunc.GiamDungLuong || !isPaint || getEffDataById(effId) == null || getEffDataById(effId).img == null)
+			if (isPaintz())
 			{
-				return;
+				getEffDataById(effId)?.paintFrame(g, currFrame, x, y, trans, layer);
 			}
-			try
+		}
+
+		private void removeFromOwner()
+		{
+			if (c == null)
 			{
-				getEffDataById(effId).paintFrame(g, currFrame, x, y, trans, layer);
+				EffecMn.vEff.removeElement(this);
 			}
-			catch (Exception)
+			else
 			{
+				c.vEffChar.removeElement(this);
 			}
 		}
 
@@ -361,116 +368,113 @@ namespace Game1
 				}
 				else
 				{
-					if (getEffDataById(effId) == null || getEffDataById(effId).img == null)
+					EffectData effectData = getEffDataById(effId);
+					short[] data = typeEff == CHAR_PET_EFF ? effectData?.get(c?.statusMe ?? 0) : effectData?.get();
+					if (effectData?.img?.texture == null || data == null || data.Length == 0)
 					{
+						// Finite skill particles must leave the queue even when their artwork never arrives.
+						if (loop > 0 && typeEff != LOOP_TRANS && ++missingAssetTicks == MissingAssetGraceTicks)
+						{
+							removeFromOwner();
+						}
 						return;
 					}
-					if (typeEff == 5)
+					missingAssetTicks = 0;
+					if (!isGetTime)
 					{
-						data = getEffDataById(effId).get(c.statusMe);
+						isGetTime = true;
+						int num = data.Length - 1;
+						if (num > 0 && typeEff != 1)
+						{
+							t = Res.random(0, num);
+						}
+						if (typeEff == 0)
+						{
+							t = Res.random(indexFrom, indexTo);
+						}
 					}
-					else
+					switch (typeEff)
 					{
-						data = getEffDataById(effId).get();
+					case 0:
+						if (Res.inRect(x - 50, y - 50, 100, 100, Char.myCharz().cx, Char.myCharz().cy) && t > indexFrom && t < indexTo)
+						{
+							if (t < indexTo)
+							{
+								t = indexTo;
+							}
+							isNearPlayer = true;
+						}
+						if (!isNearPlayer)
+						{
+							t++;
+							if (t == indexTo)
+							{
+								t = indexFrom;
+							}
+						}
+						else if (t < data.Length)
+						{
+							t++;
+						}
+						break;
+					case 1:
+					case 3:
+						if (t < data.Length)
+						{
+							t++;
+						}
+						break;
+					case 2:
+						if (t < data.Length)
+						{
+							t++;
+						}
+						tLoopCount++;
+						if (tLoopCount == tLoop)
+						{
+							tLoopCount = 0;
+							trans = Res.random(0, 2);
+						}
+						break;
+					case 4:
+						x = c.cx;
+						y = c.cy;
+						if (t < data.Length)
+						{
+							t++;
+						}
+						break;
+					case 5:
+						trans = ((c.cdir != 1) ? 1 : 0);
+						if (c.cdir == 1)
+						{
+							x = c.cx - 15;
+						}
+						else
+						{
+							x = c.cx + 15;
+						}
+						if (c.isMonkey == 0)
+						{
+							y = c.cy - 25;
+						}
+						else
+						{
+							y = c.cy - 35;
+						}
+						if (t < data.Length)
+						{
+							t++;
+						}
+						break;
 					}
-					if (data != null)
+					if (t == data.Length / 2 && (effId == 62 || effId == 63 || effId == 64 || effId == 65))
 					{
-						if (!isGetTime)
-						{
-							isGetTime = true;
-							int num = data.Length - 1;
-							if (num > 0 && typeEff != 1)
-							{
-								t = Res.random(0, num);
-							}
-							if (typeEff == 0)
-							{
-								t = Res.random(indexFrom, indexTo);
-							}
-						}
-						switch (typeEff)
-						{
-						case 0:
-							if (Res.inRect(x - 50, y - 50, 100, 100, Char.myCharz().cx, Char.myCharz().cy) && t > indexFrom && t < indexTo)
-							{
-								if (t < indexTo)
-								{
-									t = indexTo;
-								}
-								isNearPlayer = true;
-							}
-							if (!isNearPlayer)
-							{
-								t++;
-								if (t == indexTo)
-								{
-									t = indexFrom;
-								}
-							}
-							else if (t < data.Length)
-							{
-								t++;
-							}
-							break;
-						case 1:
-						case 3:
-							if (t < data.Length)
-							{
-								t++;
-							}
-							break;
-						case 2:
-							if (t < data.Length)
-							{
-								t++;
-							}
-							tLoopCount++;
-							if (tLoopCount == tLoop)
-							{
-								tLoopCount = 0;
-								trans = Res.random(0, 2);
-							}
-							break;
-						case 4:
-							x = c.cx;
-							y = c.cy;
-							if (t < data.Length)
-							{
-								t++;
-							}
-							break;
-						case 5:
-							trans = ((c.cdir != 1) ? 1 : 0);
-							if (c.cdir == 1)
-							{
-								x = c.cx - 15;
-							}
-							else
-							{
-								x = c.cx + 15;
-							}
-							if (c.isMonkey == 0)
-							{
-								y = c.cy - 25;
-							}
-							else
-							{
-								y = c.cy - 35;
-							}
-							if (t < data.Length)
-							{
-								t++;
-							}
-							break;
-						}
-						if (t == data.Length / 2 && (effId == 62 || effId == 63 || effId == 64 || effId == 65))
-						{
-							SoundMn.playSound(x, y, SoundMn.FIREWORK, SoundMn.volume);
-						}
-						if (t <= data.Length - 1)
-						{
-							currFrame = data[t];
-						}
+						SoundMn.playSound(x, y, SoundMn.FIREWORK, SoundMn.volume);
+					}
+					if (t <= data.Length - 1)
+					{
+						currFrame = data[t];
 					}
 					if (t >= data.Length - 1)
 					{
@@ -546,7 +550,7 @@ namespace Game1
 			}
 			catch (Exception)
 			{
-				EffecMn.vEff.removeElement(this);
+				removeFromOwner();
 			}
 		}
 	}

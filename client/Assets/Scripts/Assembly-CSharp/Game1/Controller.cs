@@ -2036,14 +2036,15 @@ namespace Game1
 						if (Char.myCharz().charID != num36)
 						{
 							@char = GameScr.findCharInMap(num36);
-							if ((TileMap.tileTypeAtPixel(@char.cx, @char.cy) & 2) == 2)
+							SkillPaint animation = GameScr.findSkillAnimation(num37);
+							if (@char != null && animation != null)
 							{
-								@char.setSkillPaint(GameScr.sks[num37], 0);
-							}
-							else
-							{
-								@char.setSkillPaint(GameScr.sks[num37], 1);
-								@char.delayFall = 20;
+								bool grounded = (TileMap.tileTypeAtPixel(@char.cx, @char.cy) & 2) == 2;
+								@char.setSkillPaint(animation, grounded ? 0 : 1);
+								if (!grounded)
+								{
+									@char.delayFall = 20;
+								}
 							}
 						}
 						else
@@ -2055,14 +2056,15 @@ namespace Game1
 						Res.outz("npc size= " + b10);
 						for (int num39 = 0; num39 < b10; num39++)
 						{
-							sbyte index = msg.reader().readByte();
+							int index = msg.reader().readUnsignedByte();
 							sbyte seconds = msg.reader().readByte();
 							Res.outz("index= " + index);
-							if (num37 >= 42 && num37 <= 48)
+							if (num37 >= 42 && num37 <= 48 && index < GameScr.vMob.size()
+								&& GameScr.vMob.elementAt(index) is Mob target)
 							{
-								((Mob)GameScr.vMob.elementAt(index)).isFreez = true;
-								((Mob)GameScr.vMob.elementAt(index)).seconds = seconds;
-								((Mob)GameScr.vMob.elementAt(index)).last = (((Mob)GameScr.vMob.elementAt(index)).cur = mSystem.currentTimeMillis());
+								target.isFreez = true;
+								target.seconds = seconds;
+								target.last = target.cur = mSystem.currentTimeMillis();
 							}
 						}
 						sbyte b11 = msg.reader().readByte();
@@ -2101,7 +2103,11 @@ namespace Game1
 					}
 					if (b9 == 1 && num36 != Char.myCharz().charID)
 					{
-						GameScr.findCharInMap(num36).isCharge = true;
+						@char = GameScr.findCharInMap(num36);
+						if (@char != null)
+						{
+							@char.isCharge = true;
+						}
 					}
 					if (b9 == 3)
 					{
@@ -2111,9 +2117,9 @@ namespace Game1
 							SoundMn.gI().taitaoPause();
 							Char.myCharz().saveLoadPreviousSkill();
 						}
-						else
+						else if (GameScr.findCharInMap(num36) is Char chargingActor)
 						{
-							GameScr.findCharInMap(num36).isCharge = false;
+							chargingActor.isCharge = false;
 						}
 					}
 					if (b9 == 4)
@@ -2156,11 +2162,11 @@ namespace Game1
 					{
 						if (num36 == Char.myCharz().charID)
 						{
-							Char.myCharz().setAutoSkillPaint(GameScr.sks[num37], 0);
+							Char.myCharz().setAutoSkillPaint(GameScr.findSkillAnimation(num37), 0);
 						}
 						else if (GameScr.findCharInMap(num36) != null)
 						{
-							GameScr.findCharInMap(num36).setAutoSkillPaint(GameScr.sks[num37], 0);
+							GameScr.findCharInMap(num36).setAutoSkillPaint(GameScr.findSkillAnimation(num37), 0);
 							SoundMn.gI().gong();
 						}
 					}
@@ -2182,7 +2188,7 @@ namespace Game1
 					}
 					if (b9 == 8 && num36 != Char.myCharz().charID && GameScr.findCharInMap(num36) != null)
 					{
-						GameScr.findCharInMap(num36).setAutoSkillPaint(GameScr.sks[num37], 0);
+						GameScr.findCharInMap(num36).setAutoSkillPaint(GameScr.findSkillAnimation(num37), 0);
 					}
 					break;
 				}
@@ -2671,13 +2677,13 @@ namespace Game1
 						bgItem.layer = msg.reader().readByte();
 						bgItem.dx = msg.reader().readShort();
 						bgItem.dy = msg.reader().readShort();
-						sbyte b45 = msg.reader().readByte();
+						int b45 = msg.reader().readUnsignedByte();
 						bgItem.tileX = new int[b45];
 						bgItem.tileY = new int[b45];
 						for (int num165 = 0; num165 < b45; num165++)
 						{
-							bgItem.tileX[num164] = msg.reader().readByte();
-							bgItem.tileY[num164] = msg.reader().readByte();
+							bgItem.tileX[num165] = msg.reader().readByte();
+							bgItem.tileY[num165] = msg.reader().readByte();
 						}
 						TileMap.vItemBg.addElement(bgItem);
 					}
@@ -5115,15 +5121,7 @@ namespace Game1
 						string text = (string)BgItem.vKeysLast.elementAt(n);
 						if (!BgItem.isExistKeyNews(text))
 						{
-							BgItem.imgNew.remove(text);
-							if (BgItem.imgNew.containsKey(text + "blend" + 1))
-							{
-								BgItem.imgNew.remove(text + "blend" + 1);
-							}
-							if (BgItem.imgNew.containsKey(text + "blend" + 3))
-							{
-								BgItem.imgNew.remove(text + "blend" + 3);
-							}
+							BgItem.removeCachedImages(text);
 							BgItem.vKeysLast.removeElementAt(n);
 							n--;
 						}

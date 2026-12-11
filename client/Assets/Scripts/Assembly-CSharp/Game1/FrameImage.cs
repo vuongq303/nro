@@ -1,5 +1,3 @@
-using System;
-
 namespace Game1
 {
 	public class FrameImage
@@ -8,7 +6,7 @@ namespace Game1
 
 		public int frameHeight;
 
-		public int nFrame;
+		public int nFrame = 1;
 
 		public Image imgFrame;
 
@@ -18,55 +16,44 @@ namespace Game1
 
 		public int numHeight;
 
+		internal bool HasImage => imgFrame?.texture != null && frameWidth > 0 && frameHeight > 0;
+
 		public FrameImage(int ID)
 		{
 			Id = ID;
-			Image image = Effect_End.getImage(ID);
-			if (image != null)
+			if ((uint)ID >= (uint)Effect_End.arrInfoEff.Length)
 			{
-				imgFrame = image;
-				frameWidth = Effect_End.arrInfoEff[ID][0];
-				frameHeight = Effect_End.arrInfoEff[ID][1] / Effect_End.arrInfoEff[ID][2];
-				nFrame = Effect_End.arrInfoEff[ID][2];
+				return;
 			}
+			short[] dimensions = Effect_End.arrInfoEff[ID];
+			nFrame = System.Math.Max(1, (int)dimensions[2]);
+			frameWidth = dimensions[0];
+			frameHeight = dimensions[1] / nFrame;
+			imgFrame = Effect_End.getImage(ID);
 		}
 
 		public FrameImage(Image img, int width, int height)
 		{
-			if (img != null)
+			if (img?.texture != null && width > 0 && height > 0)
 			{
 				imgFrame = img;
 				frameWidth = width;
 				frameHeight = height;
-				nFrame = img.getHeight() / height;
-				if (nFrame < 1)
-				{
-					nFrame = 1;
-				}
+				nFrame = System.Math.Max(1, img.getHeight() / height);
 			}
 		}
 
 		public void drawFrame(int idx, int x, int y, int trans, int anchor, mGraphics g)
 		{
-			try
+			if (!HasImage)
 			{
-				if (imgFrame != null)
-				{
-					if (idx > nFrame)
-					{
-						idx = nFrame;
-					}
-					int num = idx * frameHeight;
-					if (num > frameHeight * (nFrame - 1) || num < 0)
-					{
-						num = frameHeight * (nFrame - 1);
-					}
-					g.drawRegion(imgFrame, 0, num, frameWidth, frameHeight, trans, x, y, anchor);
-				}
+				return;
 			}
-			catch (Exception)
+			if ((uint)idx >= (uint)nFrame)
 			{
+				idx = nFrame - 1;
 			}
+			g.drawRegion(imgFrame, 0, idx * frameHeight, frameWidth, frameHeight, trans, x, y, anchor);
 		}
 	}
 }

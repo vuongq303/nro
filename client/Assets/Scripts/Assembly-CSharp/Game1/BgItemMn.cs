@@ -89,10 +89,6 @@ namespace Game1
 			}
 			if (num == 10 && layer == 1)
 			{
-				image = mGraphics.blend(img, 0.3f, 14938312);
-			}
-			if (num == 10 && layer == 1)
-			{
 				image = mGraphics.blend(img, 0.2f, 14938312);
 			}
 			if (num == 11)
@@ -117,8 +113,21 @@ namespace Game1
 					image = mGraphics.blend(img, 0.15f, 0);
 				}
 			}
-			byte[] byteArray = getByteArray(image);
-			Rms.saveRMS("x" + mGraphics.zoomLevel + "blend" + idImage + "layer" + layer, ArrayCast.cast(byteArray));
+			if (image != img)
+			{
+				byte[] bytes = getByteArray(image);
+				if (bytes != null)
+				{
+					try
+					{
+						Rms.saveRMS("x" + mGraphics.zoomLevel + "blend" + idImage + "layer" + layer, ArrayCast.cast(bytes));
+					}
+					catch (Exception ex)
+					{
+						Debug.LogWarning("Could not cache background " + idImage + ": " + ex.Message);
+					}
+				}
+			}
 			return image;
 		}
 
@@ -139,16 +148,9 @@ namespace Game1
 			for (int i = 0; i < TileMap.vCurrItem.size(); i++)
 			{
 				BgItem bgItem = (BgItem)TileMap.vCurrItem.elementAt(i);
-				if (bgItem.idImage == id && !bgItem.isNotBlend() && bgItem.layer != 2 && bgItem.layer != 4 && !BgItem.imgNew.containsKey(bgItem.idImage + "blend" + bgItem.layer))
+				if (bgItem.idImage == id)
 				{
-					sbyte[] array = Rms.loadRMS("x" + mGraphics.zoomLevel + "blend" + id + "layer" + bgItem.layer);
-					if (array == null)
-					{
-						BgItem.imgNew.put(bgItem.idImage + "blend" + bgItem.layer, blendImage(img, bgItem.layer, bgItem.idImage));
-						continue;
-					}
-					Image v = Image.createImage(array, 0, array.Length);
-					BgItem.imgNew.put(bgItem.idImage + "blend" + bgItem.layer, v);
+					bgItem.changeColor(img);
 				}
 			}
 		}

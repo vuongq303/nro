@@ -47,6 +47,10 @@ namespace Game1
 		private const int ReceiveByteLimit = 20 * 1024 * 1024;
 		private const int SendByteLimit = 2 * 1024 * 1024;
 		private const int FrameCost = 4;
+		private const int ClientFrameHeaderSize = 3;
+		private const int TcpReadBufferSize = 16 * 1024;
+		private const int TcpWriteBatchSize = 16 * 1024;
+		private const int TcpWriteBatchFrames = 32;
 		private const int KeyCommand = -27;
 
 		private readonly object sync = new object();
@@ -64,7 +68,7 @@ namespace Game1
 			Attempt attempt;
 			lock (sync)
 			{
-				if (active != null)
+				if (active != null && !active.Ended)
 				{
 					return;
 				}
@@ -91,7 +95,12 @@ namespace Game1
 				}
 				sbyte[] data = message.getData();
 				int length = data?.Length ?? 0;
-				if (length <= ushort.MaxValue && attempt.Outgoing.Count < QueueMessageLimit
+				if (length > ushort.MaxValue)
+				{
+					UnityEngine.Debug.LogWarning("The game message is too large to send.");
+					return;
+				}
+				if (attempt.Outgoing.Count < QueueMessageLimit
 					&& attempt.OutgoingBytes + length + FrameCost <= SendByteLimit)
 				{
 					attempt.Outgoing.Enqueue(new OutgoingFrame(message.command, data, length));
@@ -124,7 +133,7 @@ namespace Game1
 				}
 				attempt.Ended = true;
 				attempt.ClearOutgoing();
-				attempt.Incoming.Clear();
+				attempt.ClearIncoming();
 				transport = attempt.Transport;
 				attempt.Transport = null;
 				if (attempt.Main)
@@ -151,7 +160,7 @@ namespace Game1
 					{
 						return;
 					}
-					transport = tunneled ? (IDisposable)new GameWebSocketStream() : new TcpClient { NoDelay = true };
+					transport = tunneled ? (IDisposable)new GameWebSocketStream() : new TcpClient();
 					attempt.Transport = transport;
 				}
 				Stream stream;
@@ -163,7 +172,6 @@ namespace Game1
 				else
 				{
 					var tcp = (TcpClient)transport;
-					tcp.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.KeepAlive, true);
 					var connect = tcp.ConnectAsync(address, port);
 					if (!connect.Wait(SetupTimeoutMs))
 					{
@@ -172,11 +180,16 @@ namespace Game1
 							System.Threading.Tasks.TaskContinuationOptions.OnlyOnFaulted);
 						throw new IOException("Timed out opening the game connection.");
 					}
+					// Let the runtime try every resolved address before exposing the socket.
+					tcp.NoDelay = true;
+					tcp.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.KeepAlive, true);
 					stream = tcp.GetStream();
 					stream.WriteTimeout = WriteTimeoutMs;
 				}
 
-				using var input = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);
+				// Buffer only the TCP reader. The sender continues to use the original stream.
+				Stream inputStream = tunneled ? stream : new BufferedStream(stream, TcpReadBufferSize);
+				using var input = new BinaryReader(inputStream, Encoding.UTF8, leaveOpen: true);
 				byte[] hello = { unchecked((byte)KeyCommand), 0, 0 };
 				stream.Write(hello, 0, hello.Length);
 				stream.Flush();
@@ -192,7 +205,8 @@ namespace Game1
 					attempt.ConnectNotice = true;
 					Monitor.PulseAll(sync);
 				}
-				new Thread(() => SendLoop(attempt, stream)) { IsBackground = true }.Start();
+				timeout.Dispose();
+				new Thread(() => SendLoop(attempt, stream, batchTcpWrites: !tunneled)) { IsBackground = true }.Start();
 				ReceiveLoop(attempt, input);
 			}
 			catch (Exception error)
@@ -244,13 +258,16 @@ namespace Game1
 			}
 		}
 
-		private void SendLoop(Attempt attempt, Stream stream)
+		private void SendLoop(Attempt attempt, Stream stream, bool batchTcpWrites)
 		{
 			try
 			{
+				var batch = new List<OutgoingFrame>();
+				var buffer = new byte[TcpWriteBatchSize];
+				var cipher = attempt.WriteCipher;
 				while (true)
 				{
-					OutgoingFrame pending;
+					int batchBytes = 0;
 					lock (sync)
 					{
 						while (IsCurrent(attempt) && attempt.Outgoing.Count == 0)
@@ -261,19 +278,33 @@ namespace Game1
 						{
 							return;
 						}
-						pending = attempt.Outgoing.Dequeue();
-						attempt.OutgoingBytes -= pending.Length + FrameCost;
+						do
+						{
+							var pending = attempt.Outgoing.Dequeue();
+							attempt.OutgoingBytes -= pending.Length + FrameCost;
+							batch.Add(pending);
+							batchBytes += pending.Length + ClientFrameHeaderSize;
+						}
+						while (batchTcpWrites && batch.Count < TcpWriteBatchFrames && attempt.Outgoing.Count > 0
+							&& batchBytes + attempt.Outgoing.Peek().Length + ClientFrameHeaderSize <= TcpWriteBatchSize);
 					}
-					var frame = new byte[pending.Length + 3];
-					var cipher = attempt.WriteCipher;
-					frame[0] = cipher.Apply(unchecked((byte)pending.Command));
-					frame[1] = cipher.Apply((byte)(pending.Length >> 8));
-					frame[2] = cipher.Apply((byte)pending.Length);
-					for (int index = 0; index < pending.Length; index++)
+					if (batchBytes > buffer.Length)
 					{
-						frame[index + 3] = cipher.Apply(unchecked((byte)pending.Payload[index]));
+						Array.Resize(ref buffer, batchBytes);
 					}
-					stream.Write(frame, 0, frame.Length);
+					int offset = 0;
+					foreach (var pending in batch)
+					{
+						buffer[offset++] = cipher.Apply(unchecked((byte)pending.Command));
+						buffer[offset++] = cipher.Apply((byte)(pending.Length >> 8));
+						buffer[offset++] = cipher.Apply((byte)pending.Length);
+						for (int index = 0; index < pending.Length; index++)
+						{
+							buffer[offset++] = cipher.Apply(unchecked((byte)pending.Payload[index]));
+						}
+					}
+					batch.Clear();
+					stream.Write(buffer, 0, offset);
 					stream.Flush();
 				}
 			}
@@ -457,6 +488,12 @@ namespace Game1
 				}
 				attempt.Ended = true;
 				attempt.ClearOutgoing();
+				if (attempt.ConnectNotice && attempt.Incoming.Count == 0)
+				{
+					// The attempt failed before the UI observed a successful connection.
+					attempt.ConnectNotice = false;
+					attempt.Ready = false;
+				}
 				transport = attempt.Transport;
 				attempt.Transport = null;
 				Monitor.PulseAll(sync);
@@ -502,6 +539,12 @@ namespace Game1
 			{
 				Outgoing.Clear();
 				OutgoingBytes = 0;
+			}
+
+			public void ClearIncoming()
+			{
+				Incoming.Clear();
+				IncomingBytes = 0;
 			}
 		}
 

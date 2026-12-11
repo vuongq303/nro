@@ -15,13 +15,13 @@ namespace Game1
 			for (int num = size() - 1; num >= 0; num--)
 			{
 				Effect_End effect_End = (Effect_End)elementAt(num);
-				if (effect_End != null)
+				if (effect_End != null && !effect_End.isRemove)
 				{
 					effect_End.update();
-					if (effect_End.isRemove)
-					{
-						removeElementAt(num);
-					}
+				}
+				if (effect_End == null || effect_End.isRemove)
+				{
+					removeElementAt(num);
 				}
 			}
 		}
@@ -41,7 +41,7 @@ namespace Game1
 				Effect_End effect_End = (Effect_End)elementAt(i);
 				if (effect_End != null && !effect_End.isRemove)
 				{
-					((Effect_End)elementAt(i)).paint(g);
+					effect_End.paint(g);
 				}
 			}
 		}
@@ -54,9 +54,9 @@ namespace Game1
 				if (effect_End != null)
 				{
 					effect_End.isRemove = true;
-					removeElementAt(num);
 				}
 			}
+			removeAllElements();
 		}
 
 		public static void remove()

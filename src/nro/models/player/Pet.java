@@ -738,7 +738,9 @@ public class Pet extends Player {
 
                     dir = (byte) (dx > x ? -1 : 1);
 
-                    this.newSkill.setSkillSpecial(dir, dx, dy, x, y);
+                    if (!this.newSkill.setSkillSpecial(dir, dx, dy, x, y)) {
+                        return false;
+                    }
 
                     SkillService.gI().newSkillNotFocus(this, 20);
                     SkillService.gI().affterUseSkill(this, skillId);

@@ -55,11 +55,11 @@ public class PlayerSkill {
     }
 
     public boolean prepareQCKK;
-    public boolean prepareTuSat;
+    public volatile boolean prepareTuSat;
     public boolean prepareLaze;
 
     public long lastTimePrepareQCKK;
-    public long lastTimePrepareTuSat;
+    public volatile long lastTimePrepareTuSat;
     public long lastTimePrepareLaze;
 
     public byte getIndexSkillSelect() {

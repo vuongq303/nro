@@ -41,7 +41,7 @@ public class DataGame {
     private static final Map<MySession, ResourceOffer> RESOURCE_OFFERS = new WeakHashMap<>();
     private static final Map<MySession, Integer> CATALOG_OFFERS = new WeakHashMap<>();
 
-    public static String LINK_IP_PORT = "Ngọc Rồng Online:36.50.134.190:14445:0";
+    public static String LINK_IP_PORT = "Ngọc Rồng Online:127.0.0.1:14445:0";
     public static Map<Object, Object> MAP_MOUNT_NUM = new HashMap<>();
 
     public static void sendVersionGame(MySession session) {
@@ -92,34 +92,19 @@ public class DataGame {
 
     //vData
     public static void updateData(MySession session) {
-        final byte[] dart = FileIO.readFile("data/update_data/dart");
-        final byte[] arrow = FileIO.readFile("data/update_data/arrow");
-        final byte[] effect = FileIO.readFile("data/update_data/effect");
-        final byte[] image = FileIO.readFile("data/update_data/image");
-        final byte[] part = FileIO.readFile("data/update_data/part");
-        final byte[] skill = FileIO.readFile("data/update_data/skill");
-
-        Message msg;
+        Message msg = new Message(-87);
         try {
-            msg = new Message(-87);
             msg.writer().writeByte(vsData);
-            msg.writer().writeInt(dart.length);
-            msg.writer().write(dart);
-            msg.writer().writeInt(arrow.length);
-            msg.writer().write(arrow);
-            msg.writer().writeInt(effect.length);
-            msg.writer().write(effect);
-            msg.writer().writeInt(image.length);
-            msg.writer().write(image);
-            msg.writer().writeInt(part.length);
-            msg.writer().write(part);
-            msg.writer().writeInt(skill.length);
-            msg.writer().write(skill);
-
-            session.doSendMessage(msg);
+            for (String name : List.of("dart", "arrow", "effect", "image", "part", "skill")) {
+                byte[] data = Files.readAllBytes(Path.of("data", "update_data", name));
+                msg.writer().writeInt(data.length);
+                msg.writer().write(data);
+            }
+            session.sendMessage(msg);
+        } catch (IOException ex) {
+            Logger.logException(DataGame.class, ex);
+        } finally {
             msg.cleanup();
-        } catch (Exception e) {
-            e.printStackTrace();
         }
     }
 

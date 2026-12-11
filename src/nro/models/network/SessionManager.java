@@ -1,21 +1,16 @@
 package nro.models.network;
 
-import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import nro.models.interfaces.ISession;
 
 public class SessionManager {
 
-    private static SessionManager instance;
+    private static final SessionManager INSTANCE = new SessionManager();
     private final List<ISession> sessions = new CopyOnWriteArrayList<>();
 
     public static SessionManager gI() {
-        if (instance == null) {
-            instance = new SessionManager();
-        }
-        return instance;
+        return INSTANCE;
     }
 
     public void putSession(ISession session) {

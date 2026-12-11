@@ -291,7 +291,8 @@ public class Zone {
 
     private void udPlayer() {
         for (Player player : this.notBosses) {
-            if (player.zone == this && !player.isPet && !player.isBot && !player.isNewPet) {
+            if (player.zone == this && !player.beforeDispose
+                    && !player.isPet && !player.isBot && !player.isNewPet) {
                 player.update();
             }
         }

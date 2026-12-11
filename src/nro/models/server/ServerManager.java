@@ -56,11 +56,12 @@ import nro.models.shop_ky_gui.ConsignShopManager;
 public class ServerManager {
 
     public static String timeStart;
-    public static final Map<Object, Object> CLIENTS = new HashMap<>();
+    private final Map<String, Integer> connectionsByIp = new HashMap<>();
+    private final Set<ISession> admittedSessions = new HashSet<>();
     public static String NAME_SERVER = "Ngọc Rồng Onlime";
     public static String DOMAIN = "Server 1";
     public static String NAME = "Ngọc Rồng Online";
-    public static String IP = "36.50.135.149";
+    public static String IP = "127.0.0.1";
     public static int PORT = 14445;
     public static int EVENT_SEVER = 0;
     private static ServerManager instance;
@@ -203,20 +204,28 @@ public class ServerManager {
             Network.gI().init().setAcceptHandler(new ISessionAcceptHandler() {
                 @Override
                 public void sessionInit(ISession is) {
-                    if (!canConnectWithIp(is.getIP())) {
+                    if (!admitSession(is)) {
                         is.disconnect();
                         return;
                     }
-                    is.setMessageHandler(Controller.gI())
-                            .setSendCollect(new MessageSendCollect())
-                            .setKeyHandler(new MyKeyHandler())
-                            .startCollect();
+                    try {
+                        is.setMessageHandler(Controller.gI())
+                                .setSendCollect(new MessageSendCollect())
+                                .setKeyHandler(new MyKeyHandler())
+                                .startCollect();
+                    } catch (RuntimeException failure) {
+                        releaseSession(is);
+                        throw failure;
+                    }
                 }
 
                 @Override
                 public void sessionDisconnect(ISession session) {
-                    Client.gI().kickSession((MySession) session);
-                    disconnect((MySession) session);
+                    try {
+                        Client.gI().kickSession((MySession) session);
+                    } finally {
+                        releaseSession(session);
+                    }
                 }
             }).setTypeSessioClone(MySession.class)
                     .setDoSomeThingWhenClose(() -> {
@@ -229,32 +238,24 @@ public class ServerManager {
         }
     }
 
-    private boolean canConnectWithIp(String ipAddress) {
-        Object o = CLIENTS.get(ipAddress);
-        if (o == null) {
-            CLIENTS.put(ipAddress, 1);
-            return true;
-        } else {
-            int n = Integer.parseInt(String.valueOf(o));
-            if (n < Manager.MAX_PER_IP) {
-                n++;
-                CLIENTS.put(ipAddress, n);
-                return true;
-            } else {
-                return false;
-            }
+    private synchronized boolean admitSession(ISession session) {
+        String ip = session.getIP();
+        int connections = connectionsByIp.getOrDefault(ip, 0);
+        if (connections >= Math.max(1, Manager.MAX_PER_IP)) {
+            return false;
         }
+        admittedSessions.add(session);
+        connectionsByIp.put(ip, connections + 1);
+        return true;
     }
 
     public void disconnect(MySession session) {
-        Object o = CLIENTS.get(session.getIP());
-        if (o != null) {
-            int n = Integer.parseInt(String.valueOf(o));
-            n--;
-            if (n < 0) {
-                n = 0;
-            }
-            CLIENTS.put(session.getIP(), n);
+        releaseSession(session);
+    }
+
+    private synchronized void releaseSession(ISession session) {
+        if (admittedSessions.remove(session)) {
+            connectionsByIp.computeIfPresent(session.getIP(), (ip, connections) -> connections > 1 ? connections - 1 : null);
         }
     }
 

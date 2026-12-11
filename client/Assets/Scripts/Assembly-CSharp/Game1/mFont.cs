@@ -41,6 +41,25 @@ namespace Game1
 
 		private int[][] fImages;
 
+		private GUIStyle measurementStyle;
+
+		private GUIContent measurementContent;
+
+		private GUISkin drawSkin;
+
+		private GUIStyle drawStyle;
+
+		private static readonly Color[] numberColors =
+		{
+			Color.red, Color.yellow, Color.green, Color.white, rgbColor(40404), Color.red, Color.black
+		};
+
+		private static readonly Color[] numberOutlineColors =
+		{
+			rgbColor(6029312), rgbColor(7169025), rgbColor(7680), Color.black,
+			rgbColor(9264), rgbColor(6029312), Color.white
+		};
+
 		public static int yAddFont;
 
 		public static int[] colorJava = new int[31]
@@ -165,43 +184,38 @@ namespace Game1
 
 		public mFont(string strFont, string pathImage, string pathData, int space)
 		{
+			this.strFont = strFont;
+			this.space = space;
+			this.pathImage = pathImage;
+			DataInputStream input = null;
 			try
 			{
-				this.strFont = strFont;
-				this.space = space;
-				this.pathImage = pathImage;
-				DataInputStream dataInputStream = null;
 				reloadImage();
-				try
+				input = MyStream.readFile(pathData);
+				if (input == null || input.available() < 2)
 				{
-					dataInputStream = MyStream.readFile(pathData);
-					fImages = new int[dataInputStream.readShort()][];
-					for (int i = 0; i < fImages.Length; i++)
-					{
-						fImages[i] = new int[4];
-						fImages[i][0] = dataInputStream.readShort();
-						fImages[i][1] = dataInputStream.readShort();
-						fImages[i][2] = dataInputStream.readShort();
-						fImages[i][3] = dataInputStream.readShort();
-						setHeight(fImages[i][3]);
-					}
-					dataInputStream.close();
+					return;
 				}
-				catch (Exception)
+				int count = input.readShort();
+				if (count <= 0 || count > input.available() / 8)
 				{
-					try
-					{
-						dataInputStream.close();
-					}
-					catch (Exception ex)
-					{
-						ex.StackTrace.ToString();
-					}
+					return;
 				}
+				int[][] glyphs = new int[count][];
+				for (int i = 0; i < count; i++)
+				{
+					glyphs[i] = new int[] { input.readShort(), input.readShort(), input.readShort(), input.readShort() };
+				}
+				fImages = glyphs;
+				setHeight(glyphs[count - 1][3]);
 			}
-			catch (Exception ex3)
+			catch (Exception ex)
 			{
-				ex3.StackTrace.ToString();
+				Cout.LogError("Could not load bitmap font " + pathData + ": " + ex.Message);
+			}
+			finally
+			{
+				input?.close();
 			}
 		}
 
@@ -340,7 +354,9 @@ namespace Game1
 			this.height = height;
 		}
 
-		public Color setColor(int rgb)
+		public Color setColor(int rgb) => rgbColor(rgb);
+
+		private static Color rgbColor(int rgb)
 		{
 			int num = rgb & 0xFF;
 			int num2 = (rgb >> 8) & 0xFF;
@@ -348,19 +364,7 @@ namespace Game1
 			return new Color(b: (float)num / 256f, g: (float)num2 / 256f, r: num3 / 256f);
 		}
 
-		public Color bigColor(int id)
-		{
-			return (new Color[7]
-			{
-				Color.red,
-				Color.yellow,
-				Color.green,
-				Color.white,
-				setColor(40404),
-				Color.red,
-				Color.black
-			})[id - 25];
-		}
+		public Color bigColor(int id) => numberColors[id - 25];
 
 		public void setColorByID(int ID)
 		{
@@ -378,33 +382,29 @@ namespace Game1
 			x--;
 			if (id > 24)
 			{
-				Color[] array = new Color[6]
-				{
-					setColor(6029312),
-					setColor(7169025),
-					setColor(7680),
-					setColor(0),
-					setColor(9264),
-					setColor(6029312)
-				};
-				color1 = array[id - 25];
-				color2 = array[id - 25];
-				_drawString(g, st, x + 1, y, align);
-				_drawString(g, st, x - 1, y, align);
-				_drawString(g, st, x, y - 1, align);
-				_drawString(g, st, x, y + 1, align);
-				_drawString(g, st, x + 1, y + 1, align);
-				_drawString(g, st, x + 1, y - 1, align);
-				_drawString(g, st, x - 1, y - 1, align);
-				_drawString(g, st, x - 1, y + 1, align);
-				color1 = bigColor(id);
-				color2 = bigColor(id);
+				paintNumber(g, st, x, y, align, numberOutlineColors[id - 25]);
+				return;
 			}
 			else
 			{
 				setColorByID(colorByID);
 			}
 			_drawString(g, st, x, y - yAdd, align);
+		}
+
+		private void paintNumber(mGraphics g, string text, int x, int y, int align, Color outlineColor)
+		{
+			color1 = color2 = outlineColor;
+			_drawString(g, text, x + 1, y, align);
+			_drawString(g, text, x - 1, y, align);
+			_drawString(g, text, x, y - 1, align);
+			_drawString(g, text, x, y + 1, align);
+			_drawString(g, text, x + 1, y + 1, align);
+			_drawString(g, text, x + 1, y - 1, align);
+			_drawString(g, text, x - 1, y - 1, align);
+			_drawString(g, text, x - 1, y + 1, align);
+			color1 = color2 = bigColor(id);
+			_drawString(g, text, x, y - yAdd, align);
 		}
 
 		public Color setColorFont(sbyte id)
@@ -414,8 +414,17 @@ namespace Game1
 
 		public void drawString(mGraphics g, string st, int x, int y, int align)
 		{
+			if (string.IsNullOrEmpty(st))
+			{
+				return;
+			}
 			if (mGraphics.zoomLevel == 1)
 			{
+				if (!hasBitmapFont())
+				{
+					_drawString(g, st, x, y, align);
+					return;
+				}
 				int length = st.Length;
 				int num = align switch
 				{
@@ -425,11 +434,7 @@ namespace Game1
 				};
 				for (int i = 0; i < length; i++)
 				{
-					int num2 = strFont.IndexOf(st[i] + string.Empty);
-					if (num2 == -1)
-					{
-						num2 = 0;
-					}
+					int num2 = glyphIndex(st[i]);
 					if (num2 > -1)
 					{
 						int x2 = fImages[num2][0];
@@ -478,6 +483,12 @@ namespace Game1
 
 		public void drawStringBd(mGraphics g, string st, int x, int y, int align, mFont font)
 		{
+			if (id > 24)
+			{
+				Color outline = font.id > 24 ? bigColor(font.id) : setColorFont(font.id);
+				paintNumber(g, st, x - 1, y, align, outline);
+				return;
+			}
 			setTypePaint(g, st, x - 1, y - 1, align, font.id);
 			setTypePaint(g, st, x - 1, y + 1, align, font.id);
 			setTypePaint(g, st, x + 1, y - 1, align, font.id);
@@ -491,8 +502,18 @@ namespace Game1
 
 		public void drawString(mGraphics g, string st, int x, int y, int align, mFont font)
 		{
+			if (string.IsNullOrEmpty(st))
+			{
+				return;
+			}
 			if (mGraphics.zoomLevel == 1)
 			{
+				if (!hasBitmapFont())
+				{
+					_drawString(g, st, x, y, align);
+					return;
+				}
+				bool drawBitmapOutline = !GameCanvas.lowGraphic && font?.imgFont?.texture != null;
 				int length = st.Length;
 				int num = align switch
 				{
@@ -502,11 +523,7 @@ namespace Game1
 				};
 				for (int i = 0; i < length; i++)
 				{
-					int num2 = strFont.IndexOf(st[i]);
-					if (num2 == -1)
-					{
-						num2 = 0;
-					}
+					int num2 = glyphIndex(st[i]);
 					if (num2 > -1)
 					{
 						int x2 = fImages[num2][0];
@@ -518,7 +535,7 @@ namespace Game1
 							num3 -= imgFont.texture.height;
 							x2 = imgFont.texture.width / 2;
 						}
-						if (!GameCanvas.lowGraphic && font != null)
+						if (drawBitmapOutline)
 						{
 							g.drawRegion(font.imgFont, x2, num3, w, num4, 0, num + 1, y, 20);
 							g.drawRegion(font.imgFont, x2, num3, w, num4, 0, num, y + 1, 20);
@@ -584,16 +601,16 @@ namespace Game1
 
 		public int getWidth(string s)
 		{
-			if (mGraphics.zoomLevel == 1)
+			if (string.IsNullOrEmpty(s))
+			{
+				return 0;
+			}
+			if (mGraphics.zoomLevel == 1 && hasBitmapFont())
 			{
 				int num = 0;
 				for (int i = 0; i < s.Length; i++)
 				{
-					int num2 = strFont.IndexOf(s[i]);
-					if (num2 == -1)
-					{
-						num2 = 0;
-					}
+					int num2 = glyphIndex(s[i]);
 					num += fImages[num2][2] + space;
 				}
 				return num;
@@ -603,12 +620,13 @@ namespace Game1
 
 		public int getWidthExactOf(string s)
 		{
+			if (string.IsNullOrEmpty(s))
+			{
+				return 0;
+			}
 			try
 			{
-				return (int)new GUIStyle
-				{
-					font = myFont
-				}.CalcSize(new GUIContent(s)).x / mGraphics.zoomLevel;
+				return (int)measure(s).x / mGraphics.zoomLevel;
 			}
 			catch (Exception ex)
 			{
@@ -624,7 +642,7 @@ namespace Game1
 
 		public int getHeight()
 		{
-			if (mGraphics.zoomLevel == 1)
+			if (mGraphics.zoomLevel == 1 && hasBitmapFont())
 			{
 				return height;
 			}
@@ -632,11 +650,9 @@ namespace Game1
 			{
 				return height / mGraphics.zoomLevel;
 			}
-			GUIStyle gUIStyle = new GUIStyle();
-			gUIStyle.font = myFont;
 			try
 			{
-				height = (int)gUIStyle.CalcSize(new GUIContent("Adg")).y + 2;
+				height = (int)measure("Adg").y + 2;
 			}
 			catch (Exception ex)
 			{
@@ -646,34 +662,53 @@ namespace Game1
 			return height / mGraphics.zoomLevel;
 		}
 
+		private Vector2 measure(string text)
+		{
+			measurementStyle ??= new GUIStyle();
+			measurementContent ??= new GUIContent();
+			measurementStyle.font = myFont;
+			measurementContent.text = text;
+			return measurementStyle.CalcSize(measurementContent);
+		}
+
+		private bool hasBitmapFont() => imgFont?.texture != null && fImages?.Length > 0 && !string.IsNullOrEmpty(strFont);
+
+		private int glyphIndex(char value)
+		{
+			int index = strFont.IndexOf(value);
+			return index >= 0 && index < fImages.Length ? index : 0;
+		}
+
 		public void _drawString(mGraphics g, string st, int x0, int y0, int align)
 		{
-			y0 += yAddFont;
-			GUIStyle gUIStyle = new GUIStyle(GUI.skin.label);
-			gUIStyle.font = myFont;
-			float num = 0f;
-			float num2 = 0f;
+			if (string.IsNullOrEmpty(st))
+			{
+				return;
+			}
+			GUISkin skin = GUI.skin;
+			if (drawStyle == null || drawSkin != skin)
+			{
+				drawSkin = skin;
+				drawStyle = new GUIStyle(skin.label);
+			}
+			drawStyle.font = myFont;
 			switch (align)
 			{
-			case 0:
-				num = x0;
-				num2 = y0;
-				gUIStyle.alignment = TextAnchor.UpperLeft;
-				break;
 			case 1:
-				num = x0 - GameCanvas.w;
-				num2 = y0;
-				gUIStyle.alignment = TextAnchor.UpperRight;
+				x0 -= GameCanvas.w;
+				drawStyle.alignment = TextAnchor.UpperRight;
 				break;
 			case 2:
 			case 3:
-				num = x0 - GameCanvas.w / 2;
-				num2 = y0;
-				gUIStyle.alignment = TextAnchor.UpperCenter;
+				x0 -= GameCanvas.w / 2;
+				drawStyle.alignment = TextAnchor.UpperCenter;
+				break;
+			default:
+				drawStyle.alignment = TextAnchor.UpperLeft;
 				break;
 			}
-			gUIStyle.normal.textColor = color1;
-			g.drawString(st, (int)num, (int)num2, gUIStyle);
+			drawStyle.normal.textColor = color1;
+			g.drawString(st, x0, y0 + yAddFont, drawStyle);
 		}
 
 		public void reloadImage()

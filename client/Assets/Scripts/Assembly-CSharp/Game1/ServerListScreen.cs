@@ -210,24 +210,9 @@ namespace Game1
 
 		public static void doUpdateServer()
 		{
-			GameCanvas.msgdlg.setInfo("Đang tải cấu hình máy chủ", null, null, null);
-			GameCanvas.msgdlg.show();
-			string previousAddress = Management.GameServerAddress;
-			Main.main.StartCoroutine(Management.LoadServerConfig(
-				() =>
-				{
-					if (previousAddress != Management.GameServerAddress)
-					{
-						Session_ME.gI().clearSendingMessage();
-						Session_ME2.gI().clearSendingMessage();
-						Session_ME.gI().close();
-						Session_ME2.gI().close();
-					}
-					GameCanvas.endDlg();
-					LoadIP();
-					GameCanvas.serverScreen.switchToMe();
-				},
-				GameCanvas.startOKDlg));
+			GameCanvas.endDlg();
+			LoadIP();
+			GameCanvas.serverScreen.switchToMe();
 		}
 
 		public static void ApplyServerConfig()

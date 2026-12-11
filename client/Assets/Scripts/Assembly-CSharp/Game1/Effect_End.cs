@@ -1,5 +1,4 @@
 using System;
-using UnityEngine;
 
 namespace Game1
 {
@@ -370,15 +369,8 @@ namespace Game1
 				case 26:
 					set_Skill_MaFuba();
 					break;
-				case 4:
-				case 5:
-				case 6:
-				case 7:
-				case 8:
-				case 12:
-				case 13:
-				case 14:
-				case 15:
+				default:
+					removeEff();
 					break;
 				}
 			}
@@ -707,15 +699,30 @@ namespace Game1
 
 		private void pnt_Skill_Kamex10(mGraphics g)
 		{
-			if (fra_skill != null)
+			if (fra_skill == null || w <= 0 || h <= 0)
 			{
-				g.setClip(x, y - h / 2, w, h);
-				Fill_Rect_Img(g, fra_skill[0], fra_skill[1], fra_skill[2], nFrame[f], x, y, vMax);
+				return;
+			}
+			int viewStart = -g.getTranslateX();
+			int clipStart = Math.Max(viewStart, x);
+			int clipEnd = Math.Min(viewStart + GameCanvas.w, x + w);
+			if (clipStart >= clipEnd)
+			{
+				return;
+			}
+			FrameImage head = fra_skill[0];
+			g.setClip(clipStart, y - h / 2, clipEnd - clipStart, h);
+			try
+			{
+				paintBeam(g, head, fra_skill[1], fra_skill[2], nFrame[f], clipStart, clipEnd);
+			}
+			finally
+			{
 				GameCanvas.resetTransGameScr(g);
-				if (dir == -1 && fra_skill[0] != null)
-				{
-					fra_skill[0].drawFrame(nFrame[f], x + w - fra_skill[0].frameWidth, y - fra_skill[0].frameHeight / 2 - 1, 2, 0, g);
-				}
+			}
+			if (dir == -1 && head != null)
+			{
+				head.drawFrame(nFrame[f], x + w - head.frameWidth, y - head.frameHeight / 2 - 1, 2, 0, g);
 			}
 		}
 
@@ -1072,48 +1079,42 @@ namespace Game1
 			}
 		}
 
-		private void Fill_Rect_Img(mGraphics g, FrameImage head, FrameImage body, FrameImage foot, int frame, int x, int y, int w)
+		private void paintBeam(mGraphics g, FrameImage head, FrameImage body, FrameImage foot, int frame, int clipStart, int clipEnd)
 		{
-			int num = w;
-			bool flag = false;
-			if (head != null && foot != null)
+			bool mirrored = dir == -1;
+			int transform = mirrored ? 2 : 0;
+			bool hasCaps = head != null && foot != null;
+			int bodyLength = hasCaps ? vMax - head.frameWidth - foot.frameWidth : vMax;
+			if (bodyLength > 0 && body != null && body.HasImage)
 			{
-				flag = true;
-				num = w - (head.frameWidth + foot.frameWidth);
-			}
-			if (num > 0)
-			{
-				int num2 = num / body.frameWidth;
-				if (num % body.frameWidth > 0)
+				int tileWidth = body.frameWidth;
+				int bodyY = y - body.frameHeight / 2;
+				int tileCount = (bodyLength - 1) / tileWidth + 1;
+				int tileStart = !hasCaps ? x : mirrored ? x + foot.frameWidth + tileWidth : x + head.frameWidth;
+				if (tileStart < clipEnd)
 				{
-					num2++;
-				}
-				if (dir == -1)
-				{
-					for (int i = 0; i < num2; i++)
+					int firstTile = Math.Max(0, (clipStart - tileStart) / tileWidth);
+					int endTile = Math.Min(tileCount - 1, (clipEnd - 1 - tileStart) / tileWidth + 1);
+					for (int tile = firstTile; tile < endTile; tile++)
 					{
-						int num3 = ((i != num2 - 1) ? ((!flag) ? (x + i * body.frameWidth) : (x + foot.frameWidth + body.frameWidth + i * body.frameWidth)) : ((!flag) ? (x + w - body.frameWidth) : (x + foot.frameWidth)));
-						body.drawFrame(frame, num3, y - body.frameHeight / 2, 2, 0, g);
+						body.drawFrame(frame, tileStart + tile * tileWidth, bodyY, transform, 0, g);
 					}
 				}
-				else
+				int endX = !hasCaps ? x + vMax - tileWidth : mirrored ? x + foot.frameWidth : x + vMax - tileWidth - foot.frameWidth;
+				if (endX < clipEnd && endX + tileWidth > clipStart)
 				{
-					for (int j = 0; j < num2; j++)
-					{
-						int num4 = ((j != num2 - 1) ? ((!flag) ? (x + j * body.frameWidth) : (x + j * body.frameWidth + head.frameWidth)) : ((!flag) ? (x + w - body.frameWidth) : (x + w - (body.frameWidth + foot.frameWidth))));
-						body.drawFrame(frame, num4, y - body.frameHeight / 2, 0, 0, g);
-					}
+					body.drawFrame(frame, endX, bodyY, transform, 0, g);
 				}
 			}
-			if (dir == -1)
+			if (mirrored)
 			{
-				head?.drawFrame(frame, x + w - head.frameWidth, y - head.frameHeight / 2, 2, 0, g);
+				head?.drawFrame(frame, x + vMax - head.frameWidth, y - head.frameHeight / 2, 2, 0, g);
 				foot?.drawFrame(frame, x, y - foot.frameHeight / 2, 2, 0, g);
 			}
 			else
 			{
 				head?.drawFrame(frame, x, y - head.frameHeight / 2, 0, 0, g);
-				foot?.drawFrame(frame, x + w - foot.frameWidth - 1, y - foot.frameHeight / 2, 0, 0, g);
+				foot?.drawFrame(frame, x + vMax - foot.frameWidth - 1, y - foot.frameHeight / 2, 0, 0, g);
 			}
 		}
 
@@ -1460,7 +1461,6 @@ namespace Game1
 			for (int i = 0; i < array.Length; i++)
 			{
 				string text = "Skills_" + num + "_" + typePaint + "_" + array[i];
-				Debug.Log("NAME: " + text);
 				FrameImage frameImage = mSystem.getFraImage(text);
 				if (frameImage == null)
 				{

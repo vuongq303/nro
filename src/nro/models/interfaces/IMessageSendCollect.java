@@ -12,6 +12,10 @@ public interface IMessageSendCollect {
 
     public void doSendMessage(ISession var1, DataOutputStream var2, Message var3) throws Exception;
 
+    default void writeMessage(ISession session, DataOutputStream output, Message message) throws Exception {
+        doSendMessage(session, output, message);
+    }
+
     public byte writeKey(ISession var1, byte var2);
 }
 

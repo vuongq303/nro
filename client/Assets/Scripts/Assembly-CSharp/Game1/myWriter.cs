@@ -1,3 +1,4 @@
+using System;
 using System.Text;
 
 namespace Game1
@@ -8,8 +9,6 @@ namespace Game1
 
 		private int posWrite;
 
-		private int lenght = 2048;
-
 		public myWriter()
 		{
 		}
@@ -17,12 +16,11 @@ namespace Game1
 		public myWriter(int len)
 		{
 			buffer = new sbyte[len];
-			lenght = len;
 		}
 
 		public void writeSByte(sbyte value)
 		{
-			checkLenght(0);
+			checkLenght(1);
 			buffer[posWrite++] = value;
 		}
 
@@ -49,11 +47,7 @@ namespace Game1
 
 		public void writeSByte(sbyte[] value)
 		{
-			checkLenght(value.Length);
-			for (int i = 0; i < value.Length; i++)
-			{
-				writeSByteUncheck(value[i]);
-			}
+			write(ref value, 0, value.Length);
 		}
 
 		public void writeShort(short value)
@@ -91,34 +85,26 @@ namespace Game1
 
 		public void writeUTF(string value)
 		{
-			Encoding unicode = Encoding.Unicode;
-			Encoding encoding = Encoding.GetEncoding(65001);
-			byte[] bytes = unicode.GetBytes(value);
-			byte[] array = Encoding.Convert(unicode, encoding, bytes);
-			writeShort((short)array.Length);
-			checkLenght(array.Length);
-			byte[] array2 = array;
-			for (int i = 0; i < array2.Length; i++)
+			byte[] bytes = Encoding.UTF8.GetBytes(value);
+			if (bytes.Length > ushort.MaxValue)
 			{
-				sbyte value2 = (sbyte)array2[i];
-				writeSByteUncheck(value2);
+				throw new ArgumentException("The UTF-8 value exceeds the two-byte length field.", nameof(value));
 			}
+			checkLenght(bytes.Length + 2);
+			writeShort(bytes.Length);
+			Buffer.BlockCopy(bytes, 0, buffer, posWrite, bytes.Length);
+			posWrite += bytes.Length;
 		}
 
 		public void write(ref sbyte[] data, int arg1, int arg2)
 		{
-			if (data == null)
+			if (data == null || arg2 <= 0)
 			{
 				return;
 			}
-			for (int i = 0; i < arg2; i++)
-			{
-				writeSByte(data[i + arg1]);
-				if (posWrite > buffer.Length)
-				{
-					break;
-				}
-			}
+			checkLenght(arg2);
+			Array.Copy(data, arg1, buffer, posWrite, arg2);
+			posWrite += arg2;
 		}
 
 		public void write(sbyte[] value)
@@ -133,25 +119,16 @@ namespace Game1
 				return null;
 			}
 			sbyte[] array = new sbyte[posWrite];
-			for (int i = 0; i < posWrite; i++)
-			{
-				array[i] = buffer[i];
-			}
+			Array.Copy(buffer, array, posWrite);
 			return array;
 		}
 
 		public void checkLenght(int ltemp)
 		{
-			if (posWrite + ltemp > lenght)
+			int requiredLength = checked(posWrite + ltemp);
+			if (requiredLength > buffer.Length)
 			{
-				sbyte[] array = new sbyte[lenght + 1024 + ltemp];
-				for (int i = 0; i < lenght; i++)
-				{
-					array[i] = buffer[i];
-				}
-				buffer = null;
-				buffer = array;
-				lenght += 1024 + ltemp;
+				Array.Resize(ref buffer, Math.Max(requiredLength, Math.Max(1024, buffer.Length * 2)));
 			}
 		}
 

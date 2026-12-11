@@ -97,8 +97,14 @@ public class MySession extends Session {
 
     @Override
     public void sendKey() throws Exception {
-        super.sendKey();
-        this.startSend();
+        if (!this.sentKey()) {
+            super.sendKey();
+            if (this.sentKey()) {
+                this.startSend();
+            } else {
+                this.disconnect();
+            }
+        }
     }
 
     public void sendSessionKey() {
