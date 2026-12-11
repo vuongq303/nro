@@ -10,6 +10,7 @@ import nro.models.item.Item;
 import nro.models.map.service.ItemMapService;
 import nro.models.network.Message;
 import nro.models.player.Inventory;
+import nro.models.player.NPoint;
 import nro.models.player.Player;
 import nro.models.server.Client;
 import nro.models.server.Manager;
@@ -31,7 +32,6 @@ import java.util.Set;
 
 public final class AdminOperations {
 
-    private static final long MAX_POWER = 90_010_000_000L;
     private static final Set<String> STATS = Set.of(
             "gold", "gem", "ruby", "power", "potential", "eventPoint", "petPower", "taskId", "taskIndex",
             "expectedTaskId", "expectedTaskIndex");
@@ -267,10 +267,10 @@ public final class AdminOperations {
         Long gold = optional(body, "gold", Inventory.LIMIT_GOLD);
         Long gem = optional(body, "gem", Integer.MAX_VALUE);
         Long ruby = optional(body, "ruby", Integer.MAX_VALUE);
-        Long power = optional(body, "power", MAX_POWER);
+        Long power = optional(body, "power", NPoint.MAX_POWER);
         Long potential = optional(body, "potential", Long.MAX_VALUE);
         Long eventPoint = optional(body, "eventPoint", Integer.MAX_VALUE);
-        Long petPower = optional(body, "petPower", MAX_POWER);
+        Long petPower = optional(body, "petPower", NPoint.MAX_POWER);
         Long taskId = optional(body, "taskId", Byte.MAX_VALUE);
         Long taskIndex = optional(body, "taskIndex", Byte.MAX_VALUE);
         Long expectedTaskId = optional(body, "expectedTaskId", Byte.MAX_VALUE);
@@ -420,7 +420,7 @@ public final class AdminOperations {
 
     private static boolean sendPowerChange(Player player, long previous, long power) {
         // The game client receives signed 32-bit power deltas in command -3.
-        if (previous < -MAX_POWER || previous > MAX_POWER) return false;
+        if (previous < -NPoint.MAX_POWER || previous > NPoint.MAX_POWER) return false;
         long remaining = power - previous;
         while (remaining != 0) {
             int delta = (int) Math.max(Integer.MIN_VALUE, Math.min(remaining, Integer.MAX_VALUE));

@@ -21,6 +21,8 @@ import nro.models.utils.Util;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import nro.models.consts.ConstTaskBadges;
 import nro.models.services.AchievementService;
 import nro.models.services_dungeon.TrainingService;
@@ -28,10 +30,14 @@ import nro.models.services.ChatGlobalService;
 import nro.models.services.ItemService;
 import nro.models.map.service.MapService;
 import nro.models.skill.Skill;
+import nro.models.utils.Logger;
 import nro.models.task.BadgesTaskService;
 import nro.models.utils.TimeUtil;
 
 public class Mob {
+
+    private static final int KILIS_JAR_ID = 1795;
+    private static final int KILIS_OPTION_ID = 250;
 
     public int id;
     public Zone zone;
@@ -40,7 +46,7 @@ public class Mob {
     public byte level;
     private int mapId;
 
-    public List<Player> temporaryEnemies = new ArrayList<>();
+    private final Set<Player> temporaryEnemies = ConcurrentHashMap.newKeySet();
     public final Map<Long, Long> damageMap = new HashMap<>();
 
     public MobPoint point;
@@ -109,7 +115,7 @@ public class Mob {
     }
 
     public void addTemporaryEnemies(Player pl) {
-        if (pl != null && !temporaryEnemies.contains(pl)) {
+        if (pl != null) {
             temporaryEnemies.add(pl);
         }
     }
@@ -119,63 +125,48 @@ public class Mob {
             showMiss();
             return;
         }
-        if (!this.isDie()) {
-            if (damage >= this.point.hp) {
-                damage = this.point.hp;
+        boolean killed;
+        boolean counterattack;
+        boolean counterattackBoss;
+        synchronized (this) {
+            if (isDie()) {
+                return;
             }
-            if (!dieWhenHpFull) {
-                if (this.zone.map.mapId != 164) {
-                    if (this.point.hp == this.point.maxHp && damage >= this.point.hp) {
-                        damage = this.point.hp - 1;
-                    }
-                    if ((this.tempId == ConstMob.MOC_NHAN || this.tempId == ConstMob.BU_NHIN_MA_QUAI) && damage > this.point.maxHp / 10) {
-                        damage = this.point.maxHp / 10;
-                    }
+            int mapId = this.zone.map.mapId;
+            boolean protectsFullHealth = !dieWhenHpFull && mapId != 164;
+            if (protectsFullHealth && (this.tempId == ConstMob.MOC_NHAN || this.tempId == ConstMob.BU_NHIN_MA_QUAI)) {
+                damage = Math.min(damage, Math.max(1, this.point.maxHp / 10));
+            }
+            if (MapService.gI().isMapKhiGasHuyDiet(mapId)
+                    && plAtt != null && plAtt.playerSkill != null && plAtt.playerSkill.skillSelect != null
+                    && this.zone.mobs.stream().anyMatch(mob -> !mob.isDie() && mob.tempId == ConstMob.CO_MAY_HUY_DIET)) {
+                switch (plAtt.playerSkill.skillSelect.template.id) {
+                    case Skill.LIEN_HOAN, Skill.ANTOMIC, Skill.MASENKO, Skill.KAMEJOKO -> damage = 1;
                 }
             }
-            if (MapService.gI().isMapKhiGasHuyDiet(this.zone.map.mapId)) {
-                boolean mob76Die = true;
-                for (Mob mob : this.zone.mobs) {
-                    if (!mob.isDie() && mob.tempId == ConstMob.CO_MAY_HUY_DIET) {
-                        mob76Die = false;
-                        break;
-                    }
-                }
-                if (!mob76Die && plAtt != null && plAtt.playerSkill != null && plAtt.playerSkill.skillSelect != null) {
-                    switch (plAtt.playerSkill.skillSelect.template.id) {
-                        case Skill.LIEN_HOAN, Skill.ANTOMIC, Skill.MASENKO, Skill.KAMEJOKO ->
-                            damage = 1;
-                    }
-                }
-            }
-            if (!dieWhenHpFull && !isBigBoss() && !MapService.gI().isMapPhoBan(this.zone.map.mapId) && this.lvMob > 0 && plAtt != null && plAtt.charms.tdOaiHung < System.currentTimeMillis()) {
+            counterattack = !dieWhenHpFull && !isBigBoss() && !MapService.gI().isMapPhoBan(mapId)
+                    && this.lvMob > 0 && plAtt != null && plAtt.charms.tdOaiHung < System.currentTimeMillis();
+            if (counterattack) {
                 damage = Math.max(1, Math.min(this.point.maxHp, 20_000_000) / 10);
-                this.mobAttackPlayer(plAtt);
             }
-            if (plAtt != null && plAtt.isBoss && this.tempId > 0 && Util.isTrue(1, 2) && Util.canDoWithTime(lastTimeAttackPlayer, 2500)) {
-                this.mobAttackPlayer(plAtt);
+            counterattackBoss = plAtt != null && plAtt.isBoss && this.tempId > 0 && Util.isTrue(1, 2)
+                    && Util.canDoWithTime(lastTimeAttackPlayer, 2500);
+            if (counterattackBoss) {
                 lastTimeAttackPlayer = System.currentTimeMillis();
             }
 
             int remainingHp = this.point.hp;
-            if (!dieWhenHpFull && this.zone.map.mapId != 164 && remainingHp == this.point.maxHp) {
+            if (protectsFullHealth && remainingHp == this.point.maxHp && remainingHp > 1) {
                 remainingHp--;
             }
-            damage = Math.min(damage, Math.max(0, remainingHp));
-
-            this.point.hp -= damage;
+            damage = Math.min(damage, remainingHp);
+            this.point.hp -= (int) damage;
             addTemporaryEnemies(plAtt);
-            if (this.isDie()) {
+            killed = this.point.hp == 0;
+            if (killed) {
                 this.status = 0;
-                this.setDie();
+                setDie();
                 this.temporaryEnemies.clear();
-                if (plAtt != null) {
-                    this.sendMobDieAffterAttacked(plAtt, (int) damage);
-                    TaskService.gI().checkDoneTaskKillMob(plAtt, this);
-                    TaskService.gI().checkDoneSideTaskKillMob(plAtt, this);
-                    TaskService.gI().checkDoneClanTaskKillMob(plAtt, this);
-                    AchievementService.gI().checkDoneTaskKillMob(plAtt, this);
-                }
                 if (this.id == 13) {
                     this.zone.isbulon1Alive = false;
                 }
@@ -183,47 +174,55 @@ public class Mob {
                     this.zone.isbulon2Alive = false;
                 }
             } else {
-                this.sendMobStillAliveAffterAttacked((int) damage, plAtt != null ? (plAtt.nPoint != null && plAtt.nPoint.isCrit) : false);
-            }
-            if (plAtt != null) {
-                if (plAtt.isPl() && plAtt.satellite != null && plAtt.satellite.isDefend) {
-                    plAtt.satellite.isDefend = false;
-                }
-                Service.gI().addSMTN(plAtt, (byte) 2, getTiemNangForPlayer(plAtt, damage), true);
-                TrainingService.gI().tangTnsmLuyenTap(plAtt, getTiemNangForPlayer(plAtt, damage));
-                plAtt.total_damage_maydam += damage;
-                Service.gI().updatePlayerTotalDamage(plAtt);
-                long realDamage = this.point.hp / 100 > 0 ? this.point.hp / 100 : 1;
-
-                damage = this.point.hp / 100 > 0 ? this.point.hp / 100 : 1;
+                sendMobStillAliveAffterAttacked((int) damage, plAtt != null && plAtt.nPoint != null && plAtt.nPoint.isCrit);
             }
         }
-        if (MapService.gI().isMapCadic(this.zone.map.mapId) && plAtt != null) {
-            boolean hasKilisBuff = plAtt.itemTime != null && plAtt.itemTime.isUseKilis;
-            int successRate = hasKilisBuff ? 10 : 1;
 
-            if (Util.isTrue(successRate, 333)) {
-                if (plAtt != null) {
-                    Item item = InventoryService.gI().findItemBag(plAtt, 1795);
-                    if (item != null) {
-                        boolean updated = false;
-                        Item.ItemOption kilisOption = item.getOptionById(250);
-                        if (kilisOption != null) {
-                            kilisOption.param += 1;
-                            updated = true;
-                        } else {
-                            item.itemOptions.add(new Item.ItemOption(250, 1));
-                            updated = true;
-                        }
-
-                        if (updated) {
-                            InventoryService.gI().sendItemBags(plAtt);
-                            Service.gI().sendThongBao(plAtt, "Bạn vừa nhận được 1 chỉ số Kilis!");
-                        }
-                    }
-                }
-            }
+        // Retaliation can enter the player's damage handler and in turn reflect damage at this mob.
+        if (counterattack) {
+            mobAttackPlayer(plAtt);
         }
+        if (counterattackBoss) {
+            mobAttackPlayer(plAtt);
+        }
+        if (plAtt == null) {
+            return;
+        }
+        if (killed) {
+            sendMobDieAffterAttacked(plAtt, (int) damage);
+            TaskService.gI().checkDoneTaskKillMob(plAtt, this);
+            TaskService.gI().checkDoneSideTaskKillMob(plAtt, this);
+            TaskService.gI().checkDoneClanTaskKillMob(plAtt, this);
+            AchievementService.gI().checkDoneTaskKillMob(plAtt, this);
+        }
+        if (plAtt.isPl() && plAtt.satellite != null && plAtt.satellite.isDefend) {
+            plAtt.satellite.isDefend = false;
+        }
+        Service.gI().addSMTN(plAtt, (byte) 2, getTiemNangForPlayer(plAtt, damage), true);
+        TrainingService.gI().tangTnsmLuyenTap(plAtt, getTiemNangForPlayer(plAtt, damage));
+        plAtt.total_damage_maydam += damage;
+        Service.gI().updatePlayerTotalDamage(plAtt);
+        tryAwardKilis(plAtt);
+    }
+
+    private void tryAwardKilis(Player player) {
+        if (!MapService.gI().isMapCadic(this.zone.map.mapId) || player.inventory == null) {
+            return;
+        }
+        boolean hasKilisBuff = player.itemTime != null && player.itemTime.getRemainingKilisTime() > 0;
+        if (!Util.isTrue(hasKilisBuff ? 10 : 2, 100)) {
+            return;
+        }
+        InventoryService inventory = InventoryService.gI();
+        synchronized (player.inventory.itemsBag) {
+            Item item = inventory.findItemBag(player, KILIS_JAR_ID);
+            if (item == null) {
+                return;
+            }
+            item.addOptionParam(KILIS_OPTION_ID, 1);
+            inventory.sendItemBags(player);
+        }
+        Service.gI().sendThongBao(player, "Bạn vừa nhận được 1 chỉ số Kilis!");
     }
 
     public long getTiemNangForPlayer(Player pl, long dame) {
@@ -297,17 +296,19 @@ public class Mob {
                     if (this.zone.isGoldenFriezaAlive && TimeUtil.is21H()) {
                         return;
                     }
-                    if (Util.canDoWithTime(lastTimeDie, 3000)) {
-                        this.hoiSinh();
-                        this.sendMobHoiSinh();
-                    }
-                    if (Util.canDoWithTime(lastTimePhucHoi, 30000) && !isDie()) {
-                        lastTimePhucHoi = System.currentTimeMillis();
-                        int hpMax = this.point.maxHp;
-                        if (this.point.hp < hpMax) {
-                            hoi_hp(hpMax / 10);
-                        } else {
+                    synchronized (this) {
+                        if (isDie() && Util.canDoWithTime(lastTimeDie, 3000)) {
+                            this.hoiSinh();
                             this.sendMobHoiSinh();
+                        }
+                        if (Util.canDoWithTime(lastTimePhucHoi, 30000) && !isDie()) {
+                            lastTimePhucHoi = System.currentTimeMillis();
+                            int hpMax = this.point.maxHp;
+                            if (this.point.hp < hpMax) {
+                                hoi_hp(hpMax / 10);
+                            } else {
+                                this.sendMobHoiSinh();
+                            }
                         }
                     }
             }
@@ -466,7 +467,7 @@ public class Mob {
         }
     }
 
-    public void hoiSinh() {
+    public synchronized void hoiSinh() {
         this.status = 5;
         this.point.hp = this.point.maxHp;
         this.setTiemNang();
@@ -483,7 +484,7 @@ public class Mob {
         return this.lvMob;
     }
 
-    public void sendMobHoiSinh() {
+    public synchronized void sendMobHoiSinh() {
         Message msg = null;
         try {
             msg = new Message(-13);
@@ -502,7 +503,7 @@ public class Mob {
         }
     }
 
-    public void hoi_hp(int hp) {
+    public synchronized void hoi_hp(int hp) {
         Message msg = null;
         try {
             this.point.sethp(this.point.gethp() + hp);
@@ -1054,7 +1055,7 @@ public class Mob {
         return null;
     }
 
-    public void showMiss() {
+    public synchronized void showMiss() {
         if (!this.isDie()) {
             sendMobStillAliveAffterAttacked(0, false);
         }
@@ -1076,7 +1077,7 @@ public class Mob {
         }
     }
 
-    public void hoiSinhMobPhoBan() {
+    public synchronized void hoiSinhMobPhoBan() {
         this.point.hp = this.point.maxHp;
         this.setTiemNang();
         Message msg;
@@ -1093,7 +1094,7 @@ public class Mob {
         }
     }
 
-    public void hoiSinhMobTayKarin() {
+    public synchronized void hoiSinhMobTayKarin() {
         this.point.hp = this.point.maxHp;
         this.maxTiemNang = 1;
         Message msg;
@@ -1194,37 +1195,41 @@ public class Mob {
     }
 
     private void phanSatThuong(Player plTarget, long dame) {
-        if (plTarget.nPoint == null) {
-            return;
-        }
-        if (plTarget == null || plTarget.inventory == null) {
+        if (plTarget == null || plTarget.nPoint == null || plTarget.inventory == null) {
             return;
         }
         int percentPST = plTarget.nPoint.tlPST;
-        if (percentPST != 0) {
-            int damePST = (int) (long) (dame * percentPST / 100L);
-            Message msg;
+        if (dame <= 0 || percentPST <= 0) {
+            return;
+        }
+        synchronized (this) {
+            int reflected = (int) Math.min(dame * percentPST / 100L, this.point.hp - 1L);
+            if (reflected <= 0) {
+                return;
+            }
+            int hpBefore = this.point.hp;
+            injured(null, reflected, true);
+            int damageApplied = hpBefore - this.point.hp;
+            if (damageApplied <= 0) {
+                return;
+            }
+            Message msg = new Message(-9);
             try {
-                msg = new Message(-9);
                 msg.writer().writeByte(this.id);
-                if (damePST >= this.point.hp) {
-                    damePST = this.point.hp - 1;
-                }
-                int hpMob = this.point.hp;
-                injured(null, damePST, true);
-                damePST = hpMob - this.point.hp;
                 msg.writer().writeInt(this.point.hp);
-                msg.writer().writeInt(damePST);
+                msg.writer().writeInt(damageApplied);
                 msg.writer().writeBoolean(false);
                 msg.writer().writeByte(36);
                 Service.gI().sendMessAllPlayerInMap(this.zone, msg);
-                msg.cleanup();
             } catch (IOException e) {
+                Logger.logException(Mob.class, e);
+            } finally {
+                msg.cleanup();
             }
         }
     }
 
-    public void startDie() {
+    public synchronized void startDie() {
         Message msg;
         try {
             setDie();

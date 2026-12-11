@@ -11,6 +11,13 @@ import nro.models.utils.Util;
  */
 public class CombineSystem {
 
+    private static final int[] SOCKET_GOLD = {
+        2_500_000, 5_000_000, 10_000_000, 20_000_000, 30_000_000,
+        45_000_000, 60_000_000, 100_000_000, 150_000_000, 200_000_000
+    };
+    private static final int[] SOCKET_GEMS = {1, 2, 3, 4, 5, 6, 7, 8, 9, 280};
+    private static final int[] SOCKET_CHANCES = {100, 80, 60, 40, 30, 20, 10, 5, 4, 3};
+
     public static boolean isTrangBiPhaLeHoa(Item item) {
         if (item != null && item.isNotNullItem()) {
             return item.template.type < 5 || item.template.type == 32;
@@ -24,39 +31,7 @@ public class CombineSystem {
     }
 
     public static int getGemEpSao(int star) {
-        switch (star) {
-            case 0 -> {
-                return 10;
-            }
-            case 1 -> {
-                return 10;
-            }
-            case 2 -> {
-                return 10;
-            }
-            case 3 -> {
-                return 10;
-            }
-            case 4 -> {
-                return 10;
-            }
-            case 5 -> {
-                return 10;
-            }
-            case 6 -> {
-                return 10;
-
-            }
-            case 7 -> {
-                return 10;
-
-            }
-            case 8 -> {
-                return 10;
-
-            }
-        }
-        return 0;
+        return star >= 0 && star < CombineService.MAX_STAR_ITEM ? 10 : 0;
     }
 
     public static ItemOption getCrystalOption(Item crystal) {
@@ -103,93 +78,15 @@ public class CombineSystem {
     }
 
     public static int getGoldPhaLeHoa(int star) {
-        switch (star) {
-            case 0:
-                return 5000000;
-            case 1:
-                return 10000000;
-            case 2:
-                return 20000000;
-            case 3:
-                return 40000000;
-            case 4:
-                return 60000000;
-            case 5:
-                return 90000000;
-            case 6:
-                return 120000000;
-            case 7:
-                return 200000000;
-            case 8:
-                return 300000000;
-
-        }
-        return 0;
+        return star >= 0 && star < SOCKET_GOLD.length ? SOCKET_GOLD[star] : 0;
     }
 
-    public static float getRatioPhaLeHoa(int star) {
-        switch (star) {
-            case 0:
-                return 50f;
-            case 1:
-                return 20f;
-            case 2:
-                return 10f;
-            case 3:
-                return 5f;
-            case 4:
-                return 2f;
-            case 5:
-                return 1f;
-            case 6:
-                return 1f;
-            case 7:
-                return 0.5f;
-            case 8:
-                return 0.3f;
-            case 9:
-                return 0.5f;
-            case 10:
-                return 0.2f;
-            case 11:
-                return 0.1f;
-            case 12:
-                return 0.1f;
-        }
-
-        return 0;
+    public static int getRatioPhaLeHoa(int star) {
+        return star >= 0 && star < SOCKET_CHANCES.length ? SOCKET_CHANCES[star] : 0;
     }
 
     public static int getGemPhaLeHoa(int star) {
-        switch (star) {
-            case 0:
-                return 1;
-            case 1:
-                return 2;
-            case 2:
-                return 3;
-            case 3:
-                return 4;
-            case 4:
-                return 5;
-            case 5:
-                return 6;
-            case 6:
-                return 7;
-            case 7:
-                return 8;
-            case 8:
-                return 9;
-            case 9:
-                return 280;
-            case 10:
-                return 560;
-            case 11:
-                return 1120;
-            case 12:
-                return 2240;
-        }
-        return 0;
+        return star >= 0 && star < SOCKET_GEMS.length ? SOCKET_GEMS[star] : 0;
     }
 
     public static boolean isCoupleItemNangCapCheck(Item trangBi, Item daNangCap) {
@@ -237,57 +134,31 @@ public class CombineSystem {
     }
 
     public static int getGoldNangCapDo(int level) {
-        switch (level) {
-            case 0:
-                return 10000;
-            case 1:
-                return 70000;
-            case 2:
-                return 300000;
-            case 3:
-                return 1500000;
-            case 4:
-                return 7000000;
-            case 5:
-                return 23000000;
-            case 6:
-                return 100000000;
-            case 7:
-                return 250000000;
-        }
-        return 0;
+        return switch (level) {
+            case 0 -> 5_000;
+            case 1 -> 35_000;
+            case 2 -> 150_000;
+            case 3 -> 750_000;
+            case 4 -> 3_500_000;
+            case 5 -> 11_500_000;
+            case 6 -> 50_000_000;
+            case 7 -> 125_000_000;
+            default -> 0;
+        };
     }
 
     public static double getTileNangCapDo(int level) {
-        switch (level) {
-            case 0:
-                return 80;
-            case 1:
-                return 50;
-            case 2:
-                return 20;
-            case 3:
-                return 10;
-            case 4:
-                return 7;
-            case 5:
-                return 5;
-            case 6:
-                return 1;
-            case 7: // 7 sao
-                return 0.3;
-            case 8:
-                return 5;
-            case 9:
-                return 1;
-            case 10: // 7 sao
-                return 0.3;
-            case 11: // 7 sao
-                return 0.3;
-            case 12: // 7 sao
-                return 0.3;
-        }
-        return 0;
+        return switch (level) {
+            case 0 -> 90;
+            case 1 -> 75;
+            case 2 -> 50;
+            case 3 -> 35;
+            case 4 -> 25;
+            case 5 -> 15;
+            case 6 -> 8;
+            case 7 -> 3;
+            default -> 0;
+        };
     }
 
     private static boolean rollSuccess(Player player, Item.ItemOption optionStar) {

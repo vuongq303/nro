@@ -960,10 +960,7 @@ public class Service {
         }
 
         if (player.isPet) {
-            long gain = Math.min(param, Long.MAX_VALUE - Math.max(0L, player.nPoint.power));
-            if (gain > 0) {
-                player.nPoint.powerUp(gain);
-            }
+            player.nPoint.powerUp(param);
             player.nPoint.tiemNangUp(param);
 
             Player master = ((Pet) player).master;
@@ -979,11 +976,7 @@ public class Service {
             return;
         }
 
-        long remainingPower = Math.max(0L, player.nPoint.getPowerLimit() - Math.max(0L, player.nPoint.power));
-        long powerGain = type == 1 ? 0 : Math.min(param, remainingPower);
-        if (powerGain > 0) {
-            player.nPoint.powerUp(powerGain);
-        }
+        long powerGain = type == 1 ? 0 : player.nPoint.powerUp(param);
         long potentialGain = type == 1 || type == 2 ? player.nPoint.tiemNangUp(param) : 0;
         sendPowerAndPotentialGain(player, powerGain, potentialGain);
 
@@ -1163,16 +1156,17 @@ public class Service {
     }
 
     public void attackMob(Player pl, int mobId, boolean isMobMe, int masterId) {
-        if (pl != null && pl.zone != null) {
+        Zone zone = pl == null ? null : pl.zone;
+        if (zone != null) {
             if (!isMobMe) {
-                for (Mob mob : pl.zone.mobs) {
+                for (Mob mob : zone.mobs) {
                     if (mob.id == mobId) {
                         SkillService.gI().useSkill(pl, null, mob, -1, null);
                         break;
                     }
                 }
             } else {
-                Player plAtt = pl.zone.getPlayerInMap(masterId);
+                Player plAtt = zone.getPlayerInMap(masterId);
                 if (plAtt != null && SkillService.gI().canAttackPlayer(pl, plAtt)) {
                     Mob mob = plAtt.mobMe;
                     if (mob != null) {
@@ -1453,13 +1447,16 @@ public class Service {
     }
 
     public void attackPlayer(Player pl, int idPlAnPem) {
-        Player player;
-        if (MapService.gI().isMapOffline(pl.zone.map.mapId)) {
-            player = pl.zone.getPlayerInMapOffline(pl, idPlAnPem);
-        } else {
-            player = pl.zone.getPlayerInMap(idPlAnPem);
+        Zone zone = pl == null ? null : pl.zone;
+        if (zone == null) {
+            return;
         }
-        SkillService.gI().useSkill(pl, player, null, -1, null);
+        Player target = MapService.gI().isMapOffline(zone.map.mapId)
+                ? zone.getPlayerInMapOffline(pl, idPlAnPem)
+                : zone.getPlayerInMap(idPlAnPem);
+        if (target != null && target.zone == zone) {
+            SkillService.gI().useSkill(pl, target, null, -1, null);
+        }
     }
 
     public void releaseCooldownSkill(Player pl) {

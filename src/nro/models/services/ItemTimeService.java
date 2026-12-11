@@ -101,11 +101,9 @@ public class ItemTimeService {
         if (player.itemTime.isUseNuocMia2) {
             sendItemTime(player, 13464, (int) ((TIME_NUOC_MIA3 - (System.currentTimeMillis() - player.itemTime.lastTimeUseNuocMia3)) / 1000));
         }
-        if (player.itemTime.isUseKilis) {
-            long remainingTime = (player.itemTime.lastTimeUseKilis + player.itemTime.timeLengthKilis) - System.currentTimeMillis();
-            if (remainingTime > 0) {
-                sendItemTime(player, 15359, (int) (remainingTime / 1000));
-            }
+        long kilisRemaining = player.itemTime.getRemainingKilisTime();
+        if (kilisRemaining > 0) {
+            sendItemTime(player, 15359, (int) ((kilisRemaining + 999) / 1000));
         }
         if (player.itemTime.isUseKhoBauX2) {
         //    sendItemTime(player, 12834, (int) ((TIME_MAY_DO - (System.currentTimeMillis() - player.itemTime.lastTimeUseKhoBauX2)) / 1000));

@@ -34,10 +34,12 @@ import nro.models.utils.TimeUtil;
  */
 public class NPoint {
 
-    public static final byte MAX_LIMIT = 9;
+    public static final byte MAX_LIMIT = 10;
+    public static final long MAX_POWER = 100_000_000_000L;
     private static final long[] CRITICAL_UPGRADE_COSTS = {
         50_000_000L, 250_000_000L, 1_250_000_000L, 5_000_000_000L, 15_000_000_000L,
-        30_000_000_000L, 45_000_000_000L, 60_000_000_000L, 75_000_000_000L, 90_000_000_000L
+        30_000_000_000L, 45_000_000_000L, 60_000_000_000L, 75_000_000_000L, 90_000_000_000L,
+        110_000_000_000L, 130_000_000_000L, 150_000_000_000L, 170_000_000_000L, 170_000_000_000L
     };
 
     @Setter
@@ -1258,7 +1260,7 @@ public class NPoint {
         }
 
         if (player.setClothes.thanVuTruKaio >= 2) {
-            this.crit += 10;
+            this.crit += 20;
         }
     }
 
@@ -1449,7 +1451,7 @@ public class NPoint {
             case Skill.KAIOKEN:
                 percentDameSkill = skillSelect.damage;
                 if (player.setClothes.thanVuTruKaio == 5) {
-                    percentXDame = 30;
+                    percentXDame = 100;
                 }
                 break;
             case Skill.DICH_CHUYEN_TUC_THOI:
@@ -1637,9 +1639,6 @@ public class NPoint {
         if (this.intrinsic != null && this.intrinsic.id == 24) {
             tiemNang = addExp(tiemNang, expPercent(tiemNang, this.intrinsic.param1));
         }
-        if (this.power >= 60_000_000_000L) {
-            tiemNang -= expPercent(tiemNang, 80);
-        }
         if (this.player.isPet) {
             Player master = ((Pet) this.player).master;
             if (master.itemTime.isUseBuaSanta) {
@@ -1679,15 +1678,7 @@ public class NPoint {
     }
 
     public long calSubTNSM(long tiemNang) {
-        if (power >= 90_000_000_000L) {
-            tiemNang /= 100;
-        } else if (power >= 80_000_000_000L) {
-            tiemNang /= 90;
-        } else if (power >= 60_000_000_000L) {
-            tiemNang /= 50;
-        } else if (power >= 50_000_000_000L) {
-            tiemNang /= 40;
-        } else if (power >= 40_000_000_000L) {
+        if (power >= 40_000_000_000L) {
             tiemNang /= 30;
         }
         return tiemNang;
@@ -1739,6 +1730,7 @@ public class NPoint {
             case 7 -> 70_010_000_000L;
             case 8 -> 80_010_000_000L;
             case 9 -> 90_010_000_000L;
+            case MAX_LIMIT -> MAX_POWER;
             default -> 0L;
         };
     }
@@ -1769,6 +1761,8 @@ public class NPoint {
                 return 550000;
             case 9:
                 return 575000;
+            case MAX_LIMIT:
+                return 2_000_000;
             default:
                 return 0;
         }
@@ -1800,6 +1794,8 @@ public class NPoint {
                 return 25000;
             case 9:
                 return 26000;
+            case MAX_LIMIT:
+                return 100_000;
             default:
                 return 0;
         }
@@ -1831,6 +1827,8 @@ public class NPoint {
                 return 1600;
             case 9:
                 return 1800;
+            case MAX_LIMIT:
+                return 5_000;
             default:
                 return 0;
         }
@@ -1862,17 +1860,30 @@ public class NPoint {
                 return 9;
             case 9:
                 return 10;
+            case MAX_LIMIT:
+                return 15;
             default:
                 return 0;
         }
     }
 
-    public void powerUp(long power) {
-        this.power += power;
-        TaskService.gI().checkDoneTaskPower(player, this.power);
+    public long powerUp(long amount) {
+        long applied;
+        long updatedPower;
+        synchronized (this) {
+            long limit = player.isPet ? MAX_POWER : getPowerLimit();
+            long remaining = Math.max(0L, limit - Math.max(0L, power));
+            applied = Math.max(0L, Math.min(amount, remaining));
+            power += applied;
+            updatedPower = power;
+        }
+        if (applied > 0) {
+            TaskService.gI().checkDoneTaskPower(player, updatedPower);
+        }
+        return applied;
     }
 
-    public long tiemNangUp(long amount) {
+    public synchronized long tiemNangUp(long amount) {
         long applied = Math.max(0L, Math.min(amount, Long.MAX_VALUE - Math.max(0L, tiemNang)));
         this.tiemNang += applied;
         return applied;

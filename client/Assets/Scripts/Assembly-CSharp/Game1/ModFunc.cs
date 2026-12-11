@@ -381,7 +381,7 @@ namespace Game1
 
 		public static string strLogoGif = "Logo động";
 
-		public static string strShowID = "Hiện ID Item/NPC";
+		public static string strShowID = "Hiện ID NPC";
 
 		public static string strEditButton = "Chỉnh sửa nút";
 
@@ -2801,8 +2801,7 @@ namespace Game1
 					g.fillRect(panelX + 5, num31, panelW - 10, num - 2, 5);
 				}
 				string st3 = itemAutoFilter.name ?? "";
-				mFont.tahoma_7_white.drawString(g, st3, panelX + num2, num31 + 5, 0);
-				mFont.tahoma_7_red.drawString(g, $"ID: {itemAutoFilter.id}", panelX + num2, num31 + 15, 0);
+				mFont.tahoma_7_white.drawString(g, st3, panelX + num2, num31 + 7, 0);
 				int num32 = 35;
 				int h2 = 18;
 				int num33 = panelX + panelW - num32 - num2;

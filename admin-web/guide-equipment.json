@@ -149,7 +149,8 @@
       "steps": [
         "Gặp Bà Hạt Mít ở Vách núi Aru (42), Vách núi Moori (43), Vách núi Kakarot (44) hoặc Siêu Thị (84). Chọn Nâng cấp Vật phẩm.",
         "Đặt một món và một chồng đá phù hợp. Áo dùng Titan (223), quần dùng Ruby (222), găng dùng thạch anh tím (224), giày dùng Saphia (221), rada hoặc nhẫn dùng lục bảo (220).",
-        "Từ +0 đến +7, số đá cho lần nâng tiếp theo lần lượt là 3, 7, 11, 17, 23, 35, 50 và 70. Tỷ lệ tương ứng là 80%, 50%, 20%, 10%, 7%, 5%, 1% và 0,3%. Xem tiền vàng và chỉ số dự kiến trước khi xác nhận.",
+        "Từ +0 đến +7, số đá cho lần nâng tiếp theo lần lượt là 3, 7, 11, 17, 23, 35, 50 và 70. Tỷ lệ tương ứng là 90%, 75%, 50%, 35%, 25%, 15%, 8% và 3%.",
+        "Phí vàng theo cùng thứ tự là 5.000, 35.000, 150.000, 750.000, 3.500.000, 11.500.000, 50.000.000 và 125.000.000. Xem lại phí và chỉ số dự kiến trước khi xác nhận.",
         "Nếu đang ở +2, +4 hoặc +6, thêm một Đá bảo vệ (987) để tránh mất một cấp khi thất bại."
       ],
       "notes": [
@@ -188,22 +189,21 @@
     {
       "id": "duc-lo-pha-le",
       "title": "Pha lê hóa để đục lỗ sao",
-      "summary": "Pha lê hóa mở chỗ để ép sao trên trang bị. Một món có thể mở tối đa chín lỗ.",
-      "keywords": ["pha lê hóa", "pha lê hoá", "đục lỗ", "lỗ sao", "9 sao", "hạt mít"],
+      "summary": "Pha lê hóa mở chỗ để ép sao trên trang bị. Một món có thể mở tối đa 10 lỗ.",
+      "keywords": ["pha lê hóa", "pha lê hoá", "đục lỗ", "lỗ sao", "10 sao", "hạt mít"],
       "steps": [
         "Gặp Bà Hạt Mít ở Đảo Kamê (5), chọn Chức năng pha lê, Pha lê hóa trang bị. Chọn một áo, quần, găng, giày, rada, nhẫn hoặc vật phẩm hợp lệ mà giao diện cho đặt vào.",
-        "Chuẩn bị vàng và ngọc. Lỗ đầu dùng 5 triệu vàng và 1 ngọc mỗi lần thử. Lỗ 8 dùng 200 triệu và 8 ngọc, lỗ 9 dùng 300 triệu và 9 ngọc mỗi lần thử.",
+        "Chuẩn bị vàng và ngọc. Phí vàng từ lỗ 1 đến 10 lần lượt là 2,5 triệu, 5 triệu, 10 triệu, 20 triệu, 30 triệu, 45 triệu, 60 triệu, 100 triệu, 150 triệu và 200 triệu. Phí ngọc từ lỗ 1 đến 9 bằng số thứ tự của lỗ, lỗ 10 cần 280 ngọc.",
         "Chọn thử 1, 10 hoặc 100 lần. Thử nhiều lần sẽ dừng khi mở được một lỗ hoặc khi không còn đủ phí."
       ],
       "notes": [
-        "Tỷ lệ hiển thị khi xác nhận từ lỗ đầu đến lỗ 9 là 50%, 20%, 10%, 5%, 1%, 0,7%, 0,5%, 0,1%, 0,1%.",
-        "Đục lỗ và ép hiệu ứng là hai thao tác riêng. Hai ô thứ 8 và 9 còn phải qua cường hóa trước khi ép."
+        "Tỷ lệ thành công từ lỗ 1 đến 10 là 100%, 80%, 60%, 40%, 30%, 20%, 10%, 5%, 4% và 3%.",
+        "Đục lỗ và ép hiệu ứng là hai thao tác riêng. Lỗ 8, 9 và 10 cần cường hóa trước khi ép."
       ],
       "sources": [
         {"label": "Menu Pha lê hóa", "path": "src/nro/models/npc_list/BaHatMit.java", "line": 135},
-        {"label": "Tỷ lệ thực tế mỗi lần đục lỗ", "path": "src/nro/models/combine/PhaLeHoaTrangBi.java", "line": 65},
-        {"label": "Vàng và ngọc theo số lỗ", "path": "src/nro/models/combine/CombineSystem.java", "line": 100},
-        {"label": "Thử nhiều lần và giới hạn chi phí", "path": "src/nro/models/combine/PhaLeHoaTrangBi.java", "line": 140}
+        {"label": "Tỷ lệ thực tế và phí mỗi lần đục lỗ", "path": "src/nro/models/combine/CombineSystem.java", "line": 14},
+        {"label": "Thử nhiều lần và giới hạn chi phí", "path": "src/nro/models/combine/PhaLeHoaTrangBi.java", "line": 60}
       ]
     },
     {
@@ -214,7 +214,7 @@
       "steps": [
         "Để dành Sao pha lê màu (441–447) rơi khi săn quái. Một số Ngọc Rồng (14–20) cũng có hiệu ứng ép như sức đánh, HP hoặc KI.",
         "Gặp Bà Hạt Mít ở Đảo Kamê (5), chọn Chức năng pha lê, Ép sao trang bị. Đặt đúng một món có lỗ trống và một viên có hiệu ứng.",
-        "Kiểm tra hiệu ứng sẽ được cộng trong hộp thoại, rồi xác nhận với 10 ngọc. Ép vào lỗ thứ 8 hoặc 9 sau khi cường hóa lỗ tương ứng."
+        "Kiểm tra hiệu ứng sẽ được cộng trong hộp thoại, rồi xác nhận với 10 ngọc. Ép vào lỗ thứ 8, 9 hoặc 10 sau khi cường hóa lỗ tương ứng."
       ],
       "notes": [
         "Nhánh rơi Sao pha lê màu từ quái có tỷ lệ cơ bản 10%. Các chỉ số thực tế của viên đang chọn được hiển thị trong hộp thoại ép.",
@@ -249,21 +249,21 @@
     },
     {
       "id": "cuong-hoa-lo-sao",
-      "title": "Cường hóa lỗ sao thứ 8 và 9",
+      "title": "Cường hóa lỗ sao thứ 8, 9 và 10",
       "summary": "Mở đủ lỗ bằng pha lê hóa, ép đủ bảy sao đầu và dùng Hematite cùng Dùi đục để xử lý các lỗ cuối.",
-      "keywords": ["cường hóa", "lỗ 8", "lỗ 9", "dùi đục", "hematite", "sao pha lê"],
+      "keywords": ["cường hóa", "lỗ 8", "lỗ 9", "lỗ 10", "dùi đục", "hematite", "sao pha lê"],
       "steps": [
         "Gặp Bà Hạt Mít ở Đảo Kamê (5), chọn Chức năng pha lê, Cường hóa lỗ sao pha lê. Chừa ít nhất một ô trống trong túi.",
-        "Đặt trang bị đã mở ít nhất tám lỗ và ép đủ bảy sao đầu, một Hematite (1423) và một Dùi đục (1438). Phí mỗi lần thử là 500 triệu vàng.",
-        "Cường hóa lỗ 8 trước, sau đó có thể ép sao vào lỗ 8. Khi đã mở lỗ 9 và cường hóa lỗ 8, cường hóa tiếp lỗ 9 trước khi ép sao cuối."
+        "Đặt trang bị đã mở ít nhất tám lỗ và ép đủ bảy sao đầu, một Hematite (1423) và một Dùi đục (1438). Phí mỗi lần thử là 250 triệu vàng.",
+        "Cường hóa theo thứ tự lỗ 8, 9 rồi 10. Mỗi lỗ phải được mở trước khi cường hóa và chỉ có thể ép sao sau khi cường hóa thành công."
       ],
       "notes": [
-        "Cường hóa lỗ 8 thành công 100% khi đủ điều kiện. Lỗ 9 có tỷ lệ 25%. NPC kiểm tra điều kiện trước khi trừ vàng và nguyên liệu."
+        "Cường hóa lỗ 8 thành công 100% khi đủ điều kiện. Lỗ 9 và 10 có tỷ lệ 25%. NPC kiểm tra điều kiện trước khi trừ vàng và nguyên liệu."
       ],
       "sources": [
         {"label": "Menu Cường hóa lỗ sao pha lê", "path": "src/nro/models/npc_list/BaHatMit.java", "line": 159},
         {"label": "Điều kiện, nguyên liệu và phí", "path": "src/nro/models/combine/CuongHoaLoSaoPhaLe.java", "line": 75},
-        {"label": "Cách tính kết quả lỗ 8 và lỗ 9", "path": "src/nro/models/combine/CuongHoaLoSaoPhaLe.java", "line": 127}
+        {"label": "Cách tính kết quả từ lỗ 8 đến lỗ 10", "path": "src/nro/models/combine/CuongHoaLoSaoPhaLe.java", "line": 127}
       ]
     },
     {

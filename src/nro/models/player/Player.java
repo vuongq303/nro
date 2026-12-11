@@ -1178,7 +1178,7 @@ public class Player implements Runnable {
                     damage = 10;
                 }
             }
-            damage = Math.max(0, Math.min(damage, Integer.MAX_VALUE));
+            damage = Math.max(1, Math.min(damage, Integer.MAX_VALUE));
             if (isMobAttack && this.charms.tdBatTu > System.currentTimeMillis() && damage >= this.nPoint.hp) {
                 damage = this.nPoint.hp - 1;
             }

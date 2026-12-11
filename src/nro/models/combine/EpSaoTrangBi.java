@@ -63,7 +63,8 @@ public class EpSaoTrangBi {
                             "Nâng cấp\ncần " + player.combineNew.gemCombine + " ngọc");
                 } else {
                     CombineService.gI().baHatMit.createOtherMenu(player, ConstNpc.IGNORE_MENU,
-                            "Cần 1 trang bị có lỗ sao pha lê và 1 loại đá pha lê để ép vào, và lỗ sao tối đa là 9", "Đóng");
+                            "Cần trang bị có lỗ trống và đá pha lê. Trang bị mở tối đa "
+                                    + CombineService.MAX_STAR_ITEM + " lỗ sao.", "Đóng");
                 }
             } else {
                 CombineService.gI().baHatMit.createOtherMenu(player, ConstNpc.IGNORE_MENU,
@@ -132,15 +133,7 @@ public class EpSaoTrangBi {
             int optionId = effect.optionTemplate.id;
             int param = effect.param;
             int currentSlot = star + 1;
-            boolean shouldSplitOption;
-
-            if (currentSlot == 8 || currentSlot == 9) {
-                shouldSplitOption = true;
-            } else {
-                shouldSplitOption = false;
-            }
-
-            if (shouldSplitOption) {
+            if (currentSlot >= 8) {
                 trangBi.itemOptions.add(new ItemOption(optionId, param));
             } else {
                 boolean merged = false;

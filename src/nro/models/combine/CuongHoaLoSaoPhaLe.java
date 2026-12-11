@@ -1,5 +1,6 @@
 package nro.models.combine;
 
+import java.util.Comparator;
 import nro.models.consts.ConstNpc;
 import nro.models.item.Item;
 import nro.models.item.Item.ItemOption;
@@ -10,7 +11,8 @@ import nro.models.utils.Util;
 
 public class CuongHoaLoSaoPhaLe {
 
-    private static final int COST = 500_000_000;
+    private static final int COST = 250_000_000;
+    private static final int FIRST_STRENGTHENED_SLOT = 8;
     private static final int HEMATITE_ID = 1423;
     private static final int CHISEL_ID = 1438;
 
@@ -51,6 +53,8 @@ public class CuongHoaLoSaoPhaLe {
                 item.itemOptions.add(new ItemOption(228, slot));
             } else {
                 materials.strengthened().param = slot;
+                item.itemOptions.removeIf(option -> option != materials.strengthened()
+                        && option != null && option.optionTemplate != null && option.optionTemplate.id == 228);
             }
             CombineService.gI().sendEffectSuccessCombine(player);
             CombineService.gI().baHatMit.npcChat(player, "Chúc mừng con nhé");
@@ -64,7 +68,7 @@ public class CuongHoaLoSaoPhaLe {
     }
 
     private static int successRate(int slot) {
-        return slot == 8 ? 100 : 25;
+        return slot == FIRST_STRENGTHENED_SLOT ? 100 : 25;
     }
 
     private static Materials selectMaterials(Player player) {
@@ -95,10 +99,13 @@ public class CuongHoaLoSaoPhaLe {
 
         ItemOption filled = equipment.getOptionById(102);
         ItemOption sockets = equipment.getOptionById(107);
-        ItemOption strengthened = equipment.getOptionById(228);
-        int slot = strengthened != null && strengthened.param >= 8 ? 9 : 8;
-        if (strengthened != null && strengthened.param >= 9) {
-            throw new IllegalArgumentException("Trang bị đã cường hóa lỗ sao thứ 9.");
+        ItemOption strengthened = equipment.itemOptions.stream()
+                .filter(option -> option != null && option.optionTemplate != null && option.optionTemplate.id == 228)
+                .max(Comparator.comparingInt(option -> option.param)).orElse(null);
+        int slot = strengthened == null || strengthened.param < FIRST_STRENGTHENED_SLOT
+                ? FIRST_STRENGTHENED_SLOT : strengthened.param + 1;
+        if (slot > CombineService.MAX_STAR_ITEM) {
+            throw new IllegalArgumentException("Trang bị đã cường hóa lỗ sao thứ " + CombineService.MAX_STAR_ITEM + ".");
         }
         if (filled == null || filled.param < 7) {
             throw new IllegalArgumentException("Trang bị cần ép đủ 7 sao đầu để cường hóa.");

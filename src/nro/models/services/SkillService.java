@@ -43,6 +43,11 @@ public class SkillService {
     }
 
     public boolean useSkill(Player player, Player plTarget, Mob mobTarget, int status, Message msg) {
+        if (player == null || player.playerSkill == null || player.playerSkill.skillSelect == null
+                || (plTarget != null && plTarget.zone != player.zone)
+                || (mobTarget != null && mobTarget.zone != player.zone)) {
+            return false;
+        }
         if (plTarget != null && player.clan != null && plTarget.clan != null && player.clan == plTarget.clan && MapService.gI().isMapBlackBallWar(plTarget.zone.map.mapId)) {
             Service.gI().chatJustForMe(player, plTarget, "Ê cùng bang mà");
             return false;
@@ -73,9 +78,6 @@ public class SkillService {
             }
         }
         if (player.effectSkill != null && player.effectSkill.isHaveEffectSkill()) {
-            return false;
-        }
-        if (player.playerSkill == null) {
             return false;
         }
         if (player.playerSkill.skillSelect.template.type == 2 && canUseSkillWithMana(player) && canUseSkillWithCooldown(player)) {
@@ -389,21 +391,25 @@ public class SkillService {
         }
         List<Mob> mobs;
         boolean miss = false;
+        boolean deductManaAfterHit = true;
         if (player.playerSkill.skillSelect.template.id == Skill.KAMEJOKO || player.playerSkill.skillSelect.template.id == Skill.MASENKO || player.playerSkill.skillSelect.template.id == Skill.ANTOMIC) {
             if (!player.isBoss && !player.isBot && !player.isPet) {
             }
         }
         switch (player.playerSkill.skillSelect.template.id) {
             case Skill.KAIOKEN:
-                int hpUse = getKaiokenHpCost(player);
-                if (player.nPoint.hp <= hpUse) {
+                KaiokenCost cost = getKaiokenCost(player);
+                if (!cost.canPay(player)) {
                     break;
-                } else {
-                    Service.gI().sendEffAllPlayer(player, 1027, 1, -1, 20);
-                    player.nPoint.setHp(player.nPoint.hp - hpUse);
-                    PlayerService.gI().sendInfoHpMpMoney(player);
-                    Service.gI().Send_Info_NV(player);
                 }
+                player.nPoint.setHp(player.nPoint.hp - cost.hp());
+                if (cost.usesSetKi()) {
+                    player.nPoint.setMp(player.nPoint.mp - cost.ki());
+                    deductManaAfterHit = false;
+                }
+                Service.gI().sendEffAllPlayer(player, 1027, 1, -1, 20);
+                PlayerService.gI().sendInfoHpMpMoney(player);
+                Service.gI().Send_Info_NV(player);
             case Skill.DRAGON:
             case Skill.DEMON:
             case Skill.GALICK:
@@ -429,7 +435,7 @@ public class SkillService {
                 if (player.playerSkill != null
                         && player.playerSkill.skillSelect != null
                         && player.playerSkill.skillSelect.template != null) {
-                    affterUseSkill(player, player.playerSkill.skillSelect.template.id);
+                    affterUseSkill(player, player.playerSkill.skillSelect.template.id, deductManaAfterHit);
                 }
                 break;
             //******************************************************************
@@ -901,6 +907,9 @@ public class SkillService {
     }
 
     private void playerAttackPlayer(Player plAtt, Player plInjure, boolean miss) {
+        if (plInjure.zone != plAtt.zone || plInjure.isDie()) {
+            return;
+        }
         if (plInjure.effectSkill.anTroi) {
             plAtt.nPoint.isCrit100 = true;
         }
@@ -914,6 +923,9 @@ public class SkillService {
         int dameHit = 0;
         if (!miss && dameAttack > 0) {
             synchronized (plInjure) {
+                if (plInjure.zone != plAtt.zone || plInjure.isDie()) {
+                    return;
+                }
                 int hpBefore = plInjure.nPoint.hp;
                 int reportedDamage = plInjure.injured(plAtt, dameAttack, false, false);
                 if (plInjure.nPoint.hp < hpBefore) {
@@ -961,7 +973,8 @@ public class SkillService {
     }
 
     private void playerAttackMob(Player plAtt, Mob mob, boolean miss, boolean dieWhenHpFull) {
-        if (mob == null || mob.isDie() || plAtt == null || plAtt.nPoint == null || plAtt.playerSkill == null) {
+        if (mob == null || mob.isDie() || plAtt == null || mob.zone != plAtt.zone
+                || plAtt.nPoint == null || plAtt.playerSkill == null) {
             return;
         }
 
@@ -1042,20 +1055,37 @@ public class SkillService {
         }
     }
 
-    private int getKaiokenHpCost(Player player) {
-        int hpPercent = switch (player.setClothes.thanVuTruKaio) {
-            case 4 -> 5;
-            case 5 -> 3;
-            default -> 10;
+    private KaiokenCost getKaiokenCost(Player player) {
+        int setPercent = switch (player.setClothes.thanVuTruKaio) {
+            case 4 -> 4;
+            case 5 -> 2;
+            default -> 0;
         };
-        return player.nPoint.hpMax / 100 * hpPercent;
+        if (setPercent == 0) {
+            return new KaiokenCost(player.nPoint.hpMax / 100 * 10, -1);
+        }
+        return new KaiokenCost((int) (player.nPoint.hpMax * (long) setPercent / 100),
+                (int) (player.nPoint.mpMax * (long) setPercent / 100));
+    }
+
+    private record KaiokenCost(int hp, int ki) {
+        boolean usesSetKi() {
+            return ki >= 0;
+        }
+
+        boolean canPay(Player player) {
+            return player.nPoint.hp > hp && (!usesSetKi() || player.nPoint.mp >= ki);
+        }
     }
 
     public boolean canUseSkillWithMana(Player player) {
         if (player.playerSkill.skillSelect != null) {
-            if (player.playerSkill.skillSelect.template.id == Skill.KAIOKEN
-                    && player.nPoint.hp <= getKaiokenHpCost(player)) {
-                return false;
+            if (player.playerSkill.skillSelect.template.id == Skill.KAIOKEN) {
+                KaiokenCost cost = getKaiokenCost(player);
+                boolean canPay = cost.canPay(player);
+                if (cost.usesSetKi() || !canPay) {
+                    return canPay;
+                }
             }
             switch (player.playerSkill.skillSelect.template.manaUseType) {
                 case 0 -> {
@@ -1083,6 +1113,10 @@ public class SkillService {
     }
 
     public void affterUseSkill(Player player, int skillId) {
+        affterUseSkill(player, skillId, true);
+    }
+
+    private void affterUseSkill(Player player, int skillId, boolean deductMana) {
         Intrinsic intrinsic = player.playerIntrinsic.intrinsic;
         switch (skillId) {
             case Skill.DICH_CHUYEN_TUC_THOI -> {
@@ -1106,7 +1140,9 @@ public class SkillService {
                 }
             }
         }
-        setMpAffterUseSkill(player);
+        if (deductMana) {
+            setMpAffterUseSkill(player);
+        }
         setLastTimeUseSkill(player, skillId);
     }
 

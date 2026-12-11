@@ -46,39 +46,15 @@ public class PhaLeHoaTrangBi {
                 npcSay.append(option.getOptionString()).append("\n");
             }
         }
-        npcSay.append("|7|Tỉ lệ thành công: ").append(getRatio(star)).append("%\n")
+        npcSay.append("|7|Mở lỗ sao thứ ").append(star + 1).append("\n")
+                .append("|7|Tỉ lệ thành công: ").append(CombineSystem.getRatioPhaLeHoa(star)).append("%\n")
                 .append("|1|Cần ").append(Util.numberToMoney(gold)).append(" vàng");
         CombineService.gI().baHatMit.createOtherMenu(player, ConstNpc.MENU_START_COMBINE, npcSay.toString(),
                 "Nâng cấp\ncần " + gem + " ngọc", "Nâng cấp 10 lần", "Nâng cấp 100 lần");
     }
 
-    public static float getRatio(int star) {
-        switch (star) {
-            case 0:
-                return 50f;
-            case 1:
-                return 20f;
-            case 2:
-                return 10f;
-            case 3:
-                return 5f;
-            case 4:
-                return 1f;
-            case 5:
-                return 0.7f;
-            case 6:
-                return 0.5f;
-            case 7:
-                return 0.1f;
-            case 8:
-                return 0.1f;
-        }
-
-        return 0;
-    }
-
     private static boolean canOpenSocket(int star) {
-        return star >= 0 && star < CombineService.MAX_STAR_ITEM && getRatio(star) > 0;
+        return star >= 0 && star < CombineService.MAX_STAR_ITEM;
     }
 
     public static void phaLeHoa(Player player, int... counts) {
@@ -105,6 +81,7 @@ public class PhaLeHoaTrangBi {
 
         int gold = CombineSystem.getGoldPhaLeHoa(star);
         int gem = CombineSystem.getGemPhaLeHoa(star);
+        int chance = CombineSystem.getRatioPhaLeHoa(star);
         if (player.inventory.gold < gold || player.inventory.gem < gem) {
             Service.gI().sendThongBao(player, "Cần " + Util.numberToMoney(gold) + " vàng và " + gem + " ngọc.");
             return;
@@ -115,7 +92,7 @@ public class PhaLeHoaTrangBi {
         for (int attempt = 0; attempt < attempts && player.inventory.gold >= gold && player.inventory.gem >= gem; attempt++) {
             player.inventory.gold -= gold;
             player.inventory.gem -= gem;
-            if (Util.isTrue(getRatio(star), 100)) {
+            if (Util.isTrue(chance, 100)) {
                 success = true;
                 break;
             }

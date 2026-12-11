@@ -77,7 +77,7 @@
         "Khi Mabư đạt ít nhất 40 tỷ sức mạnh, dùng bình đã đủ 3.000 Kilis. Game chọn ngẫu nhiên Uub, Kid Beer hoặc Kid Jiren rồi tiêu hao bình."
       ],
       "notes": [
-        "Mỗi lần máy chủ xử lý đòn đánh quái ở vùng Cadic, lượt thử thêm 1 Kilis có xác suất 1/333. Khi có Bùa hỗ trợ, mã máy chủ dùng 10/333.",
+        "Mỗi đòn gây sát thương lên quái ở vùng Cadic có 2% cơ hội thêm 1 Kilis. Bùa hỗ trợ tăng tỷ lệ lên 10%. Mỗi lượt bùa thêm 10 phút, cộng dồn tối đa 60 phút.",
         "Kết quả tiến hóa dùng đệ tử mới thuộc chủng tộc của sư phụ, với chỉ số khởi đầu của loại đã chọn. Gỡ trang bị cần giữ khỏi Mabư trước khi mở bình."
       ],
       "sources": [
@@ -196,7 +196,7 @@
       ],
       "notes": [
         "Khi nhân vật chạm trần sức mạnh, tiềm năng vẫn tiếp tục tăng. Hãy mở bậc mới để tiếp tục nhận sức mạnh từ đòn đánh.",
-        "Trang bị, bùa, một số hiệu ứng và hệ số máy chủ thay đổi lượng thưởng. Từ các mốc sức mạnh 40, 50, 60, 80 và 90 tỷ, mã máy chủ lần lượt chia phần thưởng đã tính cho 30, 40, 50, 90 và 100. Từ 60 tỷ còn có một bước giảm 80% trước phần chia.",
+        "Trang bị, bùa, một số hiệu ứng và hệ số máy chủ thay đổi lượng thưởng. Từ 40 tỷ sức mạnh, phần thưởng đã tính được chia cho 30. Hệ số theo sức mạnh giữ ở mức đó đến 100 tỷ.",
         "Đệ tử cũng tự dùng tiềm năng để tăng ngẫu nhiên một chỉ số trong lúc cập nhật. Tiềm năng của đệ tử có thể giảm ngay cả khi bạn chưa bấm tăng."
       ],
       "sources": [
@@ -213,10 +213,10 @@
       "summary": "Đạt trần sức mạnh của bậc hiện tại, gặp đúng NPC và chọn đối tượng muốn nâng. Mỗi lần nâng mở thêm một bậc.",
       "keywords": ["mở giới hạn", "Quốc Vương", "Tổ sư Kaio", "Vách núi Moori", "Thánh địa Kaio", "50 triệu vàng", "50 tỷ 10 triệu", "đệ tử", "chạm trần"],
       "steps": [
-        "Từ bậc 0 đến bậc 4, gặp Quốc Vương ở Vách núi Moori (bản đồ 43). Từ bậc 5 đến bậc 8, gặp Tổ sư Kaio ở Thánh địa Kaio (bản đồ 50).",
+        "Từ bậc 0 đến bậc 4, gặp Quốc Vương ở Vách núi Moori (bản đồ 43). Từ bậc 5 đến bậc 9, gặp Tổ sư Kaio ở Thánh địa Kaio (bản đồ 50).",
         "Chọn Bản thân hoặc Đệ tử. Đọc dòng Sức mạnh yêu cầu và đưa chính đối tượng đó lên đúng mốc hiện tại.",
         "Với Bản thân, chọn Nâng giới hạn sức mạnh để đợi 2 giờ 24 phút, hoặc chọn Nâng ngay và trả 50 triệu vàng. Với Đệ tử, chọn Nâng ngay và trả 50 triệu vàng từ sư phụ.",
-        "Sau khi nâng, xem trần mới trong thông báo. Bậc 9 là bậc cuối."
+        "Sau khi nâng, xem trần mới trong thông báo. Bậc 10 có trần 100 tỷ sức mạnh."
       ],
       "notes": [
         "Ngưỡng mở dùng số chính xác. Bậc 5 yêu cầu 50.010.000.000 sức mạnh, nên 50.000.000.000 vẫn thiếu.",
@@ -236,7 +236,7 @@
       "id": "bang-tran-suc-manh",
       "title": "Bảng trần sức mạnh và chỉ số gốc từng bậc",
       "summary": "Mỗi dòng ghi trần sức mạnh và năm chỉ số gốc. HP và KI có cùng trần, áp dụng riêng cho từng chỉ số.",
-      "keywords": ["bảng trần", "limitPower", "sức đánh gốc", "giáp gốc", "chí mạng gốc", "575000", "90010000000", "17.999.999.999", "bậc 9"],
+      "keywords": ["bảng trần", "limitPower", "sức đánh gốc", "giáp gốc", "chí mạng gốc", "100 tỷ", "17.999.999.999", "bậc 10"],
       "steps": [
         "Bậc 0 — 17.999.999.999 sức mạnh, 220.000 HP/KI, 11.000 sức đánh, 550 giáp, 1 chí mạng.",
         "Bậc 1 — 19.999.999.999 sức mạnh, 240.000 HP/KI, 12.000 sức đánh, 600 giáp, 2 chí mạng.",
@@ -247,14 +247,15 @@
         "Bậc 6 — 60.010.000.000 sức mạnh, 500.000 HP/KI, 24.000 sức đánh, 1.400 giáp, 7 chí mạng.",
         "Bậc 7 — 70.010.000.000 sức mạnh, 525.000 HP/KI, 24.500 sức đánh, 1.500 giáp, 8 chí mạng.",
         "Bậc 8 — 80.010.000.000 sức mạnh, 550.000 HP/KI, 25.000 sức đánh, 1.600 giáp, 9 chí mạng.",
-        "Bậc 9 — 90.010.000.000 sức mạnh, 575.000 HP/KI, 26.000 sức đánh, 1.800 giáp, 10 chí mạng."
+        "Bậc 9 — 90.010.000.000 sức mạnh, 575.000 HP/KI, 26.000 sức đánh, 1.800 giáp, 10 chí mạng.",
+        "Bậc 10 — 100.000.000.000 sức mạnh, 2.000.000 HP/KI, 100.000 sức đánh, 5.000 giáp, 15% chí mạng."
       ],
       "notes": [
         "HP, KI, sức đánh và giáp ở đây là chỉ số gốc. Chỉ số đang dùng trong trận tính thêm trang bị và hiệu ứng.",
-        "Mốc sức mạnh của nhân vật giới hạn phần sức mạnh nhận khi đánh quái. Đệ tử có nhánh cộng sức mạnh riêng trong game. Bảng quản trị đệ tử dùng trần bậc hiện tại cho các giá trị mà quản trị viên chỉnh."
+        "Mốc sức mạnh của nhân vật giới hạn phần sức mạnh nhận khi đánh quái. Sức mạnh đệ tử nhận thêm cũng dừng ở 100 tỷ. Bảng quản trị đệ tử dùng trần bậc hiện tại cho các giá trị quản trị viên chỉnh."
       ],
       "sources": [
-        {"label": "Mười mốc sức mạnh", "path": "src/nro/models/player/NPoint.java", "line": 1731},
+        {"label": "Các mốc sức mạnh", "path": "src/nro/models/player/NPoint.java", "line": 1731},
         {"label": "Trần HP, KI và sức đánh gốc", "path": "src/nro/models/player/NPoint.java", "line": 1751},
         {"label": "Trần giáp và chí mạng gốc", "path": "src/nro/models/player/NPoint.java", "line": 1813},
         {"label": "Nhánh cộng sức mạnh và tiềm năng", "path": "src/nro/models/services/Service.java", "line": 946},

@@ -1754,7 +1754,7 @@ namespace Game1
                 }
                 if (!flag)
                 {
-                    text = text + "|0|1|" + item.template.name + text2 + " [" + item.template.id + "]";
+                    text = text + "|0|1|" + item.template.name + text2;
                 }
                 if (item.itemOption != null)
                 {
@@ -2543,14 +2543,7 @@ namespace Game1
                         }
                     }
                 }
-                if (ModFunc.isShowID)
-                {
-                    mFont2.drawString(g, "[" + item.template.id + "] " + item.template.name + text, num + 5, num2 + 1, 0);
-                }
-                else
-                {
-                    mFont2.drawString(g, item.template.name + text, num + 5, num2 + 1, 0);
-                }
+                mFont2.drawString(g, item.template.name + text, num + 5, num2 + 1, 0);
                 string text2 = string.Empty;
                 if (item.itemOption != null)
                 {
@@ -5217,7 +5210,7 @@ else
                             }
                         }
                     }
-                    tahoma_7_green.drawString(g, "[" + item.template.id + "] " + item.template.name + text, num2 + 5, num3 + 1, 0);
+                    tahoma_7_green.drawString(g, item.template.name + text, num2 + 5, num3 + 1, 0);
                     string text2 = string.Empty;
                     if (item.itemOption != null)
                     {
@@ -5711,14 +5704,7 @@ else
                             }
                         }
                     }
-                    if (ModFunc.isShowID)
-                    {
-                        tahoma_7_green.drawString(g, "[" + item.template.id + "] " + item.template.name + text, num2 + 5, num3 + 1, 0);
-                    }
-                    else
-                    {
-                        tahoma_7_green.drawString(g, item.template.name + text, num2 + 5, num3 + 1, 0);
-                    }
+                    tahoma_7_green.drawString(g, item.template.name + text, num2 + 5, num3 + 1, 0);
                     string text2 = string.Empty;
                     if (item.itemOption != null)
                     {
@@ -6432,14 +6418,7 @@ else
                         }
                     }
                 }
-                if (ModFunc.isShowID)
-                {
-                    tahoma_7_green.drawString(g, "[" + item.template.id + "] " + item.template.name + text, num + 5, num2 + 1, 0);
-                }
-                else
-                {
-                    tahoma_7_green.drawString(g, item.template.name + text, num + 5, num2 + 1, 0);
-                }
+                tahoma_7_green.drawString(g, item.template.name + text, num + 5, num2 + 1, 0);
                 string text2 = string.Empty;
                 if (item.itemOption != null)
                 {
@@ -6560,7 +6539,7 @@ else
                             }
                         }
                     }
-                    tahoma_7_green.drawString(g, "[" + item.template.id + "] " + item.template.name + text, num4 + 5, num5 + 1, 0);
+                    tahoma_7_green.drawString(g, item.template.name + text, num4 + 5, num5 + 1, 0);
                     string text2 = string.Empty;
                     if (item.itemOption != null)
                     {
@@ -11615,7 +11594,7 @@ else
                             break;
                         case 1:
                             ModFunc.changeStatusShowID();
-                            GameScr.info1.addInfo("Đã " + (ModFunc.isShowID ? "bật" : "tắt") + " hiển thị ID", 0);
+                            GameScr.info1.addInfo("Đã " + (ModFunc.isShowID ? "bật" : "tắt") + " hiển thị ID NPC", 0);
                             break;
                         case 2:
                             ModFunc.chanegStatusInventory();

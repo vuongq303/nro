@@ -652,8 +652,9 @@ public class MrBlue {
             if (dataArray.size() > 25) {
                 timeBuaSanta = Integer.parseInt(String.valueOf(dataArray.get(25)));
             }
-            if (dataArray.size() > 26) {
-                timeKilis = (int) Long.parseLong(String.valueOf(dataArray.get(26)));
+            int kilisTimeIndex = dataArray.size() >= 32 ? 29 : 26;
+            if (dataArray.size() > kilisTimeIndex) {
+                timeKilis = Long.parseLong(String.valueOf(dataArray.get(kilisTimeIndex)));
             }
             if (dataArray.size() > 27) {
                 timeNuocMia1 = (int) Long.parseLong(String.valueOf(dataArray.get(27)));
@@ -717,7 +718,7 @@ public class MrBlue {
             player.itemTime.iconMeal2 = iconMeal2;
             player.itemTime.isEatMeal2 = timeMeal2 != 0;
             player.itemTime.isUseNCD = timeUseNCD != 0;
-            player.itemTime.isUseKilis = timeKilis != 0;
+            player.itemTime.restoreKilisTime(timeKilis);
             player.itemTime.isUseNuocMia1 = timeNuocMia1 != 0;
             player.itemTime.isUseNuocMia2 = timeNuocMia2 != 0;
             player.itemTime.isUseNuocMia3 = timeNuocMia3 != 0;

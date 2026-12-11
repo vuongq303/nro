@@ -5,7 +5,7 @@ import nro.models.utils.Util;
 public class MobPoint {
 
     public final Mob mob;
-    public int hp;
+    public volatile int hp;
     public int maxHp;
     public int dame;
 

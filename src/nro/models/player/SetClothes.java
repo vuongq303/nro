@@ -24,10 +24,12 @@ public class SetClothes {
                     ? "$(5 món x4 sát thương đệ Đẻ Trứng, đệ duy trì khi mặc đủ bộ)" : description;
             case 234 -> description.equals("$(5 món +150% may mắn +30% vàng rơi từ quái)")
                     ? "$(Hiệu ứng bộ Gohan chưa hoạt động)" : description;
+            case 246 -> description.equals("$[2] Tăng mạnh chí mạng")
+                    ? "$[2] +20 điểm phần trăm chí mạng" : description;
             case 247 -> description.equals("$[4] Giảm nhẹ hao HP,KI chiêu Kaioken")
-                    ? "$[4] Kaioken hao 5% HP tối đa" : description;
+                    ? "$[4] Kaioken hao 4% HP và KI tối đa" : description;
             case 248 -> description.equals("$[5] Tăng mạnh sát thương và giảm mạnh hao HP,KI chiêu Kaioken")
-                    ? "$[5] Kaioken +30% sát thương, hao 3% HP tối đa" : description;
+                    ? "$[5] Kaioken +100% sát thương, hao 2% HP và KI tối đa" : description;
             default -> description;
         };
     }

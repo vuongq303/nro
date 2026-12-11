@@ -41,10 +41,12 @@ public class MobEffectSkill {
                 if (playerUseMafuba != null && playerUseMafuba.playerSkill != null) {
                     double param = playerUseMafuba.playerSkill.getSkillbyId(Skill.MA_PHONG_BA).point;
                     int subHp = (int) ((long) playerUseMafuba.nPoint.hpMax * param * (playerUseMafuba.effectSkill.typeBinh == 0 ? 1 : 2) / 100);
-                    if (subHp >= this.mob.point.hp) {
-                        subHp = this.mob.point.hp - 1;
+                    synchronized (mob) {
+                        int damage = Math.min(subHp, mob.point.hp - 1);
+                        if (damage > 0) {
+                            mob.injured(null, damage, false);
+                        }
                     }
-                    this.mob.injured(null, subHp, false);
                 }
                 this.lastTimeMaPhongBa = System.currentTimeMillis();
             }

@@ -54,19 +54,27 @@ public final class MobMe extends Mob {
             }
 
             if (mob != null) {
-                if (mob.point.gethp() > this.point.dame) {
-                    long tnsm = mob.getTiemNangForPlayer(this.player, this.point.dame);
+                Player owner = this.player;
+                int damage = this.point.dame;
+                if (owner == null || miss || damage <= 0 || mob.zone != owner.zone) {
+                    return;
+                }
+                synchronized (mob) {
+                    if (mob.point.gethp() <= damage) {
+                        return;
+                    }
+                    mob.point.sethp(mob.point.gethp() - damage);
                     msg = new Message(-95);
                     msg.writer().writeByte(3);
                     msg.writer().writeInt(this.id);
-                    msg.writer().writeInt((int) mob.id);
-                    mob.point.sethp(mob.point.gethp() - this.point.dame);
+                    msg.writer().writeInt(mob.id);
                     msg.writer().writeInt(mob.point.gethp());
-                    msg.writer().writeInt(this.point.dame);
-                    Service.gI().sendMessAllPlayerInMap(this.player, msg);
+                    msg.writer().writeInt(damage);
+                    Service.gI().sendMessAllPlayerInMap(owner, msg);
                     msg.cleanup();
-                    Service.gI().addSMTN(player, (byte) 2, tnsm, true);
                 }
+                long tnsm = mob.getTiemNangForPlayer(owner, damage);
+                Service.gI().addSMTN(owner, (byte) 2, tnsm, true);
             }
         } catch (Exception e) {
         }

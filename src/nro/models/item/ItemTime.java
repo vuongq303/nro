@@ -20,7 +20,8 @@ public class ItemTime {
     public static final int TIME_MAY_DO = 1800000;
     public static final int TIME_MAY_DO2 = 1800000;
     public static final long TIME_CO_BON_LA = 30 * 60 * 1000L;
-    public static final int TIME_KILIS = 3600000;
+    private static final long KILIS_PURCHASE_DURATION = 10 * 60 * 1000L;
+    private static final long KILIS_MAX_DURATION = 60 * 60 * 1000L;
     public static final int TIME_NUOC_MIA1 = 600_000;
     public static final int TIME_NUOC_MIA2 = 600_000;
     public static final int TIME_NUOC_MIA3 = 600_000;
@@ -66,8 +67,7 @@ public class ItemTime {
     public long lastTimeUseCoBonLa;
     public boolean isUseCoBonLa;
 
-    public boolean isUseKilis;
-    public long lastTimeUseKilis;
+    private volatile long kilisExpiresAt;
 
     public boolean isUseNuocMia1;
     public long lastTimeUseNuocMia1;
@@ -108,12 +108,25 @@ public class ItemTime {
     public int iconMeal2;
     public long lastTimeKhauTrang;
     public boolean isUseKhauTrang;
-    public long timeLengthKilis;
     public long totalCoBonLaTime;
     public long timeLengthCoBonLa;
 
     public ItemTime(Player player) {
         this.player = player;
+    }
+
+    public long getRemainingKilisTime() {
+        return Math.max(0, kilisExpiresAt - System.currentTimeMillis());
+    }
+
+    public void restoreKilisTime(long remainingMillis) {
+        kilisExpiresAt = System.currentTimeMillis() + Math.max(0, Math.min(KILIS_MAX_DURATION, remainingMillis));
+    }
+
+    public synchronized void extendKilisTime() {
+        long now = System.currentTimeMillis();
+        long remaining = Math.max(0, kilisExpiresAt - now);
+        kilisExpiresAt = now + Math.min(KILIS_MAX_DURATION, remaining + KILIS_PURCHASE_DURATION);
     }
 
     public void update() {
@@ -218,11 +231,6 @@ public class ItemTime {
             if (timeLeft <= 0) {
                 isUseCoBonLa = false;
                 timeLengthCoBonLa = 0;
-            }
-        }
-        if (isUseKilis) {
-            if (Util.canDoWithTime(lastTimeUseKilis, TIME_KILIS)) {
-                isUseKilis = false;
             }
         }
         if (isUseNuocMia1) {
