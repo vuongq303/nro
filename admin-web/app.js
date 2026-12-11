@@ -6,6 +6,9 @@ const spawnForm = byId("spawn-form");
 const statsForm = byId("stats-form");
 const taskForm = byId("task-form");
 const discipleForm = byId("disciple-form");
+const inventoryItemForm = byId("inventory-item-form");
+const inventoryEquipmentForm = byId("inventory-equipment-form");
+const inventoryConfirmDialog = byId("inventory-confirm-dialog");
 const accountForm = byId("account-form");
 const announceForm = byId("announce-form");
 const rateForm = byId("rate-form");
@@ -61,6 +64,13 @@ const state = {
   guideOpenBeforeSearch: null,
   discipleRequest: 0,
   disciple: null,
+  inventoryRequest: 0,
+  inventory: null,
+  inventoryContainer: "bag",
+  inventorySlot: null,
+  inventoryBusy: false,
+  inventoryStale: false,
+  inventoryConfirmation: null,
   overviewBusy: false,
   playerRows: new Map(),
   selected: null,
@@ -120,7 +130,9 @@ async function api(path, { body } = {}) {
   const response = await fetch(path, request);
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error(data.error || "Yêu cầu không thành công. Mã lỗi " + response.status + ".");
+    const error = new Error(data.error || "Yêu cầu không thành công. Mã lỗi " + response.status + ".");
+    error.status = response.status;
+    throw error;
   }
   return data;
 }
@@ -274,6 +286,7 @@ function select(player) {
   discipleForm.hidden = true;
   byId("disciple-reload").hidden = true;
   setMessage("disciple-load-message");
+  resetInventory();
   byId("detail-empty").hidden = true;
   byId("details").hidden = false;
   activateTab(tabs[0]);
@@ -296,6 +309,7 @@ function activateTab(tab) {
   setMessage("action-message");
   if (tab.id === "tab-tasks" && !state.tasks) loadTasks();
   if (tab.id === "tab-disciple" && !state.disciple) loadDisciple();
+  if (tab.id === "tab-inventory" && !state.inventory) loadInventory();
 }
 
 for (const [index, tab] of tabs.entries()) {
@@ -758,6 +772,256 @@ function itemStats(facts, limit = facts.length) {
     list.append(remaining);
   }
   return list;
+}
+
+function resetInventory() {
+  ++state.inventoryRequest;
+  state.inventory = null;
+  state.inventoryContainer = "bag";
+  state.inventorySlot = null;
+  state.inventoryBusy = false;
+  state.inventoryStale = false;
+  state.inventoryConfirmation = null;
+  if (inventoryConfirmDialog.open) inventoryConfirmDialog.close();
+  byId("inventory-content").hidden = true;
+  byId("inventory-editor").hidden = true;
+  byId("inventory-reload").disabled = false;
+  setMessage("inventory-message");
+  setMessage("inventory-action-message");
+}
+
+function activeInventoryContainer() {
+  return state.inventory?.containers.find(container => container.id === state.inventoryContainer);
+}
+
+function activeInventoryItem() {
+  return activeInventoryContainer()?.items.find(item => item.slot === state.inventorySlot);
+}
+
+function inventoryOptionsText(item) {
+  return item.options.filter(option => option.editable).map(option => option.id + ":" + option.param).join(" ");
+}
+
+function updateInventoryControls() {
+  const { inventoryBusy: busy, inventoryStale: stale } = state;
+  const locked = busy || stale || !activeInventoryItem()?.token;
+  byId("inventory-reload").disabled = busy;
+  byId("inventory-container").disabled = busy;
+  byId("inventory-item-fields").disabled = locked;
+  byId("inventory-equipment-fields").disabled = locked;
+  byId("inventory-delete").disabled = locked;
+  for (const button of byId("inventory-slots").querySelectorAll("button")) {
+    button.disabled = busy;
+  }
+}
+
+function renderInventoryEditor() {
+  const item = activeInventoryItem();
+  byId("inventory-editor").hidden = !item;
+  if (!item) return;
+
+  byId("inventory-icon").replaceChildren(itemImage(item));
+  byId("inventory-item-name").textContent = itemName(item);
+  byId("inventory-item-meta").textContent = "Ô " + count(item.slot + 1) + " · ID " + item.id;
+  const summary = item.options.map(option => {
+    const name = option.name?.trim().replaceAll("#", String(option.param));
+    const label = name || "ID " + option.id + " = " + count(option.param);
+    return option.editable ? label : label + " · Hệ thống";
+  });
+  const optionSummary = byId("inventory-option-summary");
+  optionSummary.replaceChildren(...(summary.length ? [itemStats(summary)] : []));
+  byId("inventory-quantity").value = String(item.quantity);
+  byId("inventory-quantity").readOnly = state.inventoryContainer === "body";
+  byId("inventory-options").value = inventoryOptionsText(item);
+  byId("inventory-upgrade-level").value = String(item.upgradeLevel ?? 0);
+  byId("inventory-upgrade-level").max = String(item.maxUpgradeLevel);
+  byId("inventory-opened-stars").value = String(item.openedStars ?? 0);
+  byId("inventory-opened-stars").min = String(item.minimumOpenedStars ?? item.filledStars ?? 0);
+  byId("inventory-opened-stars").max = String(item.maxOpenedStars);
+  byId("inventory-filled-stars").textContent = "Đã ép " + count(item.filledStars ?? 0) + " sao.";
+  const choices = item.activationSets ?? [];
+  const selected = String(item.activationId ?? 0);
+  const activations = [new Option("Không kích hoạt", "0"),
+    ...choices.map(choice => new Option(choice.name, String(choice.id)))];
+  if (selected !== "0" && !choices.some(choice => String(choice.id) === selected)) {
+    activations.push(new Option("Bộ hiện tại · ID " + selected, selected));
+  }
+  const activation = byId("inventory-activation");
+  activation.replaceChildren(...activations);
+  activation.value = selected;
+  byId("inventory-level-field").hidden = !(item.maxUpgradeLevel > 0);
+  byId("inventory-stars-field").hidden = !(item.maxOpenedStars > 0);
+  byId("inventory-activation-field").hidden = !choices.length;
+  inventoryEquipmentForm.hidden = !(item.maxUpgradeLevel > 0 || item.maxOpenedStars > 0 || choices.length);
+}
+
+function renderInventorySlots() {
+  const container = activeInventoryContainer();
+  const items = new Map((container?.items ?? []).map(item => [item.slot, item]));
+  const capacity = container?.capacity ?? 0;
+  const nodes = [];
+  for (let slot = 0; slot < capacity; slot++) {
+    const row = document.createElement("li");
+    row.dataset.slot = String(slot);
+    const item = items.get(slot);
+    const control = document.createElement(item ? "button" : "span");
+    control.className = "inventory-slot";
+    const number = document.createElement("span");
+    number.className = "small-text";
+    number.textContent = "Ô " + count(slot + 1);
+    if (item) {
+      control.type = "button";
+      control.setAttribute("aria-label", number.textContent + " · " + itemName(item) + " · Số lượng " + count(item.quantity));
+      control.setAttribute("aria-pressed", String(slot === state.inventorySlot));
+      const details = document.createElement("span");
+      details.className = "inventory-slot-copy";
+      const name = document.createElement("strong");
+      name.className = "inventory-slot-name";
+      name.textContent = itemName(item);
+      const qty = document.createElement("span");
+      qty.className = "small-text";
+      qty.textContent = "×" + count(item.quantity);
+      details.append(number, name, qty);
+      control.append(itemImage(item), details);
+      control.addEventListener("click", () => {
+        state.inventorySlot = slot;
+        for (const button of byId("inventory-slots").querySelectorAll("button")) {
+          button.setAttribute("aria-pressed", String(button === control));
+        }
+        if (!state.inventoryStale) setMessage("inventory-action-message");
+        renderInventoryEditor();
+        updateInventoryControls();
+        byId("inventory-item-name").focus();
+      });
+    } else {
+      control.classList.add("inventory-slot-empty");
+      number.append(" · Trống");
+      control.append(number);
+    }
+    row.append(control);
+    nodes.push(row);
+  }
+  byId("inventory-slots").replaceChildren(...nodes);
+  byId("inventory-capacity").textContent = count(items.size) + " / " + count(capacity) + " ô đã dùng";
+  renderInventoryEditor();
+  updateInventoryControls();
+}
+
+function showInventory(snapshot, keepSlot) {
+  state.inventory = snapshot;
+  state.inventoryStale = false;
+  const containers = snapshot.containers;
+  if (!activeInventoryContainer()) state.inventoryContainer = containers[0]?.id ?? "";
+  if (!keepSlot || !activeInventoryItem()) state.inventorySlot = null;
+  const select = byId("inventory-container");
+  select.replaceChildren(...containers.map(container => new Option(container.label, container.id)));
+  select.value = state.inventoryContainer;
+  byId("inventory-live-note").hidden = !snapshot.online;
+  byId("inventory-content").hidden = false;
+  renderInventorySlots();
+}
+
+async function loadInventory() {
+  const player = state.selected;
+  const lifetime = state.lifetime;
+  if (!player || !lifetime || state.inventoryBusy) return;
+  const token = activeInventoryItem()?.token;
+  const request = ++state.inventoryRequest;
+  const isCurrent = () => state.lifetime === lifetime && state.selected?.id === player.id && state.inventoryRequest === request;
+  state.inventoryBusy = true;
+  updateInventoryControls();
+  setMessage("inventory-action-message");
+  setMessage("inventory-message", "Đang tải kho đồ…", "success");
+  try {
+    const snapshot = await api(playerPath(player, "inventory"));
+    if (!isCurrent()) return;
+    const updated = snapshot.containers.find(container => container.id === state.inventoryContainer)
+      ?.items.find(item => item.slot === state.inventorySlot);
+    showInventory(snapshot, Boolean(token && updated?.token === token));
+    setMessage("inventory-message");
+  } catch (error) {
+    if (isCurrent() && error.name !== "AbortError") setMessage("inventory-message", failure(error));
+  } finally {
+    if (isCurrent()) {
+      state.inventoryBusy = false;
+      updateInventoryControls();
+    }
+  }
+}
+
+function requestInventoryMutation(action, changes = {}) {
+  const item = activeInventoryItem();
+  const player = state.selected;
+  if (!item?.token || !player || state.inventoryBusy || state.inventoryStale) return;
+  const { id: container, label } = activeInventoryContainer();
+  const body = { action, container, slot: item.slot, token: item.token, ...changes };
+  if (action !== "delete" && !state.inventory.online) {
+    mutateInventory(player, body);
+    return;
+  }
+  state.inventoryConfirmation = { player, body };
+  const deleting = action === "delete";
+  byId("inventory-confirm-title").textContent = deleting ? "Xóa vật phẩm" : "Lưu thay đổi kho đồ";
+  byId("inventory-confirm-submit").textContent = deleting ? "Xóa vật phẩm" : "Lưu và ngắt kết nối";
+  const location = itemName(item) + " · " + label + " · Ô " + count(item.slot + 1) + " · " + player.name + ".";
+  const deletion = deleting ? " Xóa " + count(item.quantity) + " vật phẩm trong ô này." : "";
+  const disconnect = state.inventory.online ? " Nhân vật sẽ bị ngắt kết nối để lưu thay đổi." : "";
+  byId("inventory-confirm-text").textContent = location + deletion + disconnect;
+  inventoryConfirmDialog.showModal();
+}
+
+async function mutateInventory(player, body) {
+  const lifetime = state.lifetime;
+  const item = activeInventoryItem();
+  if (!lifetime || !item || state.selected?.id !== player.id || state.inventoryBusy || state.inventoryStale
+      || state.inventoryContainer !== body.container || item.slot !== body.slot || item.token !== body.token) return;
+  const request = ++state.inventoryRequest;
+  const isCurrent = () => state.lifetime === lifetime && state.selected?.id === player.id && state.inventoryRequest === request;
+  state.inventoryBusy = true;
+  updateInventoryControls();
+  setMessage("inventory-action-message", "Đang lưu thay đổi…", "success");
+  try {
+    const snapshot = await api(playerPath(player, "inventory"), { body });
+    if (!isCurrent()) return;
+    showInventory(snapshot, body.action !== "delete");
+    const message = snapshot.message || "Đã lưu kho đồ.";
+    setMessage("inventory-action-message", message, "success");
+    if (snapshot.disconnected) {
+      state.selected = { ...state.selected, online: false };
+      renderDetails(true);
+      setMessage("inventory-message", "Nhân vật đã ngắt kết nối để lưu kho đồ.", "success");
+    }
+    refreshPlayers();
+  } catch (error) {
+    if (isCurrent() && error.name !== "AbortError") {
+      state.inventoryStale = error.status === 409;
+      const message = failure(error) + (state.inventoryStale ? " Bấm Tải lại để cập nhật kho đồ." : "");
+      setMessage("inventory-action-message", message);
+    }
+  } finally {
+    if (isCurrent()) {
+      state.inventoryBusy = false;
+      updateInventoryControls();
+    }
+  }
+}
+
+function inventoryInteger(field, label, minimum, maximum) {
+  const value = field.value.trim();
+  if (!/^\d+$/.test(value) || Number(value) < minimum || Number(value) > maximum) {
+    throw new Error(label + " phải là số nguyên từ " + count(minimum) + " đến " + count(maximum) + ".");
+  }
+  return Number(value);
+}
+
+function parseInventoryOptions(text) {
+  if (!text) return [];
+  return text.split(/\s+/).map(pair => {
+    if (!/^\d+:\d+$/.test(pair)) throw new Error("Nhập chỉ số theo dạng ID:giá trị, cách nhau bằng dấu cách.");
+    const [id, param] = pair.split(":").map(Number);
+    if (id > 255 || param > 2_147_483_647) throw new Error("Mã hoặc giá trị chỉ số vượt giới hạn.");
+    return { id, param };
+  });
 }
 
 function renderGiftItem(item) {
@@ -1380,6 +1644,77 @@ taskForm.addEventListener("submit", event => {
   submit(taskForm, playerPath(player, "stats"), body, "action-message", loadTasks);
 });
 
+byId("inventory-reload").addEventListener("click", loadInventory);
+byId("inventory-container").addEventListener("change", event => {
+  state.inventoryContainer = event.currentTarget.value;
+  state.inventorySlot = null;
+  if (!state.inventoryStale) setMessage("inventory-action-message");
+  renderInventorySlots();
+});
+byId("inventory-delete").addEventListener("click", () => requestInventoryMutation("delete"));
+byId("inventory-cancel").addEventListener("click", () => inventoryConfirmDialog.close());
+inventoryConfirmDialog.addEventListener("close", () => {
+  state.inventoryConfirmation = null;
+});
+byId("inventory-confirm-form").addEventListener("submit", event => {
+  event.preventDefault();
+  const confirmation = state.inventoryConfirmation;
+  if (!confirmation) return;
+  inventoryConfirmDialog.close();
+  if (state.inventory?.online) confirmation.body.confirmDisconnect = true;
+  mutateInventory(confirmation.player, confirmation.body);
+});
+
+inventoryItemForm.addEventListener("submit", event => {
+  event.preventDefault();
+  const item = activeInventoryItem();
+  if (!item || state.inventoryBusy || state.inventoryStale) return;
+  const changes = {};
+  try {
+    const quantity = byId("inventory-quantity");
+    if (quantity.value !== String(item.quantity)) {
+      changes.quantity = inventoryInteger(quantity, "Số lượng", 1, 2_147_483_647);
+    }
+    const text = byId("inventory-options").value.trim().replace(/\s+/g, " ");
+    if (text !== inventoryOptionsText(item)) changes.options = parseInventoryOptions(text);
+  } catch (error) {
+    setMessage("inventory-action-message", error.message);
+    return;
+  }
+  if (Object.keys(changes).length) requestInventoryMutation("update", changes);
+  else setMessage("inventory-action-message", "Bạn chưa chỉnh vật phẩm.");
+});
+
+inventoryEquipmentForm.addEventListener("submit", event => {
+  event.preventDefault();
+  const item = activeInventoryItem();
+  if (!item || state.inventoryBusy || state.inventoryStale) return;
+  const changes = {};
+  try {
+    if (item.maxUpgradeLevel > 0) {
+      const level = byId("inventory-upgrade-level");
+      if (level.value !== String(item.upgradeLevel ?? 0)) {
+        changes.upgradeLevel = inventoryInteger(level, "Cấp nâng cấp", 0, item.maxUpgradeLevel);
+      }
+    }
+    if (item.maxOpenedStars > 0) {
+      const opened = byId("inventory-opened-stars");
+      if (opened.value !== String(item.openedStars ?? 0)) {
+        changes.openedStars = inventoryInteger(opened, "Số ô sao", Number(opened.min), item.maxOpenedStars);
+      }
+    }
+    if (item.activationSets?.length) {
+      const activation = Number(byId("inventory-activation").value);
+      if (activation !== (item.activationId ?? 0)) changes.activationId = activation;
+    }
+  } catch (error) {
+    setMessage("inventory-action-message", error.message);
+    return;
+  }
+  if (Object.keys(changes).length) requestInventoryMutation("equipment", changes);
+  else setMessage("inventory-action-message", "Bạn chưa chỉnh trang bị.");
+});
+
 byId("disciple-reload").addEventListener("click", loadDisciple);
 discipleForm.addEventListener("submit", event => {
   event.preventDefault();
@@ -1531,11 +1866,13 @@ function startPolling() {
   if (!byId("guide-view").hidden) loadGuide();
   if (!byId("tasks-panel").hidden && !state.tasks) loadTasks();
   if (!byId("disciple-panel").hidden && !state.disciple) loadDisciple();
+  if (!byId("inventory-panel").hidden && !state.inventory) loadInventory();
   state.refreshTimer = setInterval(refresh, 5000);
 }
 
 window.addEventListener("pagehide", () => {
   closeBossPopup();
+  resetInventory();
   state.lifetime?.abort();
   state.lifetime = null;
   state.overviewBusy = false;

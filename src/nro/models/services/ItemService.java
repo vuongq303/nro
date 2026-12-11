@@ -361,6 +361,16 @@ public class ItemService {
         }
     }
 
+    public int[] getActivationSetIdsForPlanet(int gender) {
+        if (gender < ConstPlayer.TRAI_DAT || gender > ConstPlayer.XAYDA) {
+            return new int[0];
+        }
+        int[] classic = MOB_CLASSIC_ACTIVATION_SETS[gender];
+        int[] sets = Arrays.copyOf(classic, classic.length + 1);
+        sets[classic.length] = MOB_ADVANCED_ACTIVATION_SETS[gender];
+        return sets;
+    }
+
     public int randomSKHId(byte gender) {
         if (gender == 3) {
             gender = 2;

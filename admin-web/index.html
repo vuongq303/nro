@@ -88,6 +88,7 @@
                   <button type="button" id="tab-stats" role="tab" aria-controls="stats-panel" aria-selected="true">Chỉ số</button>
                   <button type="button" id="tab-tasks" role="tab" aria-controls="tasks-panel" aria-selected="false" tabindex="-1">Nhiệm vụ</button>
                   <button type="button" id="tab-disciple" role="tab" aria-controls="disciple-panel" aria-selected="false" tabindex="-1">Đệ tử</button>
+                  <button type="button" id="tab-inventory" role="tab" aria-controls="inventory-panel" aria-selected="false" tabindex="-1">Kho đồ</button>
                   <button type="button" id="tab-account" role="tab" aria-controls="account-panel" aria-selected="false" tabindex="-1">Tài khoản</button>
                 </div>
                 <button type="button" id="gift-selected" class="button secondary">Tặng vật phẩm</button>
@@ -162,6 +163,72 @@
                   </fieldset>
                   <button type="submit" class="button primary">Lưu đệ tử</button>
                 </form>
+              </section>
+              <section id="inventory-panel" class="tab-panel" role="tabpanel" aria-labelledby="tab-inventory" hidden>
+                <div class="inventory-heading">
+                  <h3>Kho đồ</h3>
+                  <button id="inventory-reload" type="button" class="button secondary">Tải lại</button>
+                </div>
+                <p id="inventory-message" class="form-message" role="status" hidden></p>
+                <div id="inventory-content" hidden>
+                  <div class="inventory-toolbar">
+                    <div>
+                      <label for="inventory-container">Ngăn đồ</label>
+                      <select id="inventory-container"></select>
+                    </div>
+                    <p id="inventory-capacity" class="small-text"></p>
+                  </div>
+                  <p id="inventory-live-note" class="small-text inventory-live-note" hidden>Lưu thay đổi sẽ ngắt kết nối nhân vật để cập nhật kho đồ.</p>
+                  <ol id="inventory-slots" class="inventory-slots" aria-label="Các ô vật phẩm"></ol>
+                  <section id="inventory-editor" class="inventory-editor" aria-labelledby="inventory-item-name" hidden>
+                    <div class="inventory-item-heading">
+                      <div id="inventory-icon" aria-hidden="true"></div>
+                      <div>
+                        <h4 id="inventory-item-name" tabindex="-1"></h4>
+                        <p id="inventory-item-meta" class="small-text"></p>
+                      </div>
+                      <button id="inventory-delete" type="button" class="button danger">Xóa vật phẩm</button>
+                    </div>
+                    <div id="inventory-option-summary" aria-label="Chỉ số hiện có"></div>
+                    <form id="inventory-item-form" class="inventory-form" novalidate>
+                      <fieldset id="inventory-item-fields">
+                        <legend>Vật phẩm</legend>
+                        <div class="inventory-quantity">
+                          <label for="inventory-quantity">Số lượng</label>
+                          <input id="inventory-quantity" type="number" min="1" step="1" inputmode="numeric">
+                        </div>
+                        <div>
+                          <label for="inventory-options">Chỉ số có thể sửa</label>
+                          <textarea id="inventory-options" rows="2" autocomplete="off" spellcheck="false" aria-describedby="inventory-options-help"></textarea>
+                          <p id="inventory-options-help" class="small-text">Nhập ID:giá trị, cách nhau bằng dấu cách hoặc xuống dòng. Các chỉ số hệ thống được giữ nguyên.</p>
+                        </div>
+                        <button type="submit" class="button primary">Lưu vật phẩm</button>
+                      </fieldset>
+                    </form>
+                    <form id="inventory-equipment-form" class="inventory-form" novalidate hidden>
+                      <fieldset id="inventory-equipment-fields">
+                        <legend>Trang bị</legend>
+                        <div class="form-grid">
+                          <div id="inventory-level-field">
+                            <label for="inventory-upgrade-level">Cấp nâng cấp</label>
+                            <input id="inventory-upgrade-level" type="number" min="0" step="1" inputmode="numeric">
+                          </div>
+                          <div id="inventory-stars-field">
+                            <label for="inventory-opened-stars">Ô sao đã mở</label>
+                            <input id="inventory-opened-stars" type="number" min="0" step="1" inputmode="numeric" aria-describedby="inventory-filled-stars">
+                            <p id="inventory-filled-stars" class="small-text"></p>
+                          </div>
+                        </div>
+                        <div id="inventory-activation-field">
+                          <label for="inventory-activation">Bộ kích hoạt</label>
+                          <select id="inventory-activation"></select>
+                        </div>
+                        <button type="submit" class="button primary">Lưu trang bị</button>
+                      </fieldset>
+                    </form>
+                  </section>
+                </div>
+                <p id="inventory-action-message" class="form-message inventory-action-message" role="status" hidden></p>
               </section>
               <section id="account-panel" class="tab-panel" role="tabpanel" aria-labelledby="tab-account" hidden>
                 <h3>Điều khiển tài khoản</h3>
@@ -376,6 +443,17 @@
       <div class="dialog-actions">
         <button type="button" class="button quiet" id="close-account">Hủy</button>
         <button type="submit" class="button danger">Xác nhận</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="inventory-confirm-dialog" aria-labelledby="inventory-confirm-title" aria-describedby="inventory-confirm-text">
+    <form id="inventory-confirm-form">
+      <h2 id="inventory-confirm-title"></h2>
+      <p id="inventory-confirm-text" class="dialog-description"></p>
+      <div class="dialog-actions">
+        <button type="button" class="button quiet" id="inventory-cancel" autofocus>Hủy</button>
+        <button type="submit" id="inventory-confirm-submit" class="button danger">Xác nhận</button>
       </div>
     </form>
   </dialog>

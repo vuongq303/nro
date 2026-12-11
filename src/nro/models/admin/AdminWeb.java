@@ -28,7 +28,7 @@ public final class AdminWeb {
 
     private static final int MAX_BODY_SIZE = 8192;
     private static final String LOOPBACK = "127.0.0.1";
-    private static final Pattern PLAYER_ACTION = Pattern.compile("/api/players/([1-9][0-9]*)/(give|stats|disciple|account)");
+    private static final Pattern PLAYER_ACTION = Pattern.compile("/api/players/([1-9][0-9]*)/(give|stats|disciple|account|inventory)");
     private static final Pattern PLAYER_TASKS = Pattern.compile("/api/players/([1-9][0-9]*)/tasks");
     private static final Pattern ITEM_ICON = Pattern.compile("/item-icons/(0|[1-9][0-9]{0,4})\\.png");
     private static final Map<String, Asset> ASSETS = Map.of(
@@ -103,6 +103,8 @@ public final class AdminWeb {
                 } else {
                     reply(exchange, 405, jsonText("error", "Phương thức không được hỗ trợ."));
                 }
+            } catch (AdminInventory.Conflict e) {
+                reply(exchange, 409, jsonText("error", e.getMessage()));
             } catch (IllegalArgumentException | JsonParseException e) {
                 String message = e instanceof JsonParseException ? "Dữ liệu JSON không hợp lệ." : e.getMessage();
                 reply(exchange, 400, jsonText("error", message));
@@ -160,6 +162,10 @@ public final class AdminWeb {
                     reply(exchange, 200, AdminDisciple.view(Integer.parseInt(action.group(1))));
                     return;
                 }
+                if (action.matches() && "inventory".equals(action.group(2))) {
+                    reply(exchange, 200, AdminInventory.view(Integer.parseInt(action.group(1))));
+                    return;
+                }
                 Matcher tasks = PLAYER_TASKS.matcher(path);
                 if (tasks.matches()) {
                     reply(exchange, 200, AdminTaskCatalog.forPlayer(Integer.parseInt(tasks.group(1))));
@@ -200,6 +206,10 @@ public final class AdminWeb {
             int id = Integer.parseInt(match.group(1));
             if ("disciple".equals(match.group(2))) {
                 reply(exchange, 200, AdminDisciple.update(id, body));
+                return;
+            }
+            if ("inventory".equals(match.group(2))) {
+                reply(exchange, 200, AdminInventory.change(id, body));
                 return;
             }
             result = switch (match.group(2)) {

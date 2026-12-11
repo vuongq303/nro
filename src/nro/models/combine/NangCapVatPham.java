@@ -15,7 +15,7 @@ import nro.models.utils.Util;
 
 public class NangCapVatPham {
 
-    private static final int UPGRADE_LEVEL_OPTION = 72;
+    static final int UPGRADE_LEVEL_OPTION = 72;
     private static final int DOWNGRADE_COUNT_OPTION = 209;
     private static final int PROTECTION_STONE = 987;
     private static final int MAX_OPTION_PARAM = 65_535;
@@ -146,6 +146,14 @@ public class NangCapVatPham {
             throw new IllegalArgumentException("Cấp nâng của trang bị không hợp lệ.");
         }
 
+        UpgradeStats stats = upgradeStats(equipment, level);
+        ItemOption primary = stats.primary();
+        ItemOption secondary = stats.secondary();
+        return new Upgrade(selection, levelOption, level, primary, secondary, increasedStat(primary),
+                secondary == null ? 0 : increasedStat(secondary));
+    }
+
+    static UpgradeStats upgradeStats(Item equipment, int level) {
         int type = equipment.template.type;
         ItemOption primary = findOption(equipment.itemOptions, id -> isPrimaryStat(type, id));
         ItemOption secondary = findOption(equipment.itemOptions, id -> isSecondaryStat(type, id));
@@ -164,8 +172,7 @@ public class NangCapVatPham {
             }
         }
 
-        return new Upgrade(selection, levelOption, level, primary, secondary, increasedStat(primary),
-                secondary == null ? 0 : increasedStat(secondary));
+        return new UpgradeStats(primary, secondary);
     }
 
     private static Selection selectedItems(Player player) {
@@ -212,7 +219,7 @@ public class NangCapVatPham {
         }
     }
 
-    private static int increasedStat(ItemOption option) {
+    static int increasedStat(ItemOption option) {
         long value = option.param + Math.max(1L, option.param * 10L / 100);
         int id = option.optionTemplate.id;
         int limit = id == 6 || id == 7 ? Integer.MAX_VALUE : MAX_OPTION_PARAM;
@@ -270,6 +277,8 @@ public class NangCapVatPham {
         }
         return text.toString();
     }
+
+    record UpgradeStats(ItemOption primary, ItemOption secondary) {}
 
     private record Selection(Item equipment, Item stone, Item protection) {}
 

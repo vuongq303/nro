@@ -250,7 +250,7 @@ public final class AdminItems {
         return item == null ? ItemService.gI().createItemNull() : ItemService.gI().copyItem(item);
     }
 
-    private static String serializeItem(Item item) {
+    static String serializeItem(Item item) {
         boolean occupied = item != null && item.isNotNullItem();
         JsonArray entry = new JsonArray();
         entry.add(occupied ? item.template.id : -1);
@@ -270,6 +270,10 @@ public final class AdminItems {
     }
 
     private static Item readStoredItem(JsonElement slot) {
+        return readStoredItem(slot, true);
+    }
+
+    static Item readStoredItem(JsonElement slot, boolean restoreOptions) {
         try {
             JsonArray entry = asItemArray(slot);
             int itemId = Integer.parseInt(entry.get(0).getAsString());
@@ -286,10 +290,12 @@ public final class AdminItems {
                 item.itemOptions.add(new Item.ItemOption(optionId, param));
             }
             item.createTime = Long.parseLong(entry.get(3).getAsString());
-            if (items.isOutOfDateTime(item)) {
-                return items.createItemNull();
+            if (restoreOptions) {
+                if (items.isOutOfDateTime(item)) {
+                    return items.createItemNull();
+                }
+                items.restoreMissingItemOptions(item);
             }
-            items.restoreMissingItemOptions(item);
             return item;
         } catch (IllegalStateException | IndexOutOfBoundsException | NumberFormatException e) {
             throw new IllegalArgumentException("Hành trang chứa dữ liệu vật phẩm không hợp lệ.", e);

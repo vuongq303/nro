@@ -232,6 +232,40 @@ textarea { resize: vertical; }
 .disciple-skills { display: grid; gap: .45rem; }
 .disciple-skill { display: grid; grid-template-columns: minmax(0, 1fr) clamp(3.3rem, 20%, 5.2rem); align-items: start; gap: .5rem; padding: .35rem .5rem; border-radius: 7px; background: #f7f9f6; }
 .disciple-skill p { margin-top: .25rem; }
+.inventory-heading, .inventory-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .65rem; }
+.inventory-heading h3, .inventory-item-heading h4 { margin: 0; }
+.inventory-toolbar { align-items: end; margin-block: .75rem; }
+.inventory-toolbar select { min-width: 9rem; }
+.inventory-toolbar > p { margin-bottom: .62rem; }
+.inventory-live-note { margin-bottom: .7rem; }
+.inventory-slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 7.6rem), 1fr));
+  gap: .38rem;
+  max-height: 18.5rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  margin: 0;
+  padding: .22rem;
+}
+.inventory-slot { display: flex; align-items: center; gap: .38rem; width: 100%; min-height: 3.25rem; padding: .3rem; border: 1px solid var(--border); border-radius: 8px; background: #f7f9f6; color: inherit; text-align: left; }
+button.inventory-slot:hover, .inventory-slot[aria-pressed="true"] { border-color: #92b49b; background: var(--accent); }
+.inventory-slot .item-art { width: 2rem; height: 2rem; }
+.inventory-slot .item-art-placeholder { font-size: .54rem; }
+.inventory-slot-copy { display: grid; gap: .12rem; min-width: 0; }
+.inventory-slot-name { display: block; font-size: .75rem; line-height: 1.24; overflow-wrap: anywhere; }
+.inventory-slot-empty { padding-inline: .55rem; border-style: dashed; color: var(--muted); }
+.inventory-editor { margin-top: .8rem; padding: .75rem; border: 1px solid var(--border); border-radius: 9px; background: #f8faf7; }
+.inventory-item-heading { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .5rem; align-items: center; }
+.inventory-item-heading h4 { overflow-wrap: anywhere; }
+.inventory-item-heading .button { min-height: 36px; padding: .35rem .55rem; font-size: .78rem; }
+.inventory-form fieldset { display: grid; gap: .65rem; min-width: 0; margin: .7rem 0 0; padding: .6rem .65rem; border: 1px solid var(--border); border-radius: 8px; }
+.inventory-form legend { padding-inline: .2rem; font-size: .85rem; font-weight: 700; }
+.inventory-form .button { justify-self: start; }
+.inventory-form .small-text { margin-top: .24rem; }
+.inventory-quantity input { max-width: 8rem; }
+.inventory-action-message { margin-top: .8rem; }
 .guide-search { max-width: 45rem; padding: 0 1.1rem 1.1rem; }
 .guide-message, .guide-retry { margin: 0 1.1rem 1rem; }
 .guide-results { display: grid; gap: .65rem; margin-top: 1rem; }
