@@ -15,12 +15,14 @@ import nro.models.utils.Logger;
 import nro.models.utils.Util;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
+import java.sql.SQLException;
 import nro.models.managers.TopKhiGasHuyDiet;
 import nro.models.map.phoban.BanDoKhoBau;
 import nro.models.map.phoban.SnakeWay;
 import nro.models.map.phoban.DestronGas;
 import org.json.simple.JSONArray;
 import org.json.simple.JSONObject;
+import org.json.simple.JSONValue;
 import nro.models.server.Manager;
 import nro.models.services.TaskService;
 import nro.models.utils.TimeUtil;
@@ -59,7 +61,6 @@ public class Clan {
     public BanDoKhoBau BanDoKhoBau;
     public long lastTimeOpenBanDoKhoBau;
     public Player playerOpenBanDoKhoBau;
-    public long timeOpenBanDoKhoBau;
     public long thoiGianHoanThanhBDKB;
     public int levelDoneBanDoKhoBau;
 
@@ -109,6 +110,42 @@ public class Clan {
         ClanMember cm = new ClanMember();
         cm.name = "Bang chủ";
         return cm;
+    }
+
+    public void loadTreasureRecord(String value) {
+        if (value == null || value.isBlank() || "null".equals(value.strip())) {
+            return;
+        }
+        Object parsed = JSONValue.parse(value);
+        if (parsed instanceof JSONArray record) {
+            if (record.isEmpty()) {
+                return;
+            }
+            if (record.size() == 2) {
+                try {
+                    int level = Integer.parseInt(String.valueOf(record.get(0)));
+                    long duration = Long.parseLong(String.valueOf(record.get(1)));
+                    if (level >= 0 && duration >= 0) {
+                        levelDoneBanDoKhoBau = level;
+                        thoiGianHoanThanhBDKB = duration;
+                        return;
+                    }
+                } catch (NumberFormatException ignored) {
+                    // Warn below. A replacement is saved only after a new run.
+                }
+            }
+        }
+        Logger.warning("Bỏ qua thành tích Bản Đồ Kho Báu không hợp lệ tại clan.thanhTichBDKB (id=" + id + ")\n");
+    }
+
+    private static String encodeLeader(ClanMember leader) {
+        JSONArray info = new JSONArray();
+        info.add(leader.id);
+        info.add(leader.name);
+        info.add(leader.head);
+        info.add(leader.body);
+        info.add(leader.leg);
+        return info.toJSONString();
     }
 
     public byte getRole(Player player) {
@@ -333,7 +370,7 @@ public class Clan {
 
         String topBanDoKhoBau = "[" + levelDoneBanDoKhoBau + "," + thoiGianHoanThanhBDKB + "]";
 
-        String thongTinLeader = "[" + getLeader().id + "," + getLeader().name + "," + getLeader().head + "," + getLeader().body + "," + getLeader().leg + "]";
+        String thongTinLeader = encodeLeader(getLeader());
 
         String top = dataArray.toJSONString();
 
@@ -390,16 +427,14 @@ public class Clan {
         }
 
         String member = dataArray.toJSONString();
-        String topBanDoKhoBau = "[" + levelDoneBanDoKhoBau + "," + thoiGianHoanThanhBDKB + "]";
-
-        String thongTinLeader = "[" + getLeader().id + "," + getLeader().name + "," + getLeader().head + "," + getLeader().body + "," + getLeader().leg + "]";
+        String thongTinLeader = encodeLeader(getLeader());
 
         dataArray.clear();
 
         PreparedStatement ps = null;
         try (Connection con = LocalManager.getConnection();) {
             ps = con.prepareStatement("update clan set slogan = ?, img_id = ?, power_point = ?, max_member = ?, clan_point = ?, "
-                    + "level = ?, members = ?, name_2 = ?, tops = ?, thanhTichBDKB = ?, thongTinLeader = ? where id = ? limit 1");
+                    + "level = ?, members = ?, name_2 = ?, tops = ?, thongTinLeader = ? where id = ? limit 1");
             ps.setString(1, this.slogan);
             ps.setInt(2, this.imgId);
             ps.setLong(3, this.powerPoint);
@@ -409,9 +444,8 @@ public class Clan {
             ps.setString(7, member);
             ps.setString(8, this.name2);
             ps.setString(9, "cc");
-            ps.setString(10, topBanDoKhoBau);
-            ps.setString(11, thongTinLeader);
-            ps.setInt(12, this.id);
+            ps.setString(10, thongTinLeader);
+            ps.setInt(11, this.id);
             ps.executeUpdate();
             ps.close();
         } catch (Exception e) {
@@ -437,28 +471,44 @@ public class Clan {
         }
     }
 
-    public void updatethanhTichBDKB(int clanId) {
-        String topBanDoKhoBau = "[" + levelDoneBanDoKhoBau + "," + thoiGianHoanThanhBDKB + "]";
-        try (Connection con = LocalManager.gI().getConnection(); PreparedStatement ps = con.prepareStatement("UPDATE clan SET thanhTichBDKB = ? WHERE id = ? LIMIT 1")) {
-            ps.setString(1, topBanDoKhoBau);
-            ps.setInt(2, clanId);
-            ps.executeUpdate();
-        } catch (Exception e) {
-            e.printStackTrace();
+    public synchronized boolean recordTreasureResult(int level, long duration) {
+        if (level <= 0 || duration < 0) {
+            return false;
         }
-    }
-
-    public void updatethanhTichBDKBForLeader() {
-        try (Connection con = LocalManager.gI().getConnection(); PreparedStatement ps = con.prepareStatement(
-                "UPDATE player SET thanhTichBang = ? WHERE id = ? LIMIT 1")) {
-
-            String data = "[" + this.name + "," + this.levelDoneBanDoKhoBau + "," + this.thoiGianHoanThanhBDKB + "," + System.currentTimeMillis() + "]";
-            ps.setString(1, data);
-            ps.setInt(2, this.getLeader().id);
-            ps.executeUpdate();
-
-        } catch (Exception e) {
-            e.printStackTrace();
+        boolean improved = level > levelDoneBanDoKhoBau
+                || level == levelDoneBanDoKhoBau && duration < thoiGianHoanThanhBDKB;
+        int bestLevel = improved ? level : levelDoneBanDoKhoBau;
+        long bestDuration = improved ? duration : thoiGianHoanThanhBDKB;
+        ClanMember leader = getLeader();
+        try (Connection con = LocalManager.getConnection()) {
+            con.setAutoCommit(false);
+            try (PreparedStatement clanUpdate = con.prepareStatement(
+                    "UPDATE clan SET thanhTichBDKB = COALESCE(?, thanhTichBDKB), thongTinLeader = ? WHERE id = ?");
+                    PreparedStatement rankUpdate = con.prepareStatement("UPDATE player SET thanhTichBang = ? WHERE id = ?")) {
+                clanUpdate.setString(1, improved ? "[" + bestLevel + "," + bestDuration + "]" : null);
+                clanUpdate.setString(2, encodeLeader(leader));
+                clanUpdate.setInt(3, id);
+                clanUpdate.executeUpdate();
+                if (leader.id > 0) {
+                    rankUpdate.setString(1, "[" + name + "," + bestLevel + "," + bestDuration + "," + System.currentTimeMillis() + "]");
+                    rankUpdate.setInt(2, leader.id);
+                    rankUpdate.executeUpdate();
+                }
+                con.commit();
+            } catch (SQLException ex) {
+                try {
+                    con.rollback();
+                } catch (SQLException rollbackFailure) {
+                    ex.addSuppressed(rollbackFailure);
+                }
+                throw ex;
+            }
+            levelDoneBanDoKhoBau = bestLevel;
+            thoiGianHoanThanhBDKB = bestDuration;
+            return true;
+        } catch (SQLException ex) {
+            Logger.logException(Clan.class, ex, "Lỗi lưu thành tích Bản Đồ Kho Báu (clan id=" + id + ")");
+            return false;
         }
     }
 
@@ -478,17 +528,6 @@ public class Clan {
         try (Connection con = LocalManager.gI().getConnection(); PreparedStatement ps = con.prepareStatement("UPDATE player SET thanhTichCDRD = ? WHERE id = ? LIMIT 1")) {
             ps.setString(1, TopConDuongRanDoc);
             ps.setInt(2, this.getLeader().id);
-            ps.executeUpdate();
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-    }
-
-    public void updateThongTinLeader(int clanId) {
-        String thongTinLeader = "[" + getLeader().id + "," + getLeader().name + "," + getLeader().head + "," + getLeader().body + "," + getLeader().leg + "]";
-        try (Connection con = LocalManager.gI().getConnection(); PreparedStatement ps = con.prepareStatement("UPDATE clan SET thanhTichBDKB = ? WHERE id = ? LIMIT 1")) {
-            ps.setString(1, thongTinLeader);
-            ps.setInt(2, clanId);
             ps.executeUpdate();
         } catch (Exception e) {
             e.printStackTrace();

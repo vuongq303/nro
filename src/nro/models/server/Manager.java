@@ -321,7 +321,6 @@ public final class Manager {
         boolean useBundledUub = hasBundledUubSprites();
         long st = System.currentTimeMillis();
         JSONArray dataArray;
-        JSONObject dataObject;
         PreparedStatement ps = null;
         ResultSet rs = null;
         try (Connection ConnectionDatabase = LocalManager.getConnection()) {
@@ -405,41 +404,14 @@ public final class Manager {
                     clan.level = 1;
                 }
                 clan.createTime = (int) (rs.getTimestamp("create_time").getTime() / 1000);
-                dataArray = (JSONArray) JSONValue.parse(rs.getString("members"));
-                for (int i = 0; i < dataArray.size(); i++) {
-                    dataObject = (JSONObject) JSONValue.parse(String.valueOf(dataArray.get(i)));
-                    ClanMember cm = new ClanMember();
-                    cm.clan = clan;
-                    cm.id = Integer.parseInt(String.valueOf(dataObject.get("id")));
-                    cm.name = String.valueOf(dataObject.get("name"));
-                    cm.head = Short.parseShort(String.valueOf(dataObject.get("head")));
-                    cm.body = Short.parseShort(String.valueOf(dataObject.get("body")));
-                    cm.leg = Short.parseShort(String.valueOf(dataObject.get("leg")));
-                    cm.role = Byte.parseByte(String.valueOf(dataObject.get("role")));
-                    cm.donate = Integer.parseInt(String.valueOf(dataObject.get("donate")));
-                    cm.receiveDonate = Integer.parseInt(String.valueOf(dataObject.get("receive_donate")));
-                    cm.memberPoint = Integer.parseInt(String.valueOf(dataObject.get("member_point")));
-                    cm.clanPoint = Integer.parseInt(String.valueOf(dataObject.get("clan_point")));
-                    cm.joinTime = Integer.parseInt(String.valueOf(dataObject.get("join_time")));
-                    cm.timeAskPea = Long.parseLong(String.valueOf(dataObject.get("ask_pea_time")));
-                    try {
-                        cm.powerPoint = Long.parseLong(String.valueOf(dataObject.get("power")));
-                    } catch (NumberFormatException e) {
-                    }
-                    clan.addClanMember(cm);
-                }
-                dataArray = (JSONArray) JSONValue.parse(rs.getString("thanhTichBDKB"));
-                if (!dataArray.isEmpty()) {
-                    clan.levelDoneBanDoKhoBau = Integer.parseInt(String.valueOf(dataArray.get(0)));
-                    clan.thoiGianHoanThanhBDKB = Long.parseLong(String.valueOf(dataArray.get(1)));
-                }
-                dataArray.clear();
+                loadClanMembers(clan, rs.getString("members"));
+                clan.loadTreasureRecord(rs.getString("thanhTichBDKB"));
                 CLANS.add(clan);
             }
 
             ps = ConnectionDatabase.prepareStatement("select id from clan order by id desc limit 1");
             rs = ps.executeQuery();
-            if (rs.first()) {
+            if (rs.next()) {
                 Clan.NEXT_ID = rs.getInt("id") + 1;
             }
 
@@ -959,7 +931,7 @@ public final class Manager {
 
         } catch (Exception e) {
             Logger.logException(Manager.class, e, "Database loading error");
-            System.exit(0);
+            System.exit(1);
         } finally {
             try {
                 if (rs != null) {
@@ -974,6 +946,46 @@ public final class Manager {
 
         Logger.log(Logger.PURPLE, "Total database loading time: " + (System.currentTimeMillis() - st) + " (ms)\n");
 
+    }
+
+    private static void loadClanMembers(Clan clan, String value) {
+        Object parsed = value == null ? null : JSONValue.parse(value);
+        if (!(parsed instanceof JSONArray members)) {
+            throw new IllegalArgumentException("Cần mảng JSON hợp lệ tại clan.members (id=" + clan.id + ")");
+        }
+        for (int i = 0; i < members.size(); i++) {
+            Object member = members.get(i);
+            if (member instanceof String json) {
+                member = JSONValue.parse(json);
+            }
+            if (!(member instanceof JSONObject data)) {
+                throw new IllegalArgumentException("Thành viên không hợp lệ tại clan.members[" + i + "] (id=" + clan.id + ")");
+            }
+            ClanMember cm = new ClanMember();
+            cm.clan = clan;
+            try {
+                cm.id = Integer.parseInt(String.valueOf(data.get("id")));
+                cm.name = String.valueOf(data.get("name"));
+                cm.head = Short.parseShort(String.valueOf(data.get("head")));
+                cm.body = Short.parseShort(String.valueOf(data.get("body")));
+                cm.leg = Short.parseShort(String.valueOf(data.get("leg")));
+                cm.role = Byte.parseByte(String.valueOf(data.get("role")));
+                cm.donate = Integer.parseInt(String.valueOf(data.get("donate")));
+                cm.receiveDonate = Integer.parseInt(String.valueOf(data.get("receive_donate")));
+                cm.memberPoint = Integer.parseInt(String.valueOf(data.get("member_point")));
+                cm.clanPoint = Integer.parseInt(String.valueOf(data.get("clan_point")));
+                cm.joinTime = Integer.parseInt(String.valueOf(data.get("join_time")));
+                cm.timeAskPea = Long.parseLong(String.valueOf(data.get("ask_pea_time")));
+            } catch (NumberFormatException ex) {
+                throw new IllegalArgumentException("Sai dữ liệu thành viên tại clan.members[" + i + "] (id=" + clan.id + ")", ex);
+            }
+            try {
+                cm.powerPoint = Long.parseLong(String.valueOf(data.get("power")));
+            } catch (NumberFormatException ignored) {
+                // Older member records can omit power.
+            }
+            clan.addClanMember(cm);
+        }
     }
 
     public static List<TOP> realTop(String query, Connection con) {

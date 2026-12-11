@@ -138,25 +138,6 @@ public class BanDoKhoBau implements Runnable {
         }
     }
 
-    public void sendThanhTichBanDoKhoBau(Player pl) {
-        if (pl == null || pl.clan == null || pl.clan.BanDoKhoBau != this) {
-            return;
-        }
-
-        long timeDone = System.currentTimeMillis() - pl.clan.timeOpenBanDoKhoBau;
-        int levelDone = pl.clan.BanDoKhoBau.level;
-        if (levelDone > pl.clan.levelDoneBanDoKhoBau) {
-            pl.clan.levelDoneBanDoKhoBau = levelDone;
-            pl.clan.thoiGianHoanThanhBDKB = timeDone;
-        } else if (levelDone == pl.clan.levelDoneBanDoKhoBau
-                && timeDone < pl.clan.thoiGianHoanThanhBDKB) {
-            pl.clan.thoiGianHoanThanhBDKB = timeDone;
-        }
-
-        pl.clan.updatethanhTichBDKBForLeader();
-        pl.clan.updateThongTinLeader(pl.clan.id);
-    }
-
     private void init() {
         //Hồi sinh quái
         for (Zone zone : this.zones) {
@@ -211,11 +192,16 @@ public class BanDoKhoBau implements Runnable {
     }
 
     public void finish() {
+        long duration = Math.max(0L, System.currentTimeMillis() - lastTimeOpen);
+        boolean recorded = false;
         for (Zone zone : zones) {
             List<Player> playersSnapshot = new ArrayList<>(zone.getPlayers());
             for (Player pl : playersSnapshot) {
-                if (pl != null && pl.clan != null && pl.clan.BanDoKhoBau == this) {
-                    sendThanhTichBanDoKhoBau(pl);
+                if (pl == null) {
+                    continue;
+                }
+                if (!recorded && clan != null && pl.clan == clan && clan.BanDoKhoBau == this) {
+                    recorded = clan.recordTreasureResult(level, duration);
                 }
                 kickOutOfBDKB(pl);
             }
