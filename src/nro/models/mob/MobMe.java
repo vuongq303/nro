@@ -74,7 +74,7 @@ public final class MobMe extends Mob {
                     msg.cleanup();
                 }
                 long tnsm = mob.getTiemNangForPlayer(owner, damage);
-                Service.gI().addSMTN(owner, (byte) 2, tnsm, true);
+                Service.gI().addCombatSMTN(owner, owner.nPoint, tnsm, 1, true);
             }
         } catch (Exception e) {
         }

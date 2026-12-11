@@ -33,6 +33,7 @@ import nro.models.managers.TopBanDoKhoBau;
 import nro.models.managers.TopConDuongRanDoc;
 import nro.models.managers.TopKhiGasHuyDiet;
 import nro.models.map.Zone;
+import nro.models.player.NPoint;
 import nro.models.player.Player;
 import nro.models.network.MySession;
 import nro.models.skill.Skill;
@@ -955,29 +956,41 @@ public class Service {
     }
 
     public void addSMTN(Player player, byte type, long param, boolean isOri) {
-        if (player.nPoint == null || param <= 0) {
+        addSMTN(player, type, param, param, isOri);
+    }
+
+    public void addCombatSMTN(Player recipient, NPoint attacker, long reward, int levelDivisor, boolean isOri) {
+        if (attacker == null || reward <= 0) {
+            return;
+        }
+        long powerReward = Math.max(1L, attacker.reducePowerGain(reward));
+        addSMTN(recipient, (byte) 2, powerReward / levelDivisor, reward / levelDivisor, isOri);
+    }
+
+    private void addSMTN(Player player, byte type, long powerReward, long potentialReward, boolean isOri) {
+        if (player.nPoint == null || (powerReward <= 0 && potentialReward <= 0)) {
             return;
         }
 
         if (player.isPet) {
-            player.nPoint.powerUp(param);
-            player.nPoint.tiemNangUp(param);
+            player.nPoint.powerUp(powerReward);
+            player.nPoint.tiemNangUp(potentialReward);
 
             Player master = ((Pet) player).master;
             if (master.nPoint != null) {
-                long masterParam = master.nPoint.calSubTNSM(param / 2);
-                addSMTN(master, type, masterParam, true);
+                long masterPowerReward = master.nPoint.reducePowerGain(powerReward / 2);
+                addSMTN(master, type, masterPowerReward, potentialReward / 2, true);
             }
             return;
         }
         if (player.isBot) {
-            player.nPoint.power += Math.min(param, Long.MAX_VALUE - Math.max(0L, player.nPoint.power));
-            player.nPoint.tiemNangUp(param);
+            player.nPoint.power += Math.min(powerReward, Long.MAX_VALUE - Math.max(0L, player.nPoint.power));
+            player.nPoint.tiemNangUp(potentialReward);
             return;
         }
 
-        long powerGain = type == 1 ? 0 : player.nPoint.powerUp(param);
-        long potentialGain = type == 1 || type == 2 ? player.nPoint.tiemNangUp(param) : 0;
+        long powerGain = type == 1 ? 0 : player.nPoint.powerUp(powerReward);
+        long potentialGain = type == 1 || type == 2 ? player.nPoint.tiemNangUp(potentialReward) : 0;
         sendPowerAndPotentialGain(player, powerGain, potentialGain);
 
         long actualGain = Math.max(powerGain, potentialGain);

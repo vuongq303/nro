@@ -192,17 +192,17 @@
         "Chọn quái gần cấp của nhân vật. Khi nhân vật cao hơn quái quá 5 cấp, phần tiềm năng cơ bản từ đòn đánh tụt xuống 1 trước các hệ số.",
         "Mở bảng Tiềm năng, chọn chỉ số của nhân vật hoặc mở bảng Thông tin đệ tử để tăng chỉ số của đệ tử.",
         "Mỗi lượt HP gốc hoặc KI gốc tăng 20. Mỗi lượt sức đánh gốc, giáp gốc hoặc chí mạng gốc tăng 1. Game trừ tiềm năng của đối tượng được tăng và xét trần theo bậc đã mở.",
-        "Khi đệ tử đánh quái, đệ tử nhận sức mạnh và tiềm năng. Sư phụ nhận thêm một phần thưởng, lấy một nửa trước khi áp dụng phép giảm theo sức mạnh của sư phụ."
+        "Khi đệ tử đánh quái, đệ tử nhận sức mạnh và tiềm năng. Sư phụ nhận một nửa tiềm năng của đệ tử và một nửa sức mạnh trước khi xét hệ số của sư phụ."
       ],
       "notes": [
         "Khi nhân vật chạm trần sức mạnh, tiềm năng vẫn tiếp tục tăng. Hãy mở bậc mới để tiếp tục nhận sức mạnh từ đòn đánh.",
-        "Trang bị, bùa, một số hiệu ứng và hệ số máy chủ thay đổi lượng thưởng. Từ 40 tỷ sức mạnh, phần thưởng đã tính được chia cho 30. Hệ số theo sức mạnh giữ ở mức đó đến 100 tỷ.",
+        "Trang bị, bùa, một số hiệu ứng và hệ số máy chủ thay đổi lượng thưởng. Từ 40 tỷ sức mạnh, tiềm năng được cộng đủ sau khi tính các hệ số này và chênh cấp. Phần thưởng sức mạnh từ chiến đấu vẫn áp dụng hệ số chia 30.",
         "Đệ tử cũng tự dùng tiềm năng để tăng ngẫu nhiên một chỉ số trong lúc cập nhật. Tiềm năng của đệ tử có thể giảm ngay cả khi bạn chưa bấm tăng."
       ],
       "sources": [
         {"label": "Tiềm năng theo đòn đánh và chênh cấp", "path": "src/nro/models/mob/Mob.java", "line": 229},
-        {"label": "Cộng sức mạnh, tiềm năng và chia cho sư phụ", "path": "src/nro/models/services/Service.java", "line": 946},
-        {"label": "Hệ số thưởng và các mốc giảm", "path": "src/nro/models/player/NPoint.java", "line": 1598},
+        {"label": "Cộng sức mạnh, tiềm năng và chia cho sư phụ", "path": "src/nro/models/services/Service.java", "line": 957},
+        {"label": "Hệ số thưởng và giảm sức mạnh ở mốc 40 tỷ", "path": "src/nro/models/player/NPoint.java", "line": 1599},
         {"label": "Tăng chỉ số bằng tiềm năng", "path": "src/nro/models/player/NPoint.java", "line": 1886},
         {"label": "Đệ tử tự tăng điểm", "path": "src/nro/models/player/Pet.java", "line": 758}
       ]

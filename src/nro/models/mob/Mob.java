@@ -198,8 +198,9 @@ public class Mob {
         if (plAtt.isPl() && plAtt.satellite != null && plAtt.satellite.isDefend) {
             plAtt.satellite.isDefend = false;
         }
-        Service.gI().addSMTN(plAtt, (byte) 2, getTiemNangForPlayer(plAtt, damage), true);
-        TrainingService.gI().tangTnsmLuyenTap(plAtt, getTiemNangForPlayer(plAtt, damage));
+        long reward = getTiemNangForPlayer(plAtt, damage);
+        Service.gI().addCombatSMTN(plAtt, plAtt.nPoint, reward, 1, true);
+        TrainingService.gI().tangTnsmLuyenTap(plAtt, reward);
         plAtt.total_damage_maydam += damage;
         Service.gI().updatePlayerTotalDamage(plAtt);
         tryAwardKilis(plAtt);

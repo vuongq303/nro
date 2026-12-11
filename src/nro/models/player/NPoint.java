@@ -1654,7 +1654,7 @@ public class NPoint {
         if (this.player.cFlag != 0) {
             tiemNang = addExp(tiemNang, expPercent(tiemNang, this.player.cFlag == 8 ? 10 : 5));
         }
-        return Math.max(1L, calSubTNSM(multiplyExp(tiemNang, Manager.RATE_EXP_SERVER)));
+        return Math.max(1L, multiplyExp(tiemNang, Manager.RATE_EXP_SERVER));
     }
 
     private static long addExp(long value, long bonus) {
@@ -1677,11 +1677,8 @@ public class NPoint {
         return addExp(multiplyExp(value / 100, percent), value % 100 * percent / 100);
     }
 
-    public long calSubTNSM(long tiemNang) {
-        if (power >= 40_000_000_000L) {
-            tiemNang /= 30;
-        }
-        return tiemNang;
+    public long reducePowerGain(long gain) {
+        return power >= 40_000_000_000L ? gain / 30 : gain;
     }
 
     public short getTileHutHp(boolean isMob) {
