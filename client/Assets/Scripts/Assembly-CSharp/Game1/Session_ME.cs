@@ -149,7 +149,7 @@ namespace Game1
 		{
 			try
 			{
-				using var timeout = new Timer(_ => End(attempt,
+				using var timeout = new System.Threading.Timer(_ => End(attempt,
 					new IOException("The game connection timed out during setup."), onlyWhileConnecting: true),
 					null, SetupTimeoutMs, Timeout.Infinite);
 				bool tunneled = Uri.TryCreate(address, UriKind.Absolute, out Uri endpoint) && endpoint.Scheme == "wss";
@@ -338,7 +338,7 @@ namespace Game1
 				int offset = 0;
 				while (offset < length)
 				{
-					int count = input.Read(buffer, 0, Math.Min(buffer.Length, length - offset));
+					int count = input.Read(buffer, 0, System.Math.Min(buffer.Length, length - offset));
 					if (count == 0)
 					{
 						throw new EndOfStreamException("The game connection closed before a frame was complete.");

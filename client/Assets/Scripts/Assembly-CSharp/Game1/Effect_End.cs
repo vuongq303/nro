@@ -704,8 +704,8 @@ namespace Game1
 				return;
 			}
 			int viewStart = -g.getTranslateX();
-			int clipStart = Math.Max(viewStart, x);
-			int clipEnd = Math.Min(viewStart + GameCanvas.w, x + w);
+			int clipStart = System.Math.Max(viewStart, x);
+			int clipEnd = System.Math.Min(viewStart + GameCanvas.w, x + w);
 			if (clipStart >= clipEnd)
 			{
 				return;
@@ -1093,8 +1093,8 @@ namespace Game1
 				int tileStart = !hasCaps ? x : mirrored ? x + foot.frameWidth + tileWidth : x + head.frameWidth;
 				if (tileStart < clipEnd)
 				{
-					int firstTile = Math.Max(0, (clipStart - tileStart) / tileWidth);
-					int endTile = Math.Min(tileCount - 1, (clipEnd - 1 - tileStart) / tileWidth + 1);
+					int firstTile = System.Math.Max(0, (clipStart - tileStart) / tileWidth);
+					int endTile = System.Math.Min(tileCount - 1, (clipEnd - 1 - tileStart) / tileWidth + 1);
 					for (int tile = firstTile; tile < endTile; tile++)
 					{
 						body.drawFrame(frame, tileStart + tile * tileWidth, bodyY, transform, 0, g);

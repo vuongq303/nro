@@ -128,7 +128,7 @@ namespace Game1
 			int requiredLength = checked(posWrite + ltemp);
 			if (requiredLength > buffer.Length)
 			{
-				Array.Resize(ref buffer, Math.Max(requiredLength, Math.Max(1024, buffer.Length * 2)));
+				Array.Resize(ref buffer, System.Math.Max(requiredLength, System.Math.Max(1024, buffer.Length * 2)));
 			}
 		}
 

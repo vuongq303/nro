@@ -1,4 +1,3 @@
-using System;
 using System.Diagnostics;
 using System.Globalization;
 
@@ -53,7 +52,7 @@ namespace Game1
 
 		internal void applyServerCooldown(int remainingMs)
 		{
-			serverCooldownDuration = Math.Max(0, remainingMs);
+			serverCooldownDuration = System.Math.Max(0, remainingMs);
 			serverCooldownDeadline = Stopwatch.GetTimestamp() + serverCooldownDuration * Stopwatch.Frequency / 1000;
 			serverCooldownKnown = true;
 		}
@@ -65,7 +64,7 @@ namespace Game1
 				long remaining = serverCooldownDeadline - Stopwatch.GetTimestamp();
 				return remaining <= 0 ? 0 : 1 + (remaining - 1) * 1000 / Stopwatch.Frequency;
 			}
-			return lastUse <= 0 ? 0 : Math.Max(0, coolDown - Math.Max(0, mSystem.currentTimeMillis() - lastUse));
+			return lastUse <= 0 ? 0 : System.Math.Max(0, coolDown - System.Math.Max(0, mSystem.currentTimeMillis() - lastUse));
 		}
 
 		public int dx;
@@ -123,7 +122,7 @@ namespace Game1
 				{
 					g.setColor(876862);
 				}
-				long duration = serverCooldownKnown ? Math.Max(coolDown, serverCooldownDuration) : coolDown;
+				long duration = serverCooldownKnown ? System.Math.Max(coolDown, serverCooldownDuration) : coolDown;
 				int height = (int)((remaining * 20 + duration - 1) / duration);
 				g.fillRect(x - 10, y + 10 - height, 20, height);
 			}
@@ -149,7 +148,7 @@ namespace Game1
 				displayedCooldownTenths = tenths;
 				displayedCooldownZoom = mGraphics.zoomLevel;
 				cooldownLabel = formatCooldownLabel(tenths, font);
-				cooldownLabelWidth = Math.Min(24, font.getWidth(cooldownLabel) + 4);
+				cooldownLabelWidth = System.Math.Min(24, font.getWidth(cooldownLabel) + 4);
 			}
 
 			int textHeight = font.getHeight();

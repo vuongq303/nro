@@ -283,7 +283,7 @@ namespace Game1
 			{
 				return;
 			}
-			int partCount = Math.Min(frame.dx.Length, Math.Min(frame.dy.Length, frame.idImg.Length));
+			int partCount = System.Math.Min(frame.dx.Length, System.Math.Min(frame.dy.Length, frame.idImg.Length));
 			int offsetY = layer > 0 && layer < 4 ? GameCanvas.transY : 0;
 			for (int i = 0; i < partCount; i++)
 			{
