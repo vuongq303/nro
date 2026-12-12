@@ -12,6 +12,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
+import nro.models.consts.ConstMap;
 import nro.models.data.LocalManager;
 import nro.models.map.service.ChangeMapService;
 import nro.models.map.service.MapService;
@@ -32,6 +33,7 @@ public final class AiPlayerManager implements AutoCloseable {
     private static final int UPDATE_INTERVAL_MS = 50;
     private static final int DECISIONS_PER_TICK = 7;
     private static final int SAVE_SPACING_MS = 100;
+    private static final int[] VILLAGES = {ConstMap.LANG_ARU, ConstMap.LANG_MORI, ConstMap.LANG_KAKAROT};
     private static final String ROSTER_SQL = """
             SELECT ai.account_id, ai.profile, %s AS black_flag
             FROM ai_player_account AS ai
@@ -41,7 +43,8 @@ public final class AiPlayerManager implements AutoCloseable {
             ORDER BY ai.account_id
             LIMIT ?
             """;
-    private static final String BLACK_FLAG_ROSTER_SQL = ROSTER_SQL.formatted("COALESCE(flag.enabled, 0)",
+    private static final String BLACK_FLAG_ROSTER_SQL = ROSTER_SQL.formatted(
+            "IF(flag.applied_loadout_version IS NULL, 0, flag.enabled)",
             "LEFT JOIN ai_black_flag_account AS flag ON flag.account_id = ai.account_id");
     private static final String ORIGINAL_ROSTER_SQL = ROSTER_SQL.formatted("0", "");
 
@@ -126,7 +129,7 @@ public final class AiPlayerManager implements AutoCloseable {
             try {
                 enabled = readRoster(connection, BLACK_FLAG_ROSTER_SQL);
             } catch (SQLException error) {
-                if (!"42S02".equals(error.getSQLState())) {
+                if (!"42S02".equals(error.getSQLState()) && !"42S22".equals(error.getSQLState())) {
                     throw error;
                 }
                 try {
@@ -142,11 +145,16 @@ public final class AiPlayerManager implements AutoCloseable {
         for (Actor actor : actors.values()) {
             actor.enabled = enabled.containsKey(actor.accountId);
         }
-        enabled.forEach((id, entry) -> {
-            Actor actor = actors.computeIfAbsent(id, Actor::new);
+        int nextVillage = 0;
+        for (var row : enabled.entrySet()) {
+            RosterEntry entry = row.getValue();
+            Actor actor = actors.computeIfAbsent(row.getKey(), Actor::new);
             actor.profile = entry.profile() == null ? "adventurer" : entry.profile();
             actor.blackFlagEnabled = entry.blackFlag();
-        });
+            if (actor.blackFlagEnabled) {
+                actor.villageMap = VILLAGES[nextVillage++ % VILLAGES.length];
+            }
+        }
         actors.values().removeIf(actor -> !actor.enabled && actor.player == null);
         rotation = new ArrayList<>(actors.values());
         if (rotation.isEmpty() || cursor >= rotation.size()) {
@@ -272,10 +280,16 @@ public final class AiPlayerManager implements AutoCloseable {
             return;
         }
         actor.diedAt = 0;
+        if (actor.combat.advancePvpCast(now)) {
+            return;
+        }
+        if (actor.blackFlag != null) {
+            AiArenaDisciple.fuse(player);
+        }
         if (actor.combat.recover() || actor.combat.fightDuel()) {
             return;
         }
-        if (actor.blackFlag != null && actor.blackFlag.update(player, actor.combat, now)) {
+        if (actor.blackFlag != null && actor.blackFlag.update(player, actor.combat, now, actor.villageMap)) {
             return;
         }
         if (now >= actor.nextEquipmentAt) {
@@ -397,6 +411,7 @@ public final class AiPlayerManager implements AutoCloseable {
         final int accountId;
         boolean enabled = true;
         boolean blackFlagEnabled;
+        int villageMap;
         String profile;
         Player player;
         AiCombat combat;

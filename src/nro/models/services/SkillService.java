@@ -1,5 +1,7 @@
 package nro.models.services;
 
+import nro.models.Bot.AiCombat;
+import nro.models.Bot.AiPlayerSession;
 import nro.models.consts.ConstPlayer;
 import nro.models.boss.Broly.Broly;
 import nro.models.boss.Broly.SuperBroly;
@@ -204,7 +206,8 @@ public class SkillService {
                         if (player.newSkill.playersTaget.size() >= maxTargets) {
                             break;
                         }
-                        if (playerMap == null || playerMap.id == player.id
+                        if (playerMap == null || playerMap.id == player.id || playerMap.location == null
+                                || !canAffectVillageTarget(player, playerMap)
                                 || !inEditedRange(player, special, playerMap.location.x, playerMap.location.y)) {
                             continue;
                         }
@@ -254,7 +257,8 @@ public class SkillService {
                         if (remaining <= 0) {
                             break;
                         }
-                        if (playerMap == null || playerMap.id == player.id) {
+                        if (playerMap == null || playerMap.id == player.id || playerMap.location == null
+                                || !canAffectVillageTarget(player, playerMap)) {
                             continue;
                         }
                         if (player.newSkill.dir == -1 && player.location.x > playerMap.location.x && !playerMap.isDie()
@@ -675,6 +679,7 @@ public class SkillService {
                         }
                         if (pl != null && !player.equals(pl) && pl.nPoint != null && !pl.nPoint.khangTDHS) {
                             if (Util.getDistance(player, pl) <= radius
+                                    && canAffectVillageTarget(player, pl)
                                     && canAttackPlayer(player, pl)) {
                                 if (player.isPet && ((Pet) player).master.equals(pl)) {
                                     continue;
@@ -867,7 +872,8 @@ public class SkillService {
                     break;
                 }
                 if (player != target && target.zone == zone && target.location != null
-                        && canAttackPlayer(player, target) && Util.getDistance(player, target) <= radius) {
+                        && canAffectVillageTarget(player, target) && canAttackPlayer(player, target)
+                        && Util.getDistance(player, target) <= radius) {
                     long targetDamage = target.isBoss ? damage / (player.effectSkill.isMonkey ? 3 : 2) : damage;
                     target.injured(player, targetDamage, MapService.gI().isMapYardart(zone.map.mapId), false);
                     remaining--;
@@ -1373,6 +1379,15 @@ public class SkillService {
         }
 
         return canAttackPlayer2(p1, p2);
+    }
+
+    /** Area casts still respect a village AI's opponent boundaries when the effect lands. */
+    public static boolean canAffectVillageTarget(Player attacker, Player target) {
+        if (!(attacker.getSession() instanceof AiPlayerSession session) || !session.isVillagePvp()) {
+            return true;
+        }
+        Player owner = target instanceof Pet pet ? pet.master : target;
+        return owner == null || !owner.isPl() || AiCombat.canAttackInVillage(attacker, owner);
     }
 
     public boolean canAttackPlayer2(Player p1, Player p2) {

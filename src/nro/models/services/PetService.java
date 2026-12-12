@@ -24,6 +24,13 @@ public class PetService {
         return instance;
     }
 
+    public Pet ensureNormalPet(Player player) {
+        if (player.pet == null) {
+            createNewPet(player, false, false, false, false, player.gender);
+        }
+        return player.pet;
+    }
+
     public void createNormalPet(Player player, int gender, byte... limitPower) {
         new Thread(() -> {
             try {

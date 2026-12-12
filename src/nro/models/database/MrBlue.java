@@ -62,9 +62,10 @@ import nro.models.player.KOLProgressData;
 public class MrBlue {
 
     private static final long AI_RECONNECT_DELAY_MS = 60_000L;
+    private static final int AI_VILLAGE_LOADOUT_VERSION = 2;
     private static final String AI_CHARACTER_SQL = "SELECT * FROM player WHERE account_id = ? LIMIT 1";
     private static final String AI_BLACK_FLAG_CHARACTER_SQL = """
-            SELECT p.*, flag.applied_player_id
+            SELECT p.*, flag.applied_player_id, flag.applied_loadout_version
             FROM player p
             LEFT JOIN ai_black_flag_account flag ON flag.account_id = p.account_id AND flag.enabled = 1
             WHERE p.account_id = ? LIMIT 1
@@ -238,7 +239,9 @@ public class MrBlue {
 
     private static boolean hasAiLoadout(LocalResultSet character) throws Exception {
         return character.getObject("applied_player_id") instanceof Number applied
-                && applied.intValue() == character.getInt("id");
+                && applied.intValue() == character.getInt("id")
+                && character.getObject("applied_loadout_version") instanceof Number version
+                && version.intValue() >= AI_VILLAGE_LOADOUT_VERSION;
     }
 
     private static Player loadPlayableCharacter(LocalResultSet row, long createTime) throws Exception {

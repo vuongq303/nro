@@ -472,7 +472,8 @@ public class EffectSkillService {
                 int y = player.location.y;
                 boolean moveTargets = !MapService.gI().isMapBlackBallWar(player.zone.map.mapId);
                 for (Player playerMap : cast.playersTaget) {
-                    if (playerMap.zone != player.zone || playerMap.beforeDispose || playerMap.location == null || playerMap.isDie()) {
+                    if (playerMap.zone != player.zone || playerMap.beforeDispose || playerMap.location == null || playerMap.isDie()
+                            || !SkillService.canAffectVillageTarget(player, playerMap)) {
                         continue;
                     }
                     setIsBinh(player, playerMap, duration);

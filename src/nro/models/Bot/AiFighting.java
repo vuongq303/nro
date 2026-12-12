@@ -26,6 +26,7 @@ final class AiFighting {
 
     private final Player actor;
     private final AiCombat movement;
+    private final AiPvpTactics pvp;
     private Mob focusedMob;
     private boolean farmRequested;
     private long lastCombatAt;
@@ -38,6 +39,7 @@ final class AiFighting {
     AiFighting(Player actor, AiCombat movement) {
         this.actor = actor;
         this.movement = movement;
+        this.pvp = new AiPvpTactics(actor, movement);
     }
 
     boolean farm(int templateId) {
@@ -118,6 +120,11 @@ final class AiFighting {
     }
 
     boolean attack(Player target, Mob mob) {
+        long now = System.currentTimeMillis();
+        boolean flagFight = mob == null && movement.isBlackFlagEnabled() && AiBlackFlag.canFight(actor, target);
+        if (flagFight && pvp.advance(now)) {
+            return true;
+        }
         if (recover()) {
             return true;
         }
@@ -133,7 +140,11 @@ final class AiFighting {
         int dx = Math.abs(actor.location.x - x);
         int dy = Math.abs(actor.location.y - y);
         int hp = mob == null ? target.nPoint.hp : mob.point.gethp();
-        long now = System.currentTimeMillis();
+        if (flagFight && now >= nextAttackAt && pvp.act(target)) {
+            lastCombatAt = now;
+            nextAttackAt = now + ATTACK_INTERVAL_MS;
+            return true;
+        }
         long retaliation = mob == null ? Math.max(0, target.nPoint.dame) : estimatedRetaliation(mob, now);
         boolean exposed = dx * 1L * dx + dy * 1L * dy <= CLOSE_FIGHT_RANGE * CLOSE_FIGHT_RANGE;
         boolean endangered = hp > actor.nPoint.dame && actor.nPoint.hp * 4L <= actor.nPoint.hpMax
@@ -177,7 +188,7 @@ final class AiFighting {
             actor.playerSkill.skillSelect = previous;
         }
         if (endangered && !actor.effectSkill.isShielding && (selected == null || estimateDamage(selected) < hp)
-                && retreatFrom(x, y, mob != null)) {
+                && retreatFrom(x, y, mob != null || flagFight)) {
             return true;
         }
         if (affordableInRange) {
@@ -197,7 +208,7 @@ final class AiFighting {
             return true;
         }
         if (approach == null) {
-            if (exposed && retaliation * 2 >= actor.nPoint.hp && retreatFrom(x, y, mob != null)) {
+            if (exposed && retaliation * 2 >= actor.nPoint.hp && retreatFrom(x, y, mob != null || flagFight)) {
                 return true;
             }
             movement.stopMoving();
@@ -243,7 +254,7 @@ final class AiFighting {
         skipMobUntil = now + AVOID_STALLED_MOB_MS;
     }
 
-    private boolean retreatFrom(int x, int y, boolean fromMob) {
+    private boolean retreatFrom(int x, int y, boolean preferGround) {
         int direction = actor.location.x < x ? -1 : 1;
         int maxX = actor.zone.map.mapWidth - 1;
         if (actor.location.x + direction * 80 < 0 || actor.location.x + direction * 80 > maxX) {
@@ -254,7 +265,7 @@ final class AiFighting {
             return false;
         }
         int retreatY = Math.min(y, actor.location.y);
-        if (fromMob) {
+        if (preferGround) {
             int floor = actor.zone.map.findGroundY(retreatX, actor.location.y - 8);
             if (floor >= 0) {
                 retreatY = floor;
@@ -264,8 +275,9 @@ final class AiFighting {
     }
 
     boolean recover() {
+        boolean flagFight = movement.isBlackFlagEnabled() && actor.cFlag == 8;
         if (actor.effectSkill.isCharging) {
-            if (actor.pvp != null || unsafeToCharge(actor.zone)) {
+            if (actor.pvp != null || unsafeToCharge(actor.zone) || flagFight && pvp.nearOpponent()) {
                 EffectSkillService.gI().stopCharge(actor);
                 return false;
             }
@@ -277,8 +289,20 @@ final class AiFighting {
         if (tryEatPea()) {
             return true;
         }
+        if (flagFight && pvp.nearOpponent()) {
+            return false;
+        }
+        long now = System.currentTimeMillis();
+        if (flagFight && now >= nextAttackAt && pvp.tryHeal()) {
+            nextAttackAt = now + ATTACK_INTERVAL_MS;
+            return true;
+        }
         return actor.pvp == null && !MapService.gI().isHome(actor.zone.map.mapId)
                 && !inCloseFight() && !unsafeToCharge(actor.zone) && trySelfSkill(Skill.TAI_TAO_NANG_LUONG);
+    }
+
+    boolean advancePvpCast(long now) {
+        return pvp.advance(now);
     }
 
     private boolean tryEatPea() {

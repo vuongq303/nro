@@ -1,9 +1,7 @@
 package nro.models.Bot;
 
-import java.util.concurrent.ThreadLocalRandom;
 import nro.models.consts.ConstMap;
 import nro.models.consts.ConstPlayer;
-import nro.models.consts.ConstTask;
 import nro.models.map.Map;
 import nro.models.map.Zone;
 import nro.models.map.service.ChangeMapService;
@@ -11,10 +9,9 @@ import nro.models.map.service.MapService;
 import nro.models.player.Player;
 import nro.models.services.Service;
 import nro.models.services.SkillService;
-import nro.models.services.TaskService;
 import nro.models.utils.Util;
 
-/** Optional public flag PvP behavior for an account-backed AI actor. */
+/** Optional public flag PvP behavior in a starting village for an account-backed AI actor. */
 final class AiBlackFlag {
 
     private static final int BLACK_FLAG = 8;
@@ -22,16 +19,18 @@ final class AiBlackFlag {
     private static final int FLAG_COOLDOWN_MS = 60_000;
     private static final int ENTRY_GRACE_MS = 5_000;
     private static final int REVIVE_GRACE_MS = 8_000;
+    private static final int STAGE_RETRY_MS = 8_000;
+    private static final int ZONE_CHECK_MS = 20_000;
     private static final int SPAWN_EDGE = 88;
-    private static final int WAYPOINT_CLEARANCE = 60;
+    private static final int PROTECTED_DISTANCE = 60;
     private static final int PATROL_RANGE = 22;
+    private static final int PATROL_LIMIT_MS = 12_000;
     private static final int SEARCH_RANGE = 400;
     private static final int CHASE_STALL_MS = 7_000;
     private static final int RETRY_AFTER_STALL_MS = 8_000;
-    private static final int TRIP_LIMIT_MS = 40_000;
-    private static final int[] ENTRY_MAPS = {
-        ConstMap.DOI_HOA_CUC, ConstMap.DOI_NAM_TIM, ConstMap.DOI_HOANG
-    };
+    private static final Arena ARU = new Arena(670, 870, 432);
+    private static final Arena MOORI = new Arena(930, 1140, 432);
+    private static final Arena KAKAROT = new Arena(665, 870, 408);
 
     private Player target;
     private Player stalledTarget;
@@ -39,66 +38,82 @@ final class AiBlackFlag {
     private int targetDistance;
     private int targetHp;
     private long lastProgressAt;
-    private boolean raisedFlag;
-    private Zone patrolZone;
+    private int flagToRestore = -1;
+    private Zone arenaZone;
     private Map.Position patrolPoint;
-    private int currentMap = -1;
-    private int previousMap = -1;
-    private int destination = -1;
-    private long tripDeadline;
-    private long nextMapChoiceAt;
-    private long nextZoneChoiceAt;
+    private int patrolStep;
+    private long nextPatrolAt;
+    private long patrolUntil;
+    private long nextStageAt;
+    private long nextZoneCheckAt;
+    private int assignedVillage = -1;
 
-    boolean update(Player actor, AiCombat combat, long now) {
+    boolean update(Player actor, AiCombat combat, long now, int villageMapId) {
         if (!(actor.getSession() instanceof AiPlayerSession) || !ordinaryPlayer(actor)) {
             return false;
         }
-        Map map = actor.zone.map;
-        rememberMap(map, now);
-        if (!isCombatMap(map)) {
-            return enterCombatMap(actor, combat, now);
+        Arena arena = arenaFor(villageMapId);
+        if (arena == null) {
+            return false;
+        }
+        if (assignedVillage != villageMapId) {
+            assignedVillage = villageMapId;
+            arenaZone = null;
+            nextStageAt = 0;
+        }
+        if (actor.zone != arenaZone) {
+            arenaZone = actor.zone;
+            target = null;
+            stalledTarget = null;
+            patrolPoint = null;
+            nextPatrolAt = now;
+            nextZoneCheckAt = now + ZONE_CHECK_MS;
+        }
+        if (actor.zone.map.mapId != villageMapId || !isCombatMap(actor.zone.map)) {
+            combat.stopMoving();
+            if (now >= nextStageAt) {
+                nextStageAt = now + STAGE_RETRY_MS;
+                stageAtVillage(actor, villageMapId, arena);
+            }
+            // The event remains the active goal while its assigned village is full.
+            return true;
         }
         if (actor.cFlag != BLACK_FLAG && now - actor.idMark.getLastTimeChangeFlag() >= FLAG_COOLDOWN_MS) {
+            int previousFlag = actor.cFlag;
             Service.gI().chooseFlag(actor, BLACK_FLAG);
-            raisedFlag |= actor.cFlag == BLACK_FLAG;
+            if (actor.cFlag == BLACK_FLAG && flagToRestore < 0) {
+                flagToRestore = previousFlag;
+            }
         }
         if (actor.cFlag == BLACK_FLAG && pursue(actor, combat, now)) {
             return true;
         }
-        if (destination >= 0 && travel(combat, now)) {
-            return true;
-        }
-        if (now >= nextMapChoiceAt) {
-            nextMapChoiceAt = now + delay(28_000, 52_000);
-            if (planNeighbor(actor, map, now) && travel(combat, now)) {
+        if (actor.cFlag == BLACK_FLAG && now >= nextZoneCheckAt) {
+            nextZoneCheckAt = now + ZONE_CHECK_MS;
+            if (visitActiveZone(actor, combat)) {
                 return true;
             }
         }
-        if (actor.cFlag == BLACK_FLAG && now >= nextZoneChoiceAt) {
-            nextZoneChoiceAt = now + delay(18_000, 31_000);
-            if (visitActiveZone(actor, now)) {
-                return true;
-            }
-        }
-        // Early characters still need their native quest chain to open the rest of the patrol routes.
-        return TaskService.gI().getIdTask(actor) >= ConstTask.TASK_7_0 && patrol(actor, combat);
+        patrol(actor, combat, now, arena);
+        return true;
     }
 
     void disable(Player actor) {
-        if (raisedFlag && actor.getSession() instanceof AiPlayerSession && actor.cFlag == BLACK_FLAG && actor.zone != null
-                && actor.idMark != null && !actor.beforeDispose) {
-            Service.gI().changeFlag(actor, 0);
+        if (flagToRestore >= 0 && actor.getSession() instanceof AiPlayerSession && actor.cFlag == BLACK_FLAG
+                && actor.zone != null && actor.idMark != null && !actor.beforeDispose) {
+            Service.gI().changeFlag(actor, flagToRestore);
         }
-        raisedFlag = false;
+        flagToRestore = -1;
         target = null;
         stalledTarget = null;
-        patrolZone = null;
+        arenaZone = null;
         patrolPoint = null;
-        currentMap = -1;
-        previousMap = -1;
-        destination = -1;
-        nextMapChoiceAt = 0;
-        nextZoneChoiceAt = 0;
+        patrolStep = 0;
+        nextPatrolAt = 0;
+        patrolUntil = 0;
+        nextStageAt = 0;
+        nextZoneCheckAt = 0;
+        assignedVillage = -1;
     }
 
     static boolean canFight(Player actor, Player opponent) {
@@ -106,18 +121,20 @@ final class AiBlackFlag {
     }
 
     private static boolean canFight(Player actor, Player opponent, long now) {
-        if (actor == null || !(actor.getSession() instanceof AiPlayerSession) || actor.cFlag != BLACK_FLAG
-                || !ordinaryPlayer(actor) || !isCombatMap(actor.zone.map) || !awayFromSpawn(actor, now)
-                || !eligibleOpponent(actor, opponent, actor.zone, now)) {
-            return false;
-        }
-        return SkillService.gI().canAttackPlayer(actor, opponent);
+        return actor != null && actor.getSession() instanceof AiPlayerSession && actor.cFlag == BLACK_FLAG
+                && ordinaryPlayer(actor) && isCombatMap(actor.zone.map) && awayFromSpawn(actor, now)
+                && eligibleOpponent(actor, opponent, actor.zone, now)
+                && SkillService.gI().canAttackPlayer(actor, opponent);
     }
 
     private boolean pursue(Player actor, AiCombat combat, long now) {
         if (!canFight(actor, target, now) || Util.getDistance(actor, target) > SEARCH_RANGE) {
+            Player previous = target;
             target = nearestOpponent(actor, now);
             if (target == null) {
+                if (previous != null) {
+                    combat.stopMoving();
+                }
                 return false;
             }
             targetDistance = Util.getDistance(actor, target);
@@ -136,6 +153,7 @@ final class AiBlackFlag {
         stalledTarget = target;
         skipUntil = now + RETRY_AFTER_STALL_MS;
         target = null;
+        combat.stopMoving();
         return false;
     }
 
@@ -159,9 +177,12 @@ final class AiBlackFlag {
     }
 
     private static boolean eligibleOpponent(Player actor, Player other, Zone zone, long now) {
-        return other != actor && ordinaryPlayer(other) && other.zone == zone
-                && (other.cFlag >= 1 && other.cFlag <= BLACK_FLAG || other.cFlag == BLUE_FLAG)
-                && awayFromSpawn(other, now);
+        return other != actor && flagParticipant(other, zone) && awayFromSpawn(other, now);
+    }
+
+    private static boolean flagParticipant(Player actor, Zone zone) {
+        return ordinaryPlayer(actor) && actor.zone == zone
+                && (actor.cFlag >= 1 && actor.cFlag <= BLACK_FLAG || actor.cFlag == BLUE_FLAG);
     }
 
     private static boolean ordinaryPlayer(Player actor) {
@@ -181,13 +202,13 @@ final class AiBlackFlag {
             return false;
         }
         for (var waypoint : map.wayPoints) {
-            if (x >= waypoint.minX - WAYPOINT_CLEARANCE && x <= waypoint.maxX + WAYPOINT_CLEARANCE
-                    && y >= waypoint.minY - WAYPOINT_CLEARANCE && y <= waypoint.maxY + WAYPOINT_CLEARANCE) {
+            if (x >= waypoint.minX - PROTECTED_DISTANCE && x <= waypoint.maxX + PROTECTED_DISTANCE
+                    && y >= waypoint.minY - PROTECTED_DISTANCE && y <= waypoint.maxY + PROTECTED_DISTANCE) {
                 return false;
             }
         }
         for (var npc : map.npcs) {
-            if (npc != null && Util.getDistance(x, y, npc.cx, npc.cy) <= WAYPOINT_CLEARANCE) {
+            if (npc != null && Util.getDistance(x, y, npc.cx, npc.cy) <= PROTECTED_DISTANCE) {
                 return false;
             }
         }
@@ -195,126 +216,112 @@ final class AiBlackFlag {
     }
 
     private static boolean isCombatMap(Map map) {
-        if (map.type != ConstMap.MAP_NORMAL) {
-            return false;
-        }
-        int id = map.mapId;
-        return id >= ConstMap.DOI_HOA_CUC && id <= ConstMap.DONG_KARIN
-                || id >= ConstMap.DOI_NAM_TIM && id <= ConstMap.DAO_GURU
-                || id >= ConstMap.DOI_HOANG && id <= ConstMap.VACH_NUI_DEN
-                || id >= ConstMap.RUNG_BAMBOO && id <= ConstMap.BO_VUC_DEN;
+        return map != null && map.type == ConstMap.MAP_NORMAL && arenaFor(map.mapId) != null;
     }
 
-    private void rememberMap(Map map, long now) {
-        if (currentMap != map.mapId) {
-            previousMap = currentMap;
-            currentMap = map.mapId;
-            nextMapChoiceAt = isCombatMap(map) ? now + delay(28_000, 52_000) : now;
-            nextZoneChoiceAt = now + delay(8_000, 18_000);
-            if (destination == currentMap) {
-                destination = -1;
-            }
+    private static Arena arenaFor(int mapId) {
+        return switch (mapId) {
+            case ConstMap.LANG_ARU -> ARU;
+            case ConstMap.LANG_MORI -> MOORI;
+            case ConstMap.LANG_KAKAROT -> KAKAROT;
+            default -> null;
+        };
+    }
+
+    private static void stageAtVillage(Player actor, int villageMapId, Arena arena) {
+        Map map = MapService.gI().getMapById(villageMapId);
+        if (!isCombatMap(map)) {
+            return;
+        }
+        Zone zone = selectZone(map, null);
+        if (zone == null) {
+            return;
+        }
+        Map.Position arrival = arenaPoint(map, arena, zone.getNumOfPlayers());
+        if (arrival != null) {
+            // All three races can join this opted-in event even before unlocking the spaceport.
+            // The regular map transfer still checks admission and reserves a real zone slot.
+            ChangeMapService.gI().changeMap(actor, zone, arrival.x(), arrival.y());
         }
     }
 
-    private boolean enterCombatMap(Player actor, AiCombat combat, long now) {
-        int mapPlanet = actor.zone.map.planetId;
-        int planet = mapPlanet >= 0 && mapPlanet < ENTRY_MAPS.length ? mapPlanet : actor.gender;
-        if (planet < 0 || planet >= ENTRY_MAPS.length) {
-            return false;
-        }
-        if (destination < 0 && now >= nextMapChoiceAt) {
-            destination = ENTRY_MAPS[planet];
-            tripDeadline = now + TRIP_LIMIT_MS;
-        }
-        return destination >= 0 && travel(combat, now);
-    }
-
-    private boolean planNeighbor(Player actor, Map map, long now) {
-        int chosen = -1;
-        int neighbors = 0;
-        int back = -1;
-        for (var exit : map.wayPoints) {
-            var next = MapService.gI().getMapById(exit.goMap);
-            if (next == null || !isCombatMap(next) || next == map || !joinable(actor, next)) {
-                continue;
-            }
-            if (next.mapId == previousMap) {
-                back = next.mapId;
-            } else if (ThreadLocalRandom.current().nextInt(++neighbors) == 0) {
-                chosen = next.mapId;
-            }
-        }
-        destination = chosen >= 0 ? chosen : back;
-        tripDeadline = now + TRIP_LIMIT_MS;
-        return destination >= 0;
-    }
-
-    private static boolean joinable(Player actor, Map map) {
+    private static Zone selectZone(Map map, Zone excluded) {
+        Zone best = null;
+        int bestParticipants = -1;
+        int bestResidents = -1;
         for (Zone zone : map.zones) {
-            if (!zone.isFullPlayer() && ChangeMapService.gI().checkMapCanJoin(actor, zone) == zone) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private boolean travel(AiCombat combat, long now) {
-        if (now < tripDeadline && combat.travelTo(destination)) {
-            return true;
-        }
-        destination = -1;
-        nextMapChoiceAt = now + delay(4_000, 7_000);
-        return false;
-    }
-
-    private boolean visitActiveZone(Player actor, long now) {
-        Zone current = actor.zone;
-        Zone selected = null;
-        int candidates = 0;
-        for (Zone zone : current.map.zones) {
-            if (zone == current || zone.isFullPlayer() || !zone.getPlayers().stream()
-                    .anyMatch(other -> eligibleOpponent(actor, other, zone, now))) {
+            if (zone == excluded || zone.isFullPlayer()) {
                 continue;
             }
-            if (ThreadLocalRandom.current().nextInt(++candidates) == 0) {
-                selected = zone;
+            int participants = countParticipants(zone);
+            int residents = zone.getNumOfPlayers();
+            if (best == null || participants > bestParticipants || participants == bestParticipants
+                    && (residents > bestResidents || residents == bestResidents && zone.zoneId < best.zoneId)) {
+                best = zone;
+                bestParticipants = participants;
+                bestResidents = residents;
             }
         }
-        if (selected != null) {
-            ChangeMapService.gI().changeZone(actor, selected.zoneId);
+        return best;
+    }
+
+    private static int countParticipants(Zone zone) {
+        int count = 0;
+        for (Player actor : zone.getPlayers()) {
+            if (flagParticipant(actor, zone)) {
+                count++;
+            }
         }
+        return count;
+    }
+
+    private static boolean visitActiveZone(Player actor, AiCombat combat) {
+        Zone current = actor.zone;
+        if (countParticipants(current) > 1) {
+            return false;
+        }
+        Zone selected = selectZone(current.map, current);
+        if (selected == null || countParticipants(selected) == 0) {
+            return false;
+        }
+        combat.stopMoving();
+        ChangeMapService.gI().changeZone(actor, selected.zoneId);
         return actor.zone != current;
     }
 
-    private boolean patrol(Player actor, AiCombat combat) {
-        Zone zone = actor.zone;
-        Map map = zone.map;
-        if (patrolZone != zone || patrolPoint == null
-                || Util.getDistance(actor.location.x, actor.location.y, patrolPoint.x(), patrolPoint.y()) <= PATROL_RANGE) {
-            patrolZone = zone;
-            patrolPoint = findPatrolPoint(actor, map);
+    private void patrol(Player actor, AiCombat combat, long now, Arena arena) {
+        if (patrolPoint == null && now >= nextPatrolAt) {
+            patrolPoint = arenaPoint(actor.zone.map, arena, actor.id + patrolStep++);
+            patrolUntil = now + PATROL_LIMIT_MS;
         }
-        if (patrolPoint != null && combat.moveTo(patrolPoint.x(), patrolPoint.y(), PATROL_RANGE)) {
-            return true;
+        if (patrolPoint != null) {
+            if (now >= patrolUntil) {
+                combat.stopMoving();
+            } else if (combat.moveTo(patrolPoint.x(), patrolPoint.y(), PATROL_RANGE)) {
+                return;
+            }
         }
         patrolPoint = null;
-        return false;
+        if (now >= nextPatrolAt) {
+            nextPatrolAt = now + 3_000;
+        }
     }
 
-    private static Map.Position findPatrolPoint(Player actor, Map map) {
-        for (int attempt = 0; attempt < 6; attempt++) {
-            int offset = delay(100, 260) * (ThreadLocalRandom.current().nextBoolean() ? 1 : -1);
-            int x = Math.max(SPAWN_EDGE, Math.min(map.mapWidth - SPAWN_EDGE - 1, actor.location.x + offset));
-            int y = map.findGroundY(x, actor.location.y - 60);
-            if (y >= 0 && Math.abs(x - actor.location.x) >= 65 && isOpenPosition(map, x, y)) {
-                return new Map.Position(x, y);
+    private static Map.Position arenaPoint(Map map, Arena arena, long ordinal) {
+        int span = arena.right() - arena.left() + 1;
+        int offset = Math.floorMod(ordinal * 37, span);
+        for (int step = 0; step < span; step++) {
+            int x = arena.left() + (offset + step) % span;
+            if (x >= map.mapWidth) {
+                continue;
+            }
+            Map.Position point = map.groundPosition(x, arena.groundY());
+            if (point.x() == x && isOpenPosition(map, point.x(), point.y())) {
+                return point;
             }
         }
         return null;
     }
 
-    private static int delay(int min, int max) {
-        return ThreadLocalRandom.current().nextInt(min, max + 1);
-    }
+    private record Arena(int left, int right, int groundY) {}
 }

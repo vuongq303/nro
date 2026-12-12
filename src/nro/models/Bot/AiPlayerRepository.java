@@ -29,12 +29,17 @@ public final class AiPlayerRepository {
                 player = MrBlue.loadAiPlayer(session, blackFlag);
                 if (player != null && player.zone != null && client.getPlayer(player.id) == null
                         && client.getPlayer(player.name) == null) {
+                    boolean updatedDisciple = blackFlag && AiArenaDisciple.prepare(player);
                     player.setClothes.setup();
                     if (player.pet != null) {
                         player.pet.setClothes.setup();
                     }
                     session.join(player);
+                    session.setVillagePvp(blackFlag);
                     ChangeMapService.gI().finishLoadMap(player);
+                    if (blackFlag && (AiArenaDisciple.fuse(player) || updatedDisciple)) {
+                        save(player);
+                    }
                     return player;
                 }
             } catch (Exception e) {

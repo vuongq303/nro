@@ -1,6 +1,7 @@
 package nro.models.database;
 
 import nro.models.Bot.AiPlayerSession;
+import nro.models.consts.ConstPlayer;
 import nro.models.data.LocalManager;
 import nro.models.data.LocalResultSet;
 import nro.models.item.Item;
@@ -459,8 +460,9 @@ public class PlayerDAO {
         info.add(pet.gender);
         info.add(pet.name);
         info.add(player.fusion.typeFusion);
-        int timeLeftFusion = (int) (Fusion.TIME_FUSION - (System.currentTimeMillis() - player.fusion.lastTimeFusion));
-        info.add(Math.max(0, timeLeftFusion));
+        long timeLeftFusion = player.fusion.typeFusion == ConstPlayer.LUONG_LONG_NHAT_THE
+                ? Math.max(0, Fusion.TIME_FUSION - Math.max(0, System.currentTimeMillis() - player.fusion.lastTimeFusion)) : 0;
+        info.add(timeLeftFusion);
         info.add(pet.status);
 
         JSONArray points = basePoints(pet.nPoint);

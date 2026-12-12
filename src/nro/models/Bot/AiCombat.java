@@ -110,10 +110,21 @@ public final class AiCombat {
 
     void setBlackFlagEnabled(boolean enabled) {
         blackFlagEnabled = enabled;
+        if (actor.getSession() instanceof AiPlayerSession session) {
+            session.setVillagePvp(enabled);
+        }
     }
 
     boolean isBlackFlagEnabled() {
         return blackFlagEnabled;
+    }
+
+    boolean advancePvpCast(long now) {
+        return fighting.advancePvpCast(now);
+    }
+
+    public static boolean canAttackInVillage(Player actor, Player target) {
+        return AiBlackFlag.canFight(actor, target);
     }
 
     public boolean duel(AiCombat other) {
