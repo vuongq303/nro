@@ -29,7 +29,9 @@ public final class AiPlayerManager implements AutoCloseable {
     private static final long ROSTER_REFRESH_MS = 15_000;
     private static final long LOGIN_SPACING_MS = 300;
     private static final long TAKEOVER_GRACE_MS = 60_000;
-    private static final int ACTORS_PER_TICK = 14;
+    private static final int UPDATE_INTERVAL_MS = 50;
+    private static final int DECISIONS_PER_TICK = 7;
+    private static final int SAVE_SPACING_MS = 100;
     private static final String ROSTER_SQL = """
             SELECT ai.account_id, ai.profile
             FROM ai_player_account AS ai
@@ -48,6 +50,7 @@ public final class AiPlayerManager implements AutoCloseable {
     private int cursor;
     private long nextRefreshAt;
     private long nextLoginAt;
+    private long nextSaveSlotAt;
     private boolean closed;
 
     private AiPlayerManager(int capacity) {
@@ -57,7 +60,7 @@ public final class AiPlayerManager implements AutoCloseable {
             thread.setDaemon(true);
             return thread;
         });
-        worker.scheduleWithFixedDelay(this::tick, 1_000, 100, TimeUnit.MILLISECONDS);
+        worker.scheduleWithFixedDelay(this::tick, 1_000, UPDATE_INTERVAL_MS, TimeUnit.MILLISECONDS);
     }
 
     public static AiPlayerManager start(int capacity) {
@@ -77,8 +80,9 @@ public final class AiPlayerManager implements AutoCloseable {
                 nextRefreshAt = now + ROSTER_REFRESH_MS;
                 refreshRoster();
             }
-            boolean saveAvailable = true;
-            int work = Math.min(rotation.size(), ACTORS_PER_TICK);
+            advanceMovements(now);
+            boolean saveAvailable = now >= nextSaveSlotAt;
+            int work = Math.min(rotation.size(), DECISIONS_PER_TICK);
             for (int i = 0; i < work; i++) {
                 Actor actor = rotation.get(cursor);
                 cursor = (cursor + 1) % rotation.size();
@@ -86,6 +90,27 @@ public final class AiPlayerManager implements AutoCloseable {
             }
         } catch (Exception e) {
             Logger.logException(AiPlayerManager.class, e);
+        }
+    }
+
+    private void advanceMovements(long now) {
+        for (Actor actor : rotation) {
+            AiCombat combat = actor.combat;
+            if (!actor.enabled || combat == null || !combat.hasMovement()) {
+                continue;
+            }
+            synchronized (Client.PLAYER_STATE_LOCK) {
+                try {
+                    if (Client.gI().getPlayerByUser(actor.accountId) == actor.player) {
+                        combat.advanceMovement(now);
+                    } else {
+                        combat.stopMoving();
+                    }
+                } catch (RuntimeException e) {
+                    combat.stopMoving();
+                    Logger.logException(AiPlayerManager.class, e);
+                }
+            }
         }
     }
 
@@ -145,14 +170,23 @@ public final class AiPlayerManager implements AutoCloseable {
                 }
                 if (saveAvailable && now >= actor.nextSaveAt) {
                     actor.nextSaveAt = now + delay(50_000, 75_000);
-                    AiPlayerRepository.save(actor.player);
+                    nextSaveSlotAt = now + SAVE_SPACING_MS;
                     saveAvailable = false;
+                    AiPlayerRepository.save(actor.player);
                 }
                 if (now >= actor.nextActionAt) {
                     actor.nextActionAt = now + delay(450, 1_100);
-                    play(actor, now);
+                    actor.combat.beginDecision();
+                    try {
+                        play(actor, now);
+                    } finally {
+                        actor.combat.finishDecision();
+                    }
                 }
             } catch (Exception e) {
+                if (actor.combat != null) {
+                    actor.combat.stopMoving();
+                }
                 actor.nextActionAt = now + 10_000;
                 Logger.logException(AiPlayerManager.class, e);
             }
@@ -183,8 +217,11 @@ public final class AiPlayerManager implements AutoCloseable {
         actor.nextActionAt = now + delay(500, 3_000);
         actor.nextSaveAt = now + delay(25_000, 75_000);
         actor.nextEquipmentAt = now + delay(3_000, 15_000);
+        actor.nextTrainingAt = now + delay(6_000, 12_000);
         actor.nextSocialAt = now + delay(10_000, 35_000);
         actor.nextDuelAt = now + delay(45_000, 150_000);
+        actor.nextFarmAt = now + delay(15_000, 30_000);
+        actor.farmUntil = 0;
     }
 
     private void play(Actor actor, long now) {
@@ -210,7 +247,13 @@ public final class AiPlayerManager implements AutoCloseable {
                     && !MapService.gI().isMapOffline(player.zone.map.mapId)) {
                 player.pet.changeStatus(Pet.ATTACK);
             }
-            if (inventory.equip(player, actor.profile) || actor.progression.train(player, actor.combat) != null) {
+            if (inventory.equip(player, actor.profile)) {
+                return;
+            }
+        }
+        if (now >= actor.nextTrainingAt) {
+            actor.nextTrainingAt = now + delay(5_000, 11_000);
+            if (actor.progression.train(player, actor.combat, actor.profile) != null) {
                 return;
             }
         }
@@ -238,14 +281,24 @@ public final class AiPlayerManager implements AutoCloseable {
         if (!starter && "support".equals(actor.profile) && clans.task(player, actor.combat)) {
             return;
         }
-        boolean prioritizeMain = starter || !"farmer".equals(actor.profile) || ThreadLocalRandom.current().nextInt(3) != 0;
-        if (prioritizeMain && actor.progression.main(player, actor.combat) != null) {
+        if (!starter && "farmer".equals(actor.profile) && farmSession(actor, now) && actor.combat.farm()) {
+            return;
+        }
+        if (actor.progression.main(player, actor.combat) != null) {
             return;
         }
         if (!starter && actor.progression.daily(player, actor.combat) != null) {
             return;
         }
         actor.combat.farm();
+    }
+
+    private boolean farmSession(Actor actor, long now) {
+        if (now >= actor.nextFarmAt) {
+            actor.farmUntil = now + delay(12_000, 25_000);
+            actor.nextFarmAt = actor.farmUntil + delay(35_000, 70_000);
+        }
+        return now < actor.farmUntil;
     }
 
     private boolean tryDuel(Actor actor, long now) {
@@ -313,8 +366,11 @@ public final class AiPlayerManager implements AutoCloseable {
         long nextActionAt;
         long nextSaveAt;
         long nextEquipmentAt;
+        long nextTrainingAt;
         long nextSocialAt;
         long nextDuelAt;
+        long nextFarmAt;
+        long farmUntil;
         long diedAt;
 
         Actor(int accountId) {

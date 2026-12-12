@@ -2004,61 +2004,71 @@ public class NPoint {
     }
 
     public void increasePoint(byte type, short point, Player recipient) {
-        if (point <= 0 || point > 1000) {
-            return;
+        increasePoint(type, point, recipient, 0);
+    }
+
+    public boolean increasePoint(byte type, short point, Player recipient, long minimumRemainingPotential) {
+        if (point <= 0 || point > 1000 || minimumRemainingPotential < 0) {
+            return false;
         }
-        long requested;
-        long limit;
-        switch (type) {
-            case 0 -> {
-                requested = (long) hpg + point * 20;
-                limit = getHpMpLimit();
+        synchronized (this) {
+            long requested;
+            long limit;
+            switch (type) {
+                case 0 -> {
+                    requested = (long) hpg + point * 20;
+                    limit = getHpMpLimit();
+                }
+                case 1 -> {
+                    requested = (long) mpg + point * 20;
+                    limit = getHpMpLimit();
+                }
+                case 2 -> {
+                    requested = (long) dameg + point;
+                    limit = getDameLimit();
+                }
+                case 3 -> {
+                    requested = (long) defg + point;
+                    limit = getDefLimit();
+                }
+                case 4 -> {
+                    requested = (long) critg + point;
+                    limit = getCritLimit();
+                }
+                default -> {
+                    return false;
+                }
             }
-            case 1 -> {
-                requested = (long) mpg + point * 20;
-                limit = getHpMpLimit();
+            if (requested > limit) {
+                sendUpgradeNotice(recipient, "Vui lòng mở giới hạn sức mạnh");
+                return false;
             }
-            case 2 -> {
-                requested = (long) dameg + point;
-                limit = getDameLimit();
+            long cost = switch (type) {
+                case 0 -> point * (2L * (hpg + 1000L) + point * 20L - 20) / 2;
+                case 1 -> point * (2L * (mpg + 1000L) + point * 20L - 20) / 2;
+                case 2 -> point * (2L * dameg + point - 1) / 2 * 100;
+                case 3 -> point * (2L * (defg + 5L) + point - 1) / 2 * 100_000;
+                default -> criticalUpgradeCost(critg, (int) requested);
+            };
+            if (cost < 0 || tiemNang < cost || tiemNang - cost < minimumRemainingPotential) {
+                sendUpgradeNotice(recipient, "Bạn không đủ tiềm năng");
+                return false;
             }
-            case 3 -> {
-                requested = (long) defg + point;
-                limit = getDefLimit();
-            }
-            case 4 -> {
-                requested = (long) critg + point;
-                limit = getCritLimit();
-            }
-            default -> {
-                return;
+            tiemNang -= cost;
+            switch (type) {
+                case 0 -> hpg = (int) requested;
+                case 1 -> mpg = (int) requested;
+                case 2 -> dameg = (int) requested;
+                case 3 -> defg = (int) requested;
+                case 4 -> critg = (int) requested;
             }
         }
-        if (requested > limit) {
-            sendUpgradeNotice(recipient, "Vui lòng mở giới hạn sức mạnh");
-            return;
-        }
-        long cost = switch (type) {
-            case 0 -> point * (2L * (hpg + 1000L) + point * 20L - 20) / 2;
-            case 1 -> point * (2L * (mpg + 1000L) + point * 20L - 20) / 2;
-            case 2 -> point * (2L * dameg + point - 1) / 2 * 100;
-            case 3 -> point * (2L * (defg + 5L) + point - 1) / 2 * 100_000;
-            default -> criticalUpgradeCost(critg, (int) requested);
-        };
-        if (!doUseTiemNang(cost, recipient)) {
-            return;
-        }
-        switch (type) {
-            case 0 -> hpg = (int) requested;
-            case 1 -> mpg = (int) requested;
-            case 2 -> dameg = (int) requested;
-            case 3 -> defg = (int) requested;
-            case 4 -> critg = (int) requested;
-        }
+        TaskService.gI().checkDoneTaskUseTiemNang(player);
         if (type == 2) {
             TaskService.gI().checkDoneTaskNangCS(player);
         }
         Service.gI().point(player);
+        return true;
     }
 
     private static long criticalUpgradeCost(int firstLevel, int targetLevel) {
@@ -2068,16 +2078,6 @@ public class NPoint {
             cost += CRITICAL_UPGRADE_COSTS[level];
         }
         return cost;
-    }
-
-    private boolean doUseTiemNang(long cost, Player recipient) {
-        if (cost < 0 || tiemNang < cost) {
-            sendUpgradeNotice(recipient, "Bạn không đủ tiềm năng");
-            return false;
-        }
-        tiemNang -= cost;
-        TaskService.gI().checkDoneTaskUseTiemNang(player);
-        return true;
     }
 
     private static void sendUpgradeNotice(Player recipient, String message) {

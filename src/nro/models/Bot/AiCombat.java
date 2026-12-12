@@ -9,7 +9,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import nro.models.consts.ConstMap;
-import nro.models.consts.ConstMob;
 import nro.models.consts.ConstPlayer;
 import nro.models.item.Item;
 import nro.models.map.ItemMap;
@@ -22,15 +21,11 @@ import nro.models.map.service.MapService;
 import nro.models.matches.LuyenTap;
 import nro.models.matches.PVP;
 import nro.models.matches.TYPE_LOSE_PVP;
-import nro.models.mob.Mob;
 import nro.models.player.Inventory;
 import nro.models.player.Player;
 import nro.models.services.InventoryService;
 import nro.models.services.ItemService;
-import nro.models.services.PlayerService;
 import nro.models.services.SkillService;
-import nro.models.services_func.UseItem;
-import nro.models.skill.Skill;
 import nro.models.utils.Util;
 
 /** Native actions chosen by the AI player scheduler. */
@@ -42,15 +37,13 @@ public final class AiCombat {
     private static final int PICKUP_COOLDOWN_MS = 1_000;
     private static final int PICKUP_RETRY_MS = 4_000;
     private static final int MAX_RECENT_PICKUPS = 12;
-    private static final int MOVE_INTERVAL_MS = 170;
-    private static final int ATTACK_INTERVAL_MS = 300;
     private static final int DUEL_DURATION_MS = 90_000;
     private static final int DUEL_PAUSE_MS = 120_000;
     private static final Object DUEL_START = new Object();
 
     private final Player actor;
-    private long nextMoveAt;
-    private long nextAttackAt;
+    private final AiFighting fighting;
+    private final AiMovement movement;
     private long nextLootSearch;
     private long nextDuelAt;
     private long nextRouteSearch;
@@ -63,6 +56,8 @@ public final class AiCombat {
 
     public AiCombat(Player actor) {
         this.actor = Objects.requireNonNull(actor);
+        this.fighting = new AiFighting(actor, this);
+        this.movement = new AiMovement(actor);
     }
 
     public boolean farm() {
@@ -73,7 +68,7 @@ public final class AiCombat {
             return true;
         }
         // Stay where mobs will respawn. Travel when the current map has no farmable mobs.
-        if (actor.zone.mobs.stream().anyMatch(AiCombat::isFarmable)) {
+        if (actor.zone.mobs.stream().anyMatch(AiFighting::isFarmable)) {
             return true;
         }
         Map current = actor.zone.map;
@@ -81,7 +76,7 @@ public final class AiCombat {
             Map destination = MapService.gI().getMapById(waypoint.goMap);
             if (destination != null && destination.type == ConstMap.MAP_NORMAL
                     && reachable(destination) && (isOwnHome(current)
-                    || destination.zones.get(0).mobs.stream().anyMatch(AiCombat::isFarmable))) {
+                    || destination.zones.get(0).mobs.stream().anyMatch(AiFighting::isFarmable))) {
                 return travelTo(destination.mapId);
             }
         }
@@ -89,24 +84,7 @@ public final class AiCombat {
     }
 
     public boolean farm(int mobTemplateId) {
-        if (!canAct()) {
-            return false;
-        }
-        Mob nearest = null;
-        int distance = Integer.MAX_VALUE;
-        Zone zone = actor.zone;
-        for (Mob mob : zone.mobs) {
-            if (mob == null || mob.isDie() || mob.zone != zone || mob.location == null
-                    || (mobTemplateId >= 0 ? mob.tempId != mobTemplateId : !isFarmable(mob))) {
-                continue;
-            }
-            int candidateDistance = Util.getDistance(actor, mob);
-            if (candidateDistance < distance) {
-                nearest = mob;
-                distance = candidateDistance;
-            }
-        }
-        return nearest != null && attackTarget(null, nearest);
+        return canAct() && fighting.farm(mobTemplateId);
     }
 
     public boolean attackBoss(int bossId) {
@@ -125,7 +103,7 @@ public final class AiCombat {
         if (!canAct() || !validOpponent(target) || !SkillService.gI().canAttackPlayer(actor, target)) {
             return false;
         }
-        return attackTarget(target, null);
+        return fighting.attack(target, null);
     }
 
     public boolean duel(AiCombat other) {
@@ -171,7 +149,7 @@ public final class AiCombat {
 
     public boolean loot(String profile) {
         long now = System.currentTimeMillis();
-        if (now < nextLootSearch || actor.pvp != null) {
+        if (now < nextLootSearch || actor.pvp != null || fighting.inCloseFight()) {
             return false;
         }
         nextLootSearch = now + LOOT_SEARCH_INTERVAL_MS;
@@ -211,11 +189,7 @@ public final class AiCombat {
             return false;
         }
         if (selectedDistance > PICKUP_RANGE) {
-            int startX = actor.location.x;
-            int startY = actor.location.y;
-            long previousMove = nextMoveAt;
-            boolean approaching = moveTo(selected.x, selected.y, PICKUP_RANGE);
-            if (!approaching || (previousMove != nextMoveAt && startX == actor.location.x && startY == actor.location.y)) {
+            if (!moveTo(selected.x, selected.y, PICKUP_RANGE)) {
                 postponePickup(selected, now);
                 return false;
             }
@@ -228,6 +202,7 @@ public final class AiCombat {
         if (actor.zone != zone || zone.getItemMapByItemMapId(selected.itemMapId) != selected || !canClaimDrop(selected)) {
             return false;
         }
+        stopMoving();
         ItemMapService.gI().pickItem(actor, selected.itemMapId, false);
         return true;
     }
@@ -371,6 +346,7 @@ public final class AiCombat {
             return AiPlanetShips.travel(actor, this, mapId);
         }
         if (MapService.gI().getWaypointPlayerIn(actor) == waypoint) {
+            stopMoving();
             if (now >= retryWaypointAt) {
                 retryWaypointAt = now + 450;
                 ChangeMapService.gI().changeMapWaypoint(actor);
@@ -386,27 +362,29 @@ public final class AiCombat {
         return moveTo(x, y, 0);
     }
 
-    /** Move through the normal movement service in short walking or flying steps. */
+    /** Retain a destination for the movement scheduler until it is reached or stops being requested. */
     public boolean moveTo(int x, int y, int range) {
-        if (!canAct() || range < 0) {
-            return false;
-        }
-        Map map = actor.zone.map;
-        Map.Position destination = map.recoverPosition(x, y);
-        int dx = destination.x() - actor.location.x;
-        int dy = destination.y() - actor.location.y;
-        if (Math.hypot(dx, dy) <= range) {
-            return false;
-        }
-        long now = System.currentTimeMillis();
-        if (now >= nextMoveAt) {
-            nextMoveAt = now + MOVE_INTERVAL_MS;
-            int maxStep = Math.max(12, Math.min(56, actor.nPoint.speed * 4));
-            double scale = Math.min(1.0, maxStep / Math.hypot(dx, dy));
-            PlayerService.gI().playerMove(actor, actor.location.x + (int) Math.round(dx * scale),
-                    actor.location.y + (int) Math.round(dy * scale));
-        }
-        return true;
+        return movement.moveTo(x, y, range, System.currentTimeMillis());
+    }
+
+    void beginDecision() {
+        movement.beginDecision();
+    }
+
+    void finishDecision() {
+        movement.finishDecision();
+    }
+
+    boolean hasMovement() {
+        return movement.hasMovement();
+    }
+
+    void advanceMovement(long now) {
+        movement.advance(now);
+    }
+
+    void stopMoving() {
+        movement.stop();
     }
 
     private boolean canAct() {
@@ -421,8 +399,7 @@ public final class AiCombat {
                 && actor.zone.map.type == ConstMap.MAP_NORMAL && actor.pvp == null
                 && actor.typePk == ConstPlayer.NON_PK && actor.idNRNM == -1 && actor.cFlag == 0
                 && now - actor.lastTimeRevived >= 15_000 && (long) actor.nPoint.hp * 2 >= actor.nPoint.hpMax
-                && actor.nPoint.stamina > 0 && actor.nPoint.mp > 0
-                && actor.playerSkill != null && actor.playerSkill.skills.stream().anyMatch(this::usableAttack);
+                && actor.nPoint.stamina > 0 && fighting.hasAffordableAttack();
     }
 
     private boolean validOpponent(Player target) {
@@ -437,91 +414,8 @@ public final class AiCombat {
                 && (match.p1 == actor && match.p2 == target || match.p2 == actor && match.p1 == target);
     }
 
-    private boolean attackTarget(Player target, Mob mob) {
-        if (recover()) {
-            return true;
-        }
-        if (actor.playerSkill == null || actor.nPoint.stamina <= 0) {
-            return false;
-        }
-        int x = mob == null ? target.location.x : mob.location.x;
-        int y = mob == null ? target.location.y : mob.location.y;
-        int dx = Math.abs(actor.location.x - x);
-        int dy = Math.abs(actor.location.y - y);
-        Skill selected = null;
-        Skill previous = actor.playerSkill.skillSelect;
-        boolean inRange = false;
-        boolean hasAttack = false;
-        SkillService skills = SkillService.gI();
-        long now = System.currentTimeMillis();
-        for (Skill skill : actor.playerSkill.skills) {
-            if (!usableAttack(skill)) {
-                continue;
-            }
-            hasAttack = true;
-            if (!inAttackRange(skill, dx, dy)) {
-                continue;
-            }
-            inRange = true;
-            actor.playerSkill.skillSelect = skill;
-            if (skills.canUseSkillWithMana(actor) && skills.canUseSkillWithCooldown(actor)
-                    && (selected == null || skill.getDamage() > selected.getDamage())) {
-                selected = skill;
-            }
-        }
-        actor.playerSkill.skillSelect = previous;
-        if (selected != null && now >= nextAttackAt) {
-            actor.playerSkill.skillSelect = selected;
-            nextAttackAt = now + ATTACK_INTERVAL_MS;
-            skills.useSkill(actor, target, mob, -1, null);
-            return true;
-        }
-        if (!inRange && hasAttack) {
-            return moveTo(x, y, 0);
-        }
-        return inRange;
-    }
-
     boolean recover() {
-        if (!canAct() || ((long) actor.nPoint.hp * 2 > actor.nPoint.hpMax
-                && (long) actor.nPoint.mp * 3 > actor.nPoint.mpMax)) {
-            return false;
-        }
-        if (!Util.canDoWithTime(actor.lastTimeEatPea, 1200) || actor.inventory == null
-                || actor.inventory.itemsBag.stream().noneMatch(item -> item != null && item.isNotNullItem()
-                && item.template.type == 6 && item.quantity > 0 && item.template.strRequire <= actor.nPoint.power)) {
-            return false;
-        }
-        UseItem.gI().eatPea(actor);
-        return true;
-    }
-
-    private boolean usableAttack(Skill skill) {
-        return skill != null && skill.point > 0 && skill.skillId != -1 && skill.template != null
-                && skill.template.type == 1 && actor.nPoint.power >= skill.getEditedPowerRequire()
-                && (isMelee(skill) || skill.template.id == Skill.KAMEJOKO
-                || skill.template.id == Skill.MASENKO || skill.template.id == Skill.ANTOMIC);
-    }
-
-    private static boolean isMelee(Skill skill) {
-        return switch (skill.template.id) {
-            case Skill.DRAGON, Skill.DEMON, Skill.GALICK, Skill.LIEN_HOAN, Skill.KAIOKEN -> true;
-            default -> false;
-        };
-    }
-
-    private static boolean inAttackRange(Skill skill, int dx, int dy) {
-        if (skill.hasCustomRange()) {
-            return skill.inRange(dx, dy);
-        }
-        int nativeRange = isMelee(skill) ? Skill.RANGE_ATTACK_CHIEU_DAM : Skill.RANGE_ATTACK_CHIEU_CHUONG;
-        return dx <= (skill.dx > 0 ? skill.dx : nativeRange) && dy <= (skill.dy > 0 ? skill.dy : nativeRange)
-                && Math.hypot(dx, dy) <= nativeRange;
-    }
-
-    private static boolean isFarmable(Mob mob) {
-        return mob != null && !mob.isBigBoss() && mob.tempId != ConstMob.MOC_NHAN
-                && mob.tempId != ConstMob.BU_NHIN_MA_QUAI && mob.tempId != ConstMob.CO_MAY_HUY_DIET;
+        return canAct() && fighting.recover();
     }
 
     private boolean canClaimDrop(ItemMap drop) {

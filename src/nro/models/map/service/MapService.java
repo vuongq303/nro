@@ -1,5 +1,6 @@
 package nro.models.map.service;
 
+import nro.models.Bot.AiPlayerSession;
 import nro.models.consts.ConstMap;
 import nro.models.data.DataGame;
 import nro.models.map.Map;
@@ -288,17 +289,46 @@ public class MapService {
     }
 
     public void sendPlayerMove(Player player) {
-        Message msg;
+        Message msg = null;
         try {
-            msg = new Message(-7);
-            msg.writer().writeInt((int) player.id);
-            msg.writer().writeShort(player.location.x);
-            msg.writer().writeShort(player.location.y);
-            Service.gI().sendMessAnotherNotMeInMap(player, msg);
-            msg.cleanup();
+            if (!(player.getSession() instanceof AiPlayerSession)) {
+                msg = new Message(-7);
+                writePlayerPosition(player, msg);
+                Service.gI().sendMessAnotherNotMeInMap(player, msg);
+                return;
+            }
+            Zone zone = player.zone;
+            if (zone == null || zone.map.type == ConstMap.MAP_OFFLINE) {
+                return;
+            }
+            // Headless actors do not need movement frames from other actors.
+            for (Player viewer : zone.getPlayers()) {
+                if (viewer == null) {
+                    continue;
+                }
+                var session = viewer.getSession();
+                if (viewer.zone == zone && viewer.isPl() && session != null && session.isConnected()
+                        && !(session instanceof AiPlayerSession)) {
+                    if (msg == null) {
+                        msg = new Message(-7);
+                        writePlayerPosition(player, msg);
+                    }
+                    viewer.sendMessage(msg);
+                }
+            }
         } catch (Exception e) {
             Logger.logException(MapService.class, e);
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
+    }
+
+    private static void writePlayerPosition(Player player, Message msg) throws IOException {
+        msg.writer().writeInt((int) player.id);
+        msg.writer().writeShort(player.location.x);
+        msg.writer().writeShort(player.location.y);
     }
 
     public boolean isMapOffline(int mapId) {

@@ -18,7 +18,6 @@ import nro.models.map.service.NpcManager;
 import nro.models.mob.Mob;
 import nro.models.network.Message;
 import nro.models.npc.Npc;
-import nro.models.player.NPoint;
 import nro.models.player.Player;
 import nro.models.player_system.Template.ItemTemplate;
 import nro.models.server.Manager;
@@ -41,6 +40,7 @@ final class AiProgression {
     private static final int NPC_RANGE = 48;
     private static final int[] MENTOR_MAPS = {5, 13, 20};
     private static final int[] MOTHER_MOB_MAPS = {2, 9, 16};
+    // Ordered by race according to Mob.getItemMobReward, which advances the quest.
     private static final int[] SEVEN_STAR_MOBS = {ConstMob.PHI_LONG_ME, ConstMob.QUY_BAY_ME, ConstMob.THAN_LAN_ME};
     private static final int[] FIRST_SKILL_BOOKS = {66, 79, 87};
     private static final int[] FIRST_BLAST_BOOKS = {94, 101, 108};
@@ -53,6 +53,11 @@ final class AiProgression {
     private static final int STARTER_RADAR = 12;
 
     private long nextFastStudyAt;
+    private StudyOffer reservedStudy;
+    private long reservedPotential;
+
+    private record StudyOffer(ItemShop book, long tuition) {
+    }
 
     String main(Player actor, AiCombat combat) {
         if (!canAct(actor)) {
@@ -76,7 +81,9 @@ final class AiProgression {
             case ConstTask.TASK_1_0 -> farm(actor, combat, village, ConstMob.MOC_NHAN);
             case ConstTask.TASK_2_0 -> collect(actor, combat, village + 1, 73,
                     ConstMob.KHUNG_LONG + race);
-            case ConstTask.TASK_3_0, ConstTask.TASK_27_0 -> trainStats(actor, true) ? "Luyện chỉ số" : null;
+            case ConstTask.TASK_3_0 -> AiStatTraining.tutorial(actor.nPoint) ? "Luyện chỉ số" : null;
+            case ConstTask.TASK_27_0 -> AiStatTraining.capsuleQuest(actor, skillReserve(actor, nextStudy(actor)))
+                    ? "Luyện sức đánh gốc" : null;
             case ConstTask.TASK_3_1 -> collect(actor, combat, 42 + race, 78, -1);
             case ConstTask.TASK_4_0, ConstTask.TASK_5_1, ConstTask.TASK_6_1 ->
                 farm(actor, combat, MOTHER_MOB_MAPS[0], ConstMob.KHUNG_LONG_ME);
@@ -177,9 +184,13 @@ final class AiProgression {
         return mob < 0 ? null : farm(actor, combat, ANY_MAP, mob);
     }
 
-    String train(Player actor, AiCombat combat) {
-        if (!canAct(actor)) {
+    String train(Player actor, AiCombat combat, String profile) {
+        if (!canAct(actor) || actor.playerTask.taskMain == null) {
             return null;
+        }
+        int task = TaskService.gI().getIdTask(actor);
+        if (task == ConstTask.TASK_3_0) {
+            return AiStatTraining.tutorial(actor.nPoint) ? "Luyện chỉ số" : null;
         }
         if (actor.LearnSkill.Time > 0) {
             if (finishStudy(actor)) {
@@ -194,14 +205,20 @@ final class AiProgression {
             if (activity != null) {
                 return activity;
             }
-            if (actor.nPoint.power >= 40_000L) {
-                activity = startStudy(actor);
-                if (activity != null) {
-                    return activity;
-                }
+        }
+        StudyOffer offer = nextStudy(actor);
+        if (offer != null && offer.tuition() <= actor.nPoint.tiemNang) {
+            String activity = startStudy(actor, offer.book());
+            if (activity != null) {
+                return activity;
             }
         }
-        return trainStats(actor, false) ? "Dùng tiềm năng luyện chỉ số" : null;
+        long reserve = skillReserve(actor, offer);
+        if (task == ConstTask.TASK_27_0) {
+            return AiStatTraining.capsuleQuest(actor, reserve) ? "Luyện sức đánh gốc" : null;
+        }
+        return actor.playerTask.taskMain.id >= 3 && AiStatTraining.train(actor, profile, reserve)
+                ? "Dùng tiềm năng luyện chỉ số" : null;
     }
 
     boolean seekDisciple(Player actor, AiCombat combat) {
@@ -459,39 +476,6 @@ final class AiProgression {
         return ConstMob.NAPPA + id - 27;
     }
 
-    private boolean trainStats(Player actor, boolean forQuest) {
-        NPoint points = actor.nPoint;
-        // Keep a reserve so repeated small stat purchases do not consume the next study fee.
-        if (!forQuest && points.tiemNang < Math.max(5_000L, points.power / 5)) {
-            return false;
-        }
-        synchronized (points) {
-            long potential = points.tiemNang;
-            if (!forQuest && points.hpg < points.dameg * 8L) {
-                points.increasePoint((byte) 0, (short) 1, null);
-            }
-            if (!forQuest && potential == points.tiemNang && points.mpg < points.dameg * 6L) {
-                points.increasePoint((byte) 1, (short) 1, null);
-            }
-            if (!forQuest && potential == points.tiemNang && points.defg < points.dameg / 50
-                    && points.defg < points.getDefLimit()) {
-                points.increasePoint((byte) 3, (short) 1, null);
-            }
-            if (!forQuest && potential == points.tiemNang && points.critg < points.dameg / 250
-                    && points.critg < points.getCritLimit()) {
-                points.increasePoint((byte) 4, (short) 1, null);
-            }
-            if (potential == points.tiemNang) {
-                points.increasePoint((byte) 2, (short) 1, null);
-            }
-            if (forQuest && TaskService.gI().getIdTask(actor) == ConstTask.TASK_3_0
-                    && potential == points.tiemNang) {
-                points.increasePoint((byte) 0, (short) 1, null);
-            }
-            return points.tiemNang != potential;
-        }
-    }
-
     private String useBook(Player actor) {
         var bag = actor.inventory.itemsBag;
         for (int i = 0; i < Math.min(bag.size(), Byte.MAX_VALUE + 1); i++) {
@@ -518,14 +502,13 @@ final class AiProgression {
         return null;
     }
 
-    private String startStudy(Player actor) {
+    private String startStudy(Player actor, ItemShop book) {
         Npc mentor = nearbyMentor(actor);
         if (mentor == null) {
             return null;
         }
-        ItemShop book = chooseStudy(actor);
         Npc cat = NpcManager.getByIdAndMap(ConstNpc.CON_MEO, -1);
-        if (book == null || cat == null || !mentor.canOpenNpc(actor)) {
+        if (cat == null || !mentor.canOpenNpc(actor)) {
             return null;
         }
         ShopService.gI().opendShop(actor, "QUY_LAO", false);
@@ -611,13 +594,15 @@ final class AiProgression {
         return mentor != null && near(actor, mentor) ? mentor : null;
     }
 
-    private ItemShop chooseStudy(Player actor) {
+    private StudyOffer nextStudy(Player actor) {
+        if (actor.LearnSkill.Time > 0 || actor.nPoint.power < 40_000L) {
+            return null;
+        }
         for (var shop : Manager.SHOPS) {
             if (!"QUY_LAO".equals(shop.tagName)) {
                 continue;
             }
-            ItemShop chosen = null;
-            long lowest = Long.MAX_VALUE;
+            StudyOffer chosen = null;
             for (var tab : shop.tabShops) {
                 for (ItemShop book : tab.itemShops) {
                     var template = book.temp;
@@ -630,15 +615,29 @@ final class AiProgression {
                         continue;
                     }
                     long cost = definition.getPowerRequire();
-                    if (cost <= actor.nPoint.tiemNang && cost < lowest) {
-                        lowest = cost;
-                        chosen = book;
+                    if (chosen == null || cost < chosen.tuition()) {
+                        chosen = new StudyOffer(book, cost);
                     }
                 }
             }
             return chosen;
         }
         return null;
+    }
+
+    private long skillReserve(Player actor, StudyOffer offer) {
+        if (offer == null || !offer.equals(reservedStudy)) {
+            reservedStudy = offer;
+            reservedPotential = 0;
+        }
+        if (offer == null) {
+            return 0;
+        }
+        long available = Math.max(0, actor.nPoint.tiemNang);
+        // Before the full fee is affordable, keep three quarters of the highest observed balance.
+        long keep = available >= offer.tuition() ? offer.tuition() : available - available / 4;
+        reservedPotential = Math.max(reservedPotential, keep);
+        return reservedPotential;
     }
 
     private boolean isCombatStudy(Player actor, byte skillId) {
