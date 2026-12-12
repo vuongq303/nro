@@ -28,7 +28,7 @@ Chế độ cờ đen trang bị cho AI năm món Thiên Sứ Whis +8, bộ kíc
 
 Dừng máy chủ, chọn cơ sở dữ liệu game trong HeidiSQL, chạy toàn bộ [sql/ai-max-power.sql](sql/ai-max-power.sql), rồi khởi động lại với `nro-admin.jar` mới. Chạy phiên bản SQL này cả khi đã nhập bản trước. Nhân vật chưa được tạo sẽ nhận cấu hình khi máy chủ tạo nhân vật. Bản sao chỉ số, trang bị và kỹ năng trước lượt nâng cấp được lưu trong `ai_max_power_revision_backup`.
 
-Máy chủ chia đều bot cờ đen theo danh sách giữa Làng Aru, Làng Moori và Làng Kakarot. Bot tuần tra trong làng được phân và dùng chiêu phù hợp để đấu các đối thủ đang bật cờ. Để tắt chế độ cờ đen cho tất cả bot đã bật, chạy `UPDATE ai_black_flag_account SET enabled = 0`. Chế độ tắt khi máy chủ đọc lại danh sách AI.
+Máy chủ chia bot cờ đen theo chủng tộc để mỗi làng Aru, Moori và Kakarot có lực lượng hỗn hợp. Bot tuần tra và giao chiến ở nhiều đoạn trong làng. Bot chuyển sang PK đỏ và có thể tấn công cả người chơi chưa bật cờ ở vùng giao chiến. Người chơi có thể đánh trả bằng kỹ năng thông thường. Để tắt chế độ này cho tất cả bot đã bật, chạy `UPDATE ai_black_flag_account SET enabled = 0`. Chế độ tắt khi máy chủ đọc lại danh sách AI.
 
 Có thể tìm mật khẩu của một tài khoản bằng truy vấn ở cuối file SQL. Đăng nhập tài khoản đó bằng client sẽ tiếp quản nhân vật đang chơi. Máy chủ sẽ điều khiển lại sau khi người chơi rời đi. Để tạm dừng riêng một nhân vật, đổi `nro_ai_001` thành tài khoản cần dừng rồi chạy câu lệnh sau.
 

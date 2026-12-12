@@ -34,8 +34,8 @@ public final class AiPlayerRepository {
                     if (player.pet != null) {
                         player.pet.setClothes.setup();
                     }
-                    session.join(player);
                     session.setVillagePvp(blackFlag);
+                    session.join(player);
                     ChangeMapService.gI().finishLoadMap(player);
                     if (blackFlag && (AiArenaDisciple.fuse(player) || updatedDisciple)) {
                         save(player);

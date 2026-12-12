@@ -1,5 +1,6 @@
 package nro.models.services;
 
+import nro.models.Bot.AiPlayerSession;
 import java.io.IOException;
 import nro.models.mob.Mob;
 import nro.models.player.Player;
@@ -473,7 +474,9 @@ public class EffectSkillService {
                 boolean moveTargets = !MapService.gI().isMapBlackBallWar(player.zone.map.mapId);
                 for (Player playerMap : cast.playersTaget) {
                     if (playerMap.zone != player.zone || playerMap.beforeDispose || playerMap.location == null || playerMap.isDie()
-                            || !SkillService.canAffectVillageTarget(player, playerMap)) {
+                            || !SkillService.canAffectVillageTarget(player, playerMap)
+                            || (player.getSession() instanceof AiPlayerSession || playerMap.getSession() instanceof AiPlayerSession)
+                            && !SkillService.gI().canAttackPlayer(player, playerMap)) {
                         continue;
                     }
                     setIsBinh(player, playerMap, duration);

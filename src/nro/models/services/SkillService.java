@@ -900,9 +900,10 @@ public class SkillService {
             Skill selected = player.playerSkill.skillSelect;
             int point = selected.point;
             int percentTriThuong = selected.effectPercent(SkillUtil.getPercentTriThuong(point));
-            if (canHsPlayer(player, plTarget)) {
+            boolean villageSelfHeal = player == plTarget && isVillageBot(player);
+            if (villageSelfHeal || canHsPlayer(player, plTarget)) {
                 players.add(plTarget);
-                List<Player> playersMap = player.zone.getNotBosses();
+                List<Player> playersMap = villageSelfHeal ? List.of() : player.zone.getNotBosses();
                 for (Player pl : playersMap) {
                     if (players.size() >= selected.getTargetLimit()) {
                         break;
@@ -1381,19 +1382,37 @@ public class SkillService {
         return canAttackPlayer2(p1, p2);
     }
 
-    /** Area casts still respect a village AI's opponent boundaries when the effect lands. */
+    /** Delayed attacks use the same village boundaries as direct attacks. */
     public static boolean canAffectVillageTarget(Player attacker, Player target) {
-        if (!(attacker.getSession() instanceof AiPlayerSession session) || !session.isVillagePvp()) {
+        Player source = playerOwner(attacker);
+        Player victim = playerOwner(target);
+        if (source == null || victim == null || !source.isPl() || !victim.isPl()) {
             return true;
         }
-        Player owner = target instanceof Pet pet ? pet.master : target;
-        return owner == null || !owner.isPl() || AiCombat.canAttackInVillage(attacker, owner);
+        boolean sameZone = attacker.zone != null && attacker.zone == target.zone;
+        return (!isVillageBot(source) || sameZone && AiCombat.canAttackInVillage(source, victim))
+                && (!isVillageBot(victim) || sameZone && AiCombat.canAttackInVillage(victim, source));
+    }
+
+    private static boolean isVillageBot(Player player) {
+        return player.getSession() instanceof AiPlayerSession session && session.isVillagePvp();
+    }
+
+    private static Player playerOwner(Player player) {
+        return player instanceof Pet pet ? pet.master : player;
     }
 
     public boolean canAttackPlayer2(Player p1, Player p2) {
 
         if (p1.isNewPet || p2.isNewPet || (p1 instanceof NonInteractiveNPC) || (p2 instanceof NonInteractiveNPC)) {
             return false;
+        }
+
+        Player source = playerOwner(p1);
+        Player victim = playerOwner(p2);
+        if (source != null && victim != null && source.isPl() && victim.isPl()
+                && (isVillageBot(source) || isVillageBot(victim))) {
+            return canAffectVillageTarget(p1, p2);
         }
 
         if (p1.typePk == ConstPlayer.PK_ALL || p2.typePk == ConstPlayer.PK_ALL) {

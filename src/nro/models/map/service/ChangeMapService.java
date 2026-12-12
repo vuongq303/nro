@@ -865,6 +865,9 @@ public class ChangeMapService {
             }
             detachFromZone(player, current);
         }
+        if (current != destination && player.getSession() instanceof AiPlayerSession session && session.isVillagePvp()) {
+            player.timeChangeZone = System.currentTimeMillis();
+        }
         player.location.x = position.x();
         player.location.y = position.y();
         player.zone = destination;
@@ -888,6 +891,9 @@ public class ChangeMapService {
 
     private void detachFromZone(Player player, Zone current) {
         try {
+            if (player.getSession() instanceof AiPlayerSession session) {
+                session.clearVillagePk(player);
+            }
             if (player.pvp != null) {
                 player.pvp.lose(player, TYPE_LOSE_PVP.RUNS_AWAY);
             }
