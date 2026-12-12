@@ -64,8 +64,6 @@ public class Zone {
     public boolean finishBlackBallWar;
     public boolean finishMapMaBu;
 
-    public boolean isbulon1Alive = true;
-    public boolean isbulon2Alive = true;
     public boolean isTUTAlive = true;
     public boolean isGoldenFriezaAlive;
 

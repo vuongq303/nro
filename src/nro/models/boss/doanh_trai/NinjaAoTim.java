@@ -1,28 +1,25 @@
 package nro.models.boss.doanh_trai;
 
-import nro.models.boss.Boss;
 import nro.models.boss.BossData;
 import nro.models.boss.BossID;
 import nro.models.consts.BossStatus;
 import nro.models.consts.ConstPlayer;
 import nro.models.boss.Boss_Manager.RedRibbonHQManager;
-import static nro.models.consts.BossType.PHOBANDT;
 import nro.models.clan.Clan;
 import nro.models.map.ItemMap;
 import nro.models.map.Zone;
 import nro.models.player.Player;
 import nro.models.skill.Skill;
-import nro.models.services.EffectSkillService;
 import nro.models.services.Service;
 import nro.models.map.service.ChangeMapService;
 import nro.models.utils.Util;
 
-public class NinjaAoTim extends Boss {
+public class NinjaAoTim extends RedRibbonBoss {
 
     private boolean calledNinja;
 
     public NinjaAoTim(Zone zone, Clan clan, int dame, int hp) throws Exception {
-        super(PHOBANDT, BossID.NINJA_AO_TIM, template(dame, hp));
+        super(BossID.NINJA_AO_TIM, template(dame, hp));
 
         this.zone = zone;
         this.clan = clan;
@@ -112,17 +109,10 @@ public class NinjaAoTim extends Boss {
 
     @Override
     public synchronized int injured(Player plAtt, long damage, boolean piercing, boolean isMobAttack) {
-        if (!this.isDie()) {
+        if (damage > 0 && !this.isDie()) {
             if (!piercing && Util.isTrue(30, 100)) {
                 this.chat("Xí hụt");
                 return 0;
-            }
-            damage = this.nPoint.subDameInjureWithDeff(damage / 2);
-            if (!piercing && effectSkill.isShielding) {
-                if (damage > nPoint.hpMax) {
-                    EffectSkillService.gI().breakShield(this);
-                }
-                damage = damage / 2;
             }
             if (this.nPoint.hp <= this.nPoint.hpMax / 2 && !this.calledNinja) {
                 if (Util.isTrue(4, 5)) {
@@ -139,14 +129,8 @@ public class NinjaAoTim extends Boss {
                     }
                 }
                 this.calledNinja = true;
-                return 0;
             }
-            this.nPoint.subHP(damage);
-            if (isDie()) {
-                this.setDie(plAtt);
-                die(plAtt);
-            }
-            return (int) damage;
+            return takeDungeonHit(plAtt, damage, piercing);
         } else {
             return 0;
         }

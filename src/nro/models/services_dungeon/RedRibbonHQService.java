@@ -51,9 +51,10 @@ public class RedRibbonHQService {
         if (pl.clanMember.getNumDateFromJoinTimeToToday() < 1) {
             return;
         }
-        if (pl.clan.doanhTrai != null) {
+        RedRibbonHQ current = pl.clan.doanhTrai;
+        if (current != null) {
             pl.lastTimeJoinDT = System.currentTimeMillis();
-            pl.clan.doanhTrai.updateHPDame();
+            current.updateHPDame();
             ChangeMapService.gI().changeMapInYard(pl, 53, -1, 60);
             return;
         }

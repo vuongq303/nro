@@ -1066,83 +1066,12 @@ public class Player {
                 }
             }
 
-            int tlGiap = this.nPoint.tlGiap;
-            int tlNeDon = this.nPoint.tlNeDon;
-            int tlNeDonXinbato = this.nPoint.tlNeDonXinbato;
-
-            if (plAtt != null && !isMobAttack && plAtt.playerSkill.skillSelect != null) {
-                switch (plAtt.playerSkill.skillSelect.template.id) {
-                    case Skill.KAMEJOKO, Skill.MASENKO, Skill.ANTOMIC, Skill.DRAGON, Skill.DEMON, Skill.GALICK, Skill.LIEN_HOAN, Skill.KAIOKEN, Skill.QUA_CAU_KENH_KHI, Skill.MAKANKOSAPPO, Skill.DICH_CHUYEN_TUC_THOI ->
-                        tlNeDon -= plAtt.nPoint.tlchinhxac;
-                    default ->
-                        tlNeDon = 0;
-                }
-
-                switch (plAtt.playerSkill.skillSelect.template.id) {
-                    case Skill.KAMEJOKO, Skill.MASENKO, Skill.ANTOMIC -> {
-                        if (tlGiap - plAtt.nPoint.tlxgc >= 0) {
-                            tlGiap -= plAtt.nPoint.tlxgc;
-                        } else {
-                            tlGiap = 0;
-                        }
-                    }
-                    case Skill.DRAGON, Skill.DEMON, Skill.GALICK, Skill.LIEN_HOAN, Skill.KAIOKEN -> {
-                        if (tlGiap - plAtt.nPoint.tlxgcc >= 0) {
-                            tlGiap -= plAtt.nPoint.tlxgcc;
-                        } else {
-                            tlGiap = 0;
-                        }
-                    }
-                }
-            }
-
-            if (piercing) {
-                tlGiap = 0;
-            }
-
-            if (tlNeDon > 90) {
-                tlNeDon = 90;
-            }
-            if (tlNeDonXinbato > 90) {
-                tlNeDonXinbato = 90;
-            }
-            if (tlGiap > 86) {
-                tlGiap = 86;
-            }
-
-            if (Util.isTrue(tlNeDon, 100)) {
+            if (this.nPoint.dodgesAttack(plAtt, isMobAttack)) {
                 return 0;
             }
-            boolean hasXinbato = this.effectSkill != null && this.effectSkill.isXinbato;
-            if (hasXinbato) {
-                if (tlNeDonXinbato > 90) {
-                    tlNeDonXinbato = 90;
-                }
-                if (Util.isTrue(tlNeDonXinbato, 100)) {
-                    return 0; // né thành công với Xinbato
-                }
-            }
-
-            damage -= ((damage / 100) * tlGiap);
-
-            if (!piercing) {
-                damage = this.nPoint.subDameInjureWithDeff(damage);
-            }
-
-            boolean isUseGX = false;
-            if (!piercing && plAtt != null && plAtt.playerSkill.skillSelect != null) {
-                switch (plAtt.playerSkill.skillSelect.template.id) {
-                    case Skill.KAMEJOKO, Skill.MASENKO, Skill.ANTOMIC, Skill.DRAGON, Skill.DEMON, Skill.GALICK, Skill.LIEN_HOAN, Skill.KAIOKEN, Skill.QUA_CAU_KENH_KHI, Skill.MAKANKOSAPPO, Skill.DICH_CHUYEN_TUC_THOI ->
-                        isUseGX = true;
-                }
-            }
-            if ((isUseGX || isMobAttack) && this.itemTime != null) {
-                if (this.itemTime.isUseGiapXen && !this.itemTime.isUseGiapXen2) {
-                    damage /= 2;
-                }
-                if (this.itemTime.isUseGiapXen2) {
-                    damage = damage / 100 * 40 + damage % 100 * 40 / 100;
-                }
+            damage = this.nPoint.mitigateDamage(damage, plAtt, piercing, isMobAttack);
+            if (damage == 0) {
+                return 0;
             }
 
             if (!piercing && effectSkill.isShielding && !isMobAttack) {

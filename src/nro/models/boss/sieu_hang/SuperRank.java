@@ -179,7 +179,7 @@ public abstract class SuperRank extends Boss {
 
     @Override
     public synchronized int injured(Player plAtt, long damage, boolean piercing, boolean isMobAttack) {
-        if (!this.isDie()) {
+        if (damage > 0 && !this.isDie()) {
             if (plAtt != null && plAtt.effectSkill != null && plAtt.effectSkill.isBinh
                     && !Util.canDoWithTime(plAtt.effectSkill.lastTimeUpBinh, 3000)) {
                 return 0;
@@ -206,99 +206,12 @@ public abstract class SuperRank extends Boss {
                 }
             }
 
-            int tlGiap = this.nPoint.tlGiap;
-            int tlNeDon = this.nPoint.tlNeDon;
-
-            if (plAtt != null && !isMobAttack && plAtt.playerSkill.skillSelect != null) {
-                switch (plAtt.playerSkill.skillSelect.template.id) {
-                    case Skill.KAMEJOKO:
-                    case Skill.MASENKO:
-                    case Skill.ANTOMIC:
-                    case Skill.DRAGON:
-                    case Skill.DEMON:
-                    case Skill.GALICK:
-                    case Skill.LIEN_HOAN:
-                    case Skill.KAIOKEN:
-                    case Skill.QUA_CAU_KENH_KHI:
-                    case Skill.MAKANKOSAPPO:
-                    case Skill.DICH_CHUYEN_TUC_THOI:
-                        tlNeDon -= plAtt.nPoint.tlchinhxac;
-                        break;
-                    default:
-                        tlNeDon = 0;
-                        break;
-                }
-
-                switch (plAtt.playerSkill.skillSelect.template.id) {
-                    case Skill.KAMEJOKO:
-                    case Skill.MASENKO:
-                    case Skill.ANTOMIC:
-                        if (tlGiap - plAtt.nPoint.tlxgc >= 0) {
-                            tlGiap -= plAtt.nPoint.tlxgc;
-                        } else {
-                            tlGiap = 0;
-                        }
-                        break;
-                    case Skill.DRAGON:
-                    case Skill.DEMON:
-                    case Skill.GALICK:
-                    case Skill.LIEN_HOAN:
-                    case Skill.KAIOKEN:
-                        if (tlGiap - plAtt.nPoint.tlxgcc >= 0) {
-                            tlGiap -= plAtt.nPoint.tlxgcc;
-                        } else {
-                            tlGiap = 0;
-                        }
-                        break;
-                }
-            }
-
-            if (piercing) {
-                tlGiap = 0;
-            }
-
-            if (tlNeDon > 90) {
-                tlNeDon = 90;
-            }
-            if (tlGiap > 86) {
-                tlGiap = 86;
-            }
-
-            if (Util.isTrue(tlNeDon, 100)) {
+            if (this.nPoint.dodgesAttack(plAtt, isMobAttack)) {
                 return 0;
             }
-
-            damage -= ((damage / 100) * tlGiap);
-
-            if (!piercing) {
-                damage = this.nPoint.subDameInjureWithDeff(damage);
-            }
-
-            boolean isUseGX = false;
-            if (!piercing && plAtt != null && plAtt.playerSkill.skillSelect != null) {
-                switch (plAtt.playerSkill.skillSelect.template.id) {
-                    case Skill.KAMEJOKO:
-                    case Skill.MASENKO:
-                    case Skill.ANTOMIC:
-                    case Skill.DRAGON:
-                    case Skill.DEMON:
-                    case Skill.GALICK:
-                    case Skill.LIEN_HOAN:
-                    case Skill.KAIOKEN:
-                    case Skill.QUA_CAU_KENH_KHI:
-                    case Skill.MAKANKOSAPPO:
-                    case Skill.DICH_CHUYEN_TUC_THOI:
-                        isUseGX = true;
-                        break;
-                }
-            }
-            if (isUseGX && this.itemTime != null) {
-                if (this.itemTime.isUseGiapXen && !this.itemTime.isUseGiapXen2) {
-                    damage /= 2;
-                }
-                if (this.itemTime.isUseGiapXen2) {
-                    damage = damage / 100 * 40;
-                }
+            damage = this.nPoint.mitigateDamage(damage, plAtt, piercing, isMobAttack);
+            if (damage == 0) {
+                return 0;
             }
 
             if (!piercing && effectSkill.isShielding && !isMobAttack) {
@@ -310,7 +223,7 @@ public abstract class SuperRank extends Boss {
                 }
                 damage = 1;
             }
-            damage = Math.min(damage, 2_147_483_647L);
+            damage = Math.max(1, Math.min(damage, Integer.MAX_VALUE));
             this.nPoint.subHP(damage);
             if (plAtt != null && isDie()) {
                 setDie(plAtt);

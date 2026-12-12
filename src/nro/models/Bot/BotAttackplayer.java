@@ -142,7 +142,7 @@ public class BotAttackplayer extends Bot {
             return;
         }
 
-        long damage = this.nPoint.getDameAttack(false);
+        long damage = this.nPoint.getDameAttack(false, targetPlayer.nPoint);
 
         if (this.effectSkin != null && this.effectSkin.isXDame) {
             this.effectSkin.isXDame = false;

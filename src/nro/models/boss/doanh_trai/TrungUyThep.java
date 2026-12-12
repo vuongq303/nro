@@ -1,18 +1,15 @@
 package nro.models.boss.doanh_trai;
 
-import nro.models.boss.Boss;
 import nro.models.boss.BossData;
 import nro.models.boss.BossID;
 import nro.models.consts.BossStatus;
 import nro.models.consts.ConstPlayer;
 import nro.models.boss.Boss_Manager.RedRibbonHQManager;
-import static nro.models.consts.BossType.PHOBANDT;
 import nro.models.consts.ConstRatio;
 import nro.models.map.ItemMap;
 import nro.models.map.Zone;
 import nro.models.player.Player;
 import nro.models.skill.Skill;
-import nro.models.services.EffectSkillService;
 import nro.models.services.PlayerService;
 import nro.models.services.Service;
 import nro.models.services.SkillService;
@@ -20,12 +17,12 @@ import nro.models.map.service.ChangeMapService;
 import nro.models.utils.SkillUtil;
 import nro.models.utils.Util;
 
-public class TrungUyThep extends Boss {
+public class TrungUyThep extends RedRibbonBoss {
 
     private long lastTimeMove;
 
     public TrungUyThep(Zone zone, int dame, int hp) throws Exception {
-        super(PHOBANDT, BossID.TRUNG_UY_THEP, template(dame, hp));
+        super(BossID.TRUNG_UY_THEP, template(dame, hp));
 
         this.zone = zone;
     }
@@ -100,24 +97,12 @@ public class TrungUyThep extends Boss {
 
     @Override
     public synchronized int injured(Player plAtt, long damage, boolean piercing, boolean isMobAttack) {
-        if (!this.isDie()) {
+        if (damage > 0 && !this.isDie()) {
             if (!piercing && Util.isTrue(20, 100)) {
                 this.chat("Xí hụt");
                 return 0;
             }
-            damage = this.nPoint.subDameInjureWithDeff(damage / 2);
-            if (!piercing && effectSkill.isShielding) {
-                if (damage > nPoint.hpMax) {
-                    EffectSkillService.gI().breakShield(this);
-                }
-                damage = damage / 2;
-            }
-            this.nPoint.subHP(damage);
-            if (isDie()) {
-                this.setDie(plAtt);
-                die(plAtt);
-            }
-            return (int) damage;
+            return takeDungeonHit(plAtt, damage, piercing);
         } else {
             return 0;
         }

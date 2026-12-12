@@ -13,6 +13,7 @@ import nro.models.player.Player;
 import nro.models.map.service.ChangeMapService;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
 import lombok.Data;
 import nro.models.map.ItemMap;
@@ -43,7 +44,7 @@ public class RedRibbonHQ implements Runnable {
     public boolean isTimePicking;
     public long lastTimePick;
     public boolean winDT;
-    public List<Boss> bosses = new ArrayList<>();
+    public List<Boss> bosses = new CopyOnWriteArrayList<>();
 
     public RedRibbonHQ(int id) {
         this.id = id;
@@ -129,9 +130,8 @@ public class RedRibbonHQ implements Runnable {
         // Hồi sinh quái
         for (Zone zone : this.zones) {
             for (Mob mob : zone.mobs) {
-                long mobTempId = mob.tempId;
-                mob.point.dame = (int) ((mobTempId != 0) ? Math.min(totalHp / mobTempId, 2_147_483_647L) : 0);
-                mob.point.maxHp = (int) ((mobTempId != 0) ? Math.min(totalDamage * mobTempId, 2_147_483_647) : 0);
+                mob.point.dame = mobDamage(totalHp, mob.tempId);
+                mob.point.maxHp = mobMaxHealth(totalDamage, mob.tempId);
                 mob.lvMob = 0;
                 mob.hoiSinh();
                 mob.hoiSinhMobPhoBan();
@@ -312,101 +312,83 @@ public class RedRibbonHQ implements Runnable {
     }
 
     public void updateHPDame() {
-        long totalDame = 0;
+        Clan activeClan = this.clan;
+        if (activeClan == null) {
+            return;
+        }
+
+        long totalDamage = 0;
         long totalHp = 0;
-        for (Player pl : this.clan.membersInGame) {
-            if (pl != null && pl.nPoint != null) {
-                totalDame += pl.nPoint.dame;
-                totalHp += pl.nPoint.hpMax;
+        for (Player player : activeClan.membersInGame) {
+            if (player != null && player.nPoint != null) {
+                totalDamage += player.nPoint.dame;
+                totalHp += player.nPoint.hpMax;
             }
         }
 
-        //update hp dame quái
         for (Zone zone : this.zones) {
             for (Mob mob : zone.mobs) {
-                if (mob.isDie()) {
+                synchronized (mob) {
+                    if (mob.isDie() || mob.tempId <= 0) {
+                        continue;
+                    }
+                    int newMaximum = mobMaxHealth(totalDamage, mob.tempId);
+                    mob.point.hp = scaledHealth(mob.point.hp, mob.point.maxHp, newMaximum);
+                    mob.point.maxHp = newMaximum;
+                    mob.point.dame = mobDamage(totalHp, mob.tempId);
+                    mob.setTiemNang();
+                }
+            }
+        }
+
+        long damage = totalHp / 20;
+        long hp = totalDamage * 50;
+        for (Boss boss : bosses) {
+            synchronized (boss) {
+                if (boss.zone == null || boss.nPoint == null || boss.isDie()) {
                     continue;
                 }
-                mob.point.dame = (int) (totalHp / mob.tempId < 2_147_483_647 ? totalHp / mob.tempId : 2_147_483_647);
-                mob.point.maxHp = (int) (totalDame/3 * mob.tempId < 2_147_483_647 ? totalDame * mob.tempId : 2_147_483_647);
-                mob.point.hp = mob.point.maxHp;
-                mob.setTiemNang();
+                double scale = switch (boss.zone.map.mapId) {
+                    case 54 -> 1.2;
+                    case 55 -> 1.15;
+                    case 57 -> 1.3;
+                    case 59 -> 1;
+                    case 62 -> 1.1;
+                    default -> 0;
+                };
+                if (scale == 0) {
+                    continue;
+                }
+
+                long bossDamage = Math.min((long) (damage * scale), 200_000_000L);
+                long bossMaxHealth = Math.min((long) (hp * scale), 2_000_000_000L);
+                if (boss.zone.map.mapId == 54 && boss.id >= -14 && boss.id <= -9) {
+                    bossDamage /= 10;
+                    bossMaxHealth /= 10;
+                }
+                int newMaximum = (int) Math.max(1L, bossMaxHealth);
+                boss.nPoint.hp = scaledHealth(boss.nPoint.hp, boss.nPoint.hpMax, newMaximum);
+                boss.nPoint.hpMax = newMaximum;
+                boss.nPoint.dame = (int) Math.max(0L, bossDamage);
             }
         }
+    }
 
-        long dame = totalHp / 20;
-        long hp = totalDame * 50;
-        for (Boss boss : bosses) {
-            if (boss.isDie()) {
-                continue;
-            }
-            if (boss.zone.map.mapId == 59) {
-                try {
-                    long bossDamage = (dame);
-                    long bossMaxHealth = (hp);
-                    bossDamage = Math.min(bossDamage, 200000000L);
-                    bossMaxHealth = Math.min(bossMaxHealth, 2000000000L);
-                    boss.nPoint.hpMax = (int) bossMaxHealth;
-                    boss.nPoint.dame = (int) bossDamage;
-                    boss.nPoint.hp = boss.nPoint.hpMax;
-                } catch (Exception exception) {
-                }
-            }
-            if (boss.zone.map.mapId == 62) {
-                try {
-                    long bossDamage = (long) (dame * 1.1);
-                    long bossMaxHealth = (long) (hp * 1.1);
-                    bossDamage = Math.min(bossDamage, 200000000L);
-                    bossMaxHealth = Math.min(bossMaxHealth, 2000000000L);
-                    boss.nPoint.hpMax = (int) bossMaxHealth;
-                    boss.nPoint.dame = (int) bossDamage;
-                    boss.nPoint.hp = boss.nPoint.hpMax;
-                } catch (Exception exception) {
-                }
-            }
-            if (boss.zone.map.mapId == 55) {
-                try {
-                    long bossDamage = (long) (dame * 1.15);
-                    long bossMaxHealth = (long) (hp * 1.15);
-                    bossDamage = Math.min(bossDamage, 200000000L);
-                    bossMaxHealth = Math.min(bossMaxHealth, 2000000000L);
-                    boss.nPoint.hpMax = (int) bossMaxHealth;
-                    boss.nPoint.dame = (int) bossDamage;
-                    boss.nPoint.hp = boss.nPoint.hpMax;
-                } catch (Exception exception) {
-                }
-            }
-            if (boss.zone.map.mapId == 54) {
-                try {
-                    long bossDamage = (long) (dame * 1.2);
-                    long bossMaxHealth = (long) (hp * 1.2);
-                    bossDamage = Math.min(bossDamage, 200000000L);
-                    bossMaxHealth = Math.min(bossMaxHealth, 2000000000L);
-                    if (boss.id >= -14 && boss.id <= -9) {
-                        bossDamage /= 10;
-                        bossMaxHealth /= 10;
-                    }
-                    boss.nPoint.hpMax = (int) bossMaxHealth;
-                    boss.nPoint.dame = (int) bossDamage;
-                    boss.nPoint.hp = boss.nPoint.hpMax;
-                } catch (Exception exception) {
-                }
-            }
+    private static int mobDamage(long totalHp, int templateId) {
+        return templateId <= 0 ? 0 : (int) Math.max(0L, Math.min(totalHp / templateId, Integer.MAX_VALUE));
+    }
 
-            if (boss.zone.map.mapId == 57) {
-                try {
-                    long bossDamage = (long) (dame * 1.3);
-                    long bossMaxHealth = (long) (hp * 1.3);
-                    bossDamage = Math.min(bossDamage, 200000000L);
-                    bossMaxHealth = Math.min(bossMaxHealth, 2000000000L);
-                    boss.nPoint.hpMax = (int) bossMaxHealth;
-                    boss.nPoint.dame = (int) bossDamage;
-                    boss.nPoint.hp = boss.nPoint.hpMax;
-                } catch (Exception exception) {
-                }
-            }
+    private static int mobMaxHealth(long totalDamage, int templateId) {
+        return templateId <= 0 ? 0 : (int) Math.max(1L, Math.min(totalDamage * templateId, Integer.MAX_VALUE));
+    }
+
+    private static int scaledHealth(int current, int previousMaximum, int newMaximum) {
+        if (previousMaximum <= current || previousMaximum <= 0) {
+            return newMaximum;
         }
-
+        // Preserve damage already dealt when the live party difficulty changes.
+        long scaled = (long) current * newMaximum / previousMaximum;
+        return (int) Math.max(1L, Math.min(scaled, newMaximum));
     }
 
     private void dispose() {

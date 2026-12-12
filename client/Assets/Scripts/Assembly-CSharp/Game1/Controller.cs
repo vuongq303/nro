@@ -2381,7 +2381,8 @@ namespace Game1
 					Char.myCharz().expForOneAdd = msg.reader().readShort();
 					Char.myCharz().cDefGoc = msg.reader().readInt();
 					Char.myCharz().cCriticalGoc = msg.reader().readByte();
-					
+					Char.myCharz().tlDef = msg.reader().available() > 0 ? msg.reader().readUnsignedByte() : 0;
+
 					InfoDlg.hide();
 					break;
 				case -41:

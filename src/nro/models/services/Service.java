@@ -807,6 +807,8 @@ public class Service {
                 msg.writer().writeShort(100);
                 msg.writer().writeInt(player.nPoint.defg);
                 msg.writer().writeByte(player.nPoint.critg);
+                // Optional stat at the end of the original point packet.
+                msg.writer().writeByte(player.nPoint.getDamageReductionPercent());
                 player.sendMessage(msg);
                 msg.cleanup();
             } catch (Exception e) {

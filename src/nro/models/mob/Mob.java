@@ -167,12 +167,6 @@ public class Mob {
                 this.status = 0;
                 setDie();
                 this.temporaryEnemies.clear();
-                if (this.id == 13) {
-                    this.zone.isbulon1Alive = false;
-                }
-                if (this.id == 14) {
-                    this.zone.isbulon2Alive = false;
-                }
             } else {
                 sendMobStillAliveAffterAttacked((int) damage, plAtt != null && plAtt.nPoint != null && plAtt.nPoint.isCrit);
             }
@@ -273,12 +267,6 @@ public class Mob {
                     if (this.tempId == ConstMob.BULON && this.zone.isTUTAlive && Util.canDoWithTime(lastTimeDie, 10000)) {
                         this.hoiSinh();
                         this.hoiSinhMobPhoBan();
-                        if (this.id == 13) {
-                            this.zone.isbulon1Alive = true;
-                        }
-                        if (this.id == 14) {
-                            this.zone.isbulon2Alive = true;
-                        }
                     }
                     break;
                 case ConstMap.MAP_BAN_DO_KHO_BAU:
@@ -349,12 +337,17 @@ public class Mob {
             return plAttack;
         }
         int distance = 100;
+        boolean bigBoss = isBigBoss();
         try {
             List<Player> players = this.zone.getNotBosses();
             for (Player pl : players) {
-                if (!pl.isDie() && !pl.isBoss && !pl.isNewPet && (pl.satellite == null || !pl.satellite.isDefend) && (pl.effectSkin == null || !pl.effectSkin.isVoHinh) && (this.tempId > 18 || (this.tempId > 9 && this.type == 4)) || isBigBoss()) {
+                if (bigBoss || (!pl.isDie() && !pl.isBoss && !pl.isNewPet
+                        && (pl.satellite == null || !pl.satellite.isDefend)
+                        && (pl.effectSkin == null || !pl.effectSkin.isVoHinh)
+                        && pl.nPoint != null && !pl.nPoint.preventsMobAggro()
+                        && (this.tempId > 18 || (this.tempId > 9 && this.type == 4)))) {
                     int dis = Util.getDistance(pl, this);
-                    if (dis <= distance || isBigBoss()) {
+                    if (dis <= distance || bigBoss) {
                         plAttack = pl;
                         distance = dis;
                     }
@@ -400,34 +393,9 @@ public class Mob {
             return;
         }
 
-        int dameMob = this.point.getDameAttack();
-
-        if (player.charms != null && player.charms.tdDaTrau > System.currentTimeMillis()) {
-            dameMob /= 2;
-        }
-
-        if (player.isPet) {
-            Pet pet = (Pet) player;
-            if (pet.master != null && pet.master.charms != null && pet.master.charms.tdDeTu > System.currentTimeMillis()) {
-                dameMob /= 2;
-            }
-        }
-
-        if (this.lvMob > 0 && !MapService.gI().isMapPhoBan(this.zone.map.mapId)) {
-            dameMob = (int) (player.nPoint.hpMax * 0.1);
-        }
-
-        if (player.satellite != null && player.satellite.isDefend) {
-            dameMob -= dameMob / 5;
-        }
-
-        if (player.itemTime != null && player.itemTime.isUseCMS) {
-            dameMob = (int) Math.round(dameMob * 0.1);
-        }
-
-        if (this.lvMob > 0 && player.charms != null && player.charms.tdOaiHung > System.currentTimeMillis()) {
-            // giữ nguyên dameMob
-        }
+        boolean hasOaiHung = player.charms != null && player.charms.tdOaiHung > System.currentTimeMillis();
+        boolean eliteHit = this.lvMob > 0 && !hasOaiHung && !MapService.gI().isMapPhoBan(this.zone.map.mapId);
+        int dameMob = eliteHit ? player.nPoint.hpMax / 10 : this.point.getDameAttack();
 
         int dame = player.injured(null, dameMob, false, true);
         this.sendMobAttackMe(player, dame);

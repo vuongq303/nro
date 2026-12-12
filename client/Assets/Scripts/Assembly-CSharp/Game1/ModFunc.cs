@@ -30,7 +30,11 @@ namespace Game1
 
 		private static readonly ModFunc Instance = new ModFunc();
 
-		private const int DefaultFps = 30;
+		private const int DefaultFps = 60;
+		private const int LowFps = 30;
+		private const int MaxFps = 1000;
+		private const string HighFpsPreference = "isHighFps";
+		private const string CustomFpsPreference = "customFps";
 
 		private CancellationTokenSource sessionCancellation = new CancellationTokenSource();
 
@@ -259,7 +263,7 @@ namespace Game1
 
 		public static bool isShowID = false;
 
-		private static int isfpscao;
+		private int highFpsTarget = DefaultFps;
 
 		private static int FrameGif = 54;
 
@@ -549,6 +553,7 @@ namespace Game1
 				loadedMusic = true;
 			}
 			ResetSessionOptions();
+			LoadFpsPreference();
 			LoadButtonPositions();
 		}
 
@@ -622,9 +627,6 @@ namespace Game1
 			isInventory = true;
 			isEffectInven = GiamDungLuong = AnPlayer = false;
 			isLogo = isLogoGif = isShowID = isVietnamese = isIntroOff = false;
-			isHighFps = false;
-			isfpscao = 60;
-			Application.targetFrameRate = DefaultFps;
 			Time.timeScale = 1f;
 		}
 
@@ -1977,15 +1979,17 @@ namespace Game1
 
 		public void Changeisfps(string strSpeed)
 		{
-			if (int.TryParse(strSpeed, out var result) && result >= 60 && result <= 1000)
+			if (int.TryParse(strSpeed, out var result) && result >= DefaultFps && result <= MaxFps)
 			{
-				isfpscao = result;
-				Application.targetFrameRate = result;
+				highFpsTarget = result;
+				Rms.saveRMSString(CustomFpsPreference, result.ToString());
+				isHighFps = true;
+				ChangeFPSTarget();
 				GameScr.info1.addInfo("FPS: " + result, 0);
 			}
 			else
 			{
-				GameScr.info1.addInfo("Chỉ nhập số từ 60 đến 1000", 0);
+				GameScr.info1.addInfo("Chỉ nhập số từ " + DefaultFps + " đến " + MaxFps, 0);
 			}
 		}
 
@@ -2315,15 +2319,23 @@ namespace Game1
 
 		public void ChangeFPSTarget()
 		{
-			Rms.saveRMSInt("isHighFps", isHighFps ? 1 : 0);
-			if (isHighFps)
-			{
-				Application.targetFrameRate = isfpscao;
-			}
-			else
-			{
-				Application.targetFrameRate = DefaultFps;
-			}
+			Rms.saveRMSInt(HighFpsPreference, isHighFps ? 1 : 0);
+			ApplyFpsTarget();
+		}
+
+		private void LoadFpsPreference()
+		{
+			isHighFps = Rms.loadRMSInt(HighFpsPreference) != 0;
+			string savedFps = Rms.loadRMSString(CustomFpsPreference);
+			highFpsTarget = int.TryParse(savedFps, out int fps) && fps >= DefaultFps && fps <= MaxFps ? fps : DefaultFps;
+			ApplyFpsTarget();
+		}
+
+		private void ApplyFpsTarget()
+		{
+			// Desktop Unity ignores targetFrameRate while vSync is enabled.
+			QualitySettings.vSyncCount = 0;
+			Application.targetFrameRate = isHighFps ? highFpsTarget : LowFps;
 		}
 
 		public static void changeStatusEffectInven()
