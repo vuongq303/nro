@@ -1325,8 +1325,7 @@ public class Service {
     }
 
     public void sendThongBaoToAnotherNotMe(Player me, String text) {
-        for (int i = 0; i < Client.gI().getPlayers().size(); i++) {
-            Player pl = Client.gI().getPlayers().get(i);
+        for (Player pl : Client.gI().getPlayers()) {
             if (pl != null && !pl.equals(me)) {
                 this.sendThongBao(pl, text);
             }

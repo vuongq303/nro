@@ -95,6 +95,11 @@ public class MySession extends Session {
         ipAddress = socket.getInetAddress().getHostAddress();
     }
 
+    protected MySession(String localIdentity) {
+        super(localIdentity);
+        ipAddress = localIdentity;
+    }
+
     @Override
     public void sendKey() throws Exception {
         if (!this.sentKey()) {
@@ -147,11 +152,6 @@ public class MySession extends Session {
             Service.gI().sendThongBaoOK(this, "Server đang trong thời gian bảo trì, vui lòng quay lại sau");
             return;
         }
-        if (!this.isAdmin && Client.gI().getPlayers().size() >= Manager.MAX_PLAYER) {
-            Service.gI().sendThongBaoOK(this, "Máy chủ hiện đang quá tải, "
-                    + "cư dân vui lòng di chuyển sang máy chủ khác.");
-            return;
-        }
         if (this.player == null) {
             Player pl = null;
             try {
@@ -171,21 +171,7 @@ public class MySession extends Session {
                     DataGame.sendSmallVersion(this);
                     DataGame.sendBgItemVersion(this);
 
-                    this.timeWait = 0;
-                    this.joinedGame = true;
-                    pl.nPoint.calPoint();
-                    pl.nPoint.setHp(pl.nPoint.hp);
-                    pl.nPoint.setMp(pl.nPoint.mp);
-                    pl.zone.addPlayer(pl);
-                    if (pl.pet != null) {
-                        pl.pet.nPoint.calPoint();
-                        pl.pet.nPoint.setHp(pl.pet.nPoint.hp);
-                        pl.pet.nPoint.setMp(pl.pet.nPoint.mp);
-                    }
-
-                    pl.setSession(this);
-                    Client.gI().put(pl);
-                    this.player = pl;
+                    attachPlayer(pl);
                     DataGame.sendVersionGame(this);
                     DataGame.sendDataItemBG(this);
                     Controller.gI().sendInfo(this);
@@ -202,5 +188,23 @@ public class MySession extends Session {
                 }
             }
         }
+    }
+
+    protected final void attachPlayer(Player pl) {
+        pl.nPoint.calPoint();
+        pl.nPoint.setHp(pl.nPoint.hp);
+        pl.nPoint.setMp(pl.nPoint.mp);
+        if (pl.pet != null) {
+            pl.pet.nPoint.calPoint();
+            pl.pet.nPoint.setHp(pl.pet.nPoint.hp);
+            pl.pet.nPoint.setMp(pl.pet.nPoint.mp);
+        }
+
+        pl.setSession(this);
+        pl.zone.addPlayer(pl);
+        Client.gI().put(pl);
+        this.player = pl;
+        this.timeWait = 0;
+        this.joinedGame = true;
     }
 }

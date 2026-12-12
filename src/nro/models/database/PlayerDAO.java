@@ -1,6 +1,8 @@
 package nro.models.database;
 
+import nro.models.Bot.AiPlayerSession;
 import nro.models.data.LocalManager;
+import nro.models.data.LocalResultSet;
 import nro.models.item.Item;
 import nro.models.item.ItemTime;
 import nro.models.map.Zone;
@@ -40,6 +42,24 @@ public class PlayerDAO {
     ; 
 
     public static boolean createNewPlayer(int userId, String name, byte gender, int hair) {
+        synchronized (Client.PLAYER_STATE_LOCK) {
+            LocalResultSet existing = null;
+            try {
+                existing = LocalManager.executeQuery("SELECT 1 FROM player WHERE account_id = ? OR name = ? LIMIT 1",
+                        userId, name);
+                return !existing.first() && insertNewPlayer(userId, name, gender, hair);
+            } catch (Exception e) {
+                Logger.logException(PlayerDAO.class, e, "Lỗi kiểm tra tên nhân vật mới");
+                return false;
+            } finally {
+                if (existing != null) {
+                    existing.dispose();
+                }
+            }
+        }
+    }
+
+    private static boolean insertNewPlayer(int userId, String name, byte gender, int hair) {
         try {
             JSONArray dataArray = new JSONArray();
             int greenGem = (Manager.TEST) ? 1000000000 : 10000;
@@ -505,6 +525,16 @@ public class PlayerDAO {
                 int mapId = player.mapIdBeforeLogout;
                 int x = player.location.x;
                 int y = player.location.y;
+                if (player.getSession() instanceof AiPlayerSession && !player.beforeDispose) {
+                    synchronized (player.idMark) {
+                        Zone activeZone = player.zone;
+                        if (activeZone != null) {
+                            mapId = activeZone.map.mapId;
+                            x = player.location.x;
+                            y = player.location.y;
+                        }
+                    }
+                }
                 long hp = player.nPoint.hp;
                 long mp = player.nPoint.mp;
                 if (player.isDie()) {

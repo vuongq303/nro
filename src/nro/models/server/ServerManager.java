@@ -35,6 +35,7 @@ import nro.models.managers.SuperRankManager;
 import nro.models.interfaces.ISessionAcceptHandler;
 import nro.models.boss.Boss_Manager.BrolyManager;
 import nro.models.event.EventManager;
+import nro.models.Bot.AiPlayerManager;
 import nro.models.Bot.BotManager;
 import nro.models.boss.Boss_Manager.FinalBossManager;
 import nro.models.data.LocalManager;
@@ -65,8 +66,9 @@ public class ServerManager {
     public static int PORT = 14445;
     public static int EVENT_SEVER = 0;
     private static ServerManager instance;
-    public static boolean isRunning;
+    public static volatile boolean isRunning;
     private ScheduledExecutorService topUpdater;
+    private AiPlayerManager aiPlayers;
 
     public void init() {
         Manager.gI();
@@ -145,6 +147,10 @@ public class ServerManager {
 
             startTopUpdater();
             AdminWeb.start();
+            aiPlayers = AiPlayerManager.start(Manager.MAX_AI_PLAYERS);
+            if (aiPlayers != null) {
+                Runtime.getRuntime().addShutdownHook(new Thread(aiPlayers::close, "Save AI players"));
+            }
         } catch (Exception e) {
             Logger.logException(this.getClass(), e);
         }
@@ -281,6 +287,9 @@ public class ServerManager {
 
     public void close() {
         isRunning = false;
+        if (aiPlayers != null) {
+            aiPlayers.close();
+        }
         AdminWeb.stop();
         try {
             ClanService.gI().close();

@@ -74,6 +74,7 @@ public final class Manager {
     public static byte SECOND_WAIT_LOGIN = 5;
     public static int MAX_PER_IP = 1000;
     public static int MAX_PLAYER = 2000;
+    public static int MAX_AI_PLAYERS = 100;
     public static volatile byte RATE_EXP_SERVER = 1;
     public static boolean LOCAL = false;
     public static boolean TEST = false;
@@ -1074,6 +1075,13 @@ public final class Manager {
         }
         if ((value = properties.get("server.maxplayer")) != null) {
             MAX_PLAYER = Integer.parseInt(String.valueOf(value));
+        }
+        String aiCapacity = properties.getProperty("ai.players.max", "100").trim();
+        try {
+            MAX_AI_PLAYERS = Math.max(0, Math.min(100, Integer.parseInt(aiCapacity)));
+        } catch (NumberFormatException e) {
+            Logger.error("Giá trị ai.players.max phải là số từ 0 đến 100. Đã tắt AI.\n");
+            MAX_AI_PLAYERS = 0;
         }
         if ((value = properties.get("server.expserver")) != null) {
             RATE_EXP_SERVER = Byte.parseByte(String.valueOf(value));

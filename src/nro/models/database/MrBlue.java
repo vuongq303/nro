@@ -1,6 +1,7 @@
 package nro.models.database;
 
 import com.google.gson.Gson;
+import nro.models.Bot.AiPlayerSession;
 import nro.models.admin.AdminAccounts;
 import nro.models.radar.OptionCard;
 import nro.models.radar.Card;
@@ -60,6 +61,8 @@ import nro.models.player.KOLProgressData;
 
 public class MrBlue {
 
+    private static final long AI_RECONNECT_DELAY_MS = 60_000L;
+
     public static Player login(MySession session, AntiLogin al) {
         Player player = null;
         LocalResultSet rs = null;
@@ -75,24 +78,21 @@ public class MrBlue {
                     Service.gI().sendThongBaoOK(session, "Tài khoản này đang bị khóa. Liên hệ Admin để biết thêm thông tin");
                     return null;
                 }
-                session.userId = accountId;
-                session.isAdmin = rs.getBoolean("is_admin");
-                session.lastTimeLogout = rs.getTimestamp("last_time_logout").getTime();
-                session.actived = rs.getBoolean("active");
-                session.goldBar = rs.getInt("account.thoi_vang");
-                session.luotquay = rs.getInt("account.luotquay");
-                session.gold = rs.getLong("account.vang");
-                session.eventPoint = rs.getInt("account.event_point");
-                session.bdPlayer = rs.getDouble("account.bd_player");
-                session.vnd = rs.getInt("vnd");
-                session.tongnap = rs.getInt("tongnap");
-                session.vip = rs.getInt("vip");
+                Client client = Client.gI();
+                Player active = client.getPlayerByUser(accountId);
+                boolean replaceAi = active != null && active.getSession() instanceof AiPlayerSession;
+                if (!rs.getBoolean("is_admin") && !replaceAi && client.getPlayers().size() >= Manager.MAX_PLAYER) {
+                    Service.gI().sendThongBaoOK(session, "Máy chủ hiện đang quá tải, "
+                            + "cư dân vui lòng di chuyển sang máy chủ khác.");
+                    al.reset();
+                    return null;
+                }
+                loadAccountSession(session, rs, accountId);
                 long lastTimeLogin = rs.getTimestamp("last_time_login").getTime();
                 int secondsPass1 = (int) ((System.currentTimeMillis() - lastTimeLogin) / 1000);
                 long lastTimeLogout = rs.getTimestamp("last_time_logout").getTime();
                 int secondsPass = (int) ((System.currentTimeMillis() - lastTimeLogout) / 1000);
                 long createTime = rs.getTimestamp("create_time").getTime();
-                int deltaTime = (int) ((System.currentTimeMillis() - createTime) / 1000);
 
                 if (secondsPass1 < Manager.SECOND_WAIT_LOGIN) {
                     if (secondsPass < secondsPass1) {
@@ -101,15 +101,17 @@ public class MrBlue {
                     }
                     Service.gI().sendWaitToLogin(session, Manager.SECOND_WAIT_LOGIN - secondsPass1);
                     return null;
-                } else if (rs.getTimestamp("last_time_login").getTime() > session.lastTimeLogout
-                        && (plInGame = Client.gI().getPlayerByUser(session.userId)) != null) {
-                    if (plInGame != null) {
-                        Client.gI().kickSession(plInGame.getSession());
-                    }
+                } else if (!replaceAi && lastTimeLogin > session.lastTimeLogout && active != null) {
+                    client.kickSession(active.getSession());
                 } else {
                     if (secondsPass < Manager.SECOND_WAIT_LOGIN) {
                         Service.gI().sendWaitToLogin(session, Manager.SECOND_WAIT_LOGIN - secondsPass);
                     } else {
+                        if (replaceAi) {
+                            client.kickSession(active.getSession());
+                        }
+                        rs.dispose();
+                        rs = null;
                         rs = LocalManager.executeQuery("select * from player where account_id = ? limit 1", session.userId);
                         if (!rs.first()) {
                             //-28 -4 version data game
@@ -118,20 +120,11 @@ public class MrBlue {
                             DataGame.sendDataItemBG(session);
                             Service.gI().switchToCreateChar(session);
                         } else {
-                            plInGame = Client.gI().getPlayerByUser(session.userId);
+                            plInGame = client.getPlayerByUser(session.userId);
                             if (plInGame != null) {
-                                Client.gI().kickSession(plInGame.getSession());
+                                client.kickSession(plInGame.getSession());
                             }
-                            if ((player = loadPlayer(rs, false)) != null) {
-                                player.isPlayer = true;
-                                player.deltaTime = deltaTime;
-                                player.point_sukien = rs.getInt("point_sukien");
-                                player.point_sukien1 = rs.getInt("point_sukien1");
-                                player.point_sukien2 = rs.getInt("point_sukien2");
-                                player.thachdauwhis = rs.getInt("thachdauwhis");
-                                player.point_maydam = rs.getInt("point_maydam");
-                                player.total_damage_maydam = rs.getLong("total_damage_maydam");
-                                player.isNewMember = !Util.isTimeDifferenceGreaterThanNDays(createTime, 35);
+                            if ((player = loadPlayableCharacter(rs, createTime)) != null) {
                                 LocalManager.executeUpdate("update account set last_time_login = '" + new Timestamp(System.currentTimeMillis()) + "', ip_address = '" + session.ipAddress + "' where id = " + session.userId);
                             }
                         }
@@ -154,6 +147,88 @@ public class MrBlue {
             if (rs != null) {
                 rs.dispose();
             }
+        }
+        return player;
+    }
+
+    private static void loadAccountSession(MySession session, LocalResultSet account, int accountId) throws Exception {
+        session.userId = accountId;
+        session.isAdmin = account.getBoolean("is_admin");
+        session.lastTimeLogout = account.getTimestamp("last_time_logout").getTime();
+        session.actived = account.getBoolean("active");
+        session.goldBar = account.getInt("thoi_vang");
+        session.luotquay = account.getInt("luotquay");
+        session.gold = account.getLong("vang");
+        session.eventPoint = account.getInt("event_point");
+        session.bdPlayer = account.getDouble("bd_player");
+        session.vnd = account.getInt("vnd");
+        session.tongnap = account.getInt("tongnap");
+        session.vip = account.getInt("vip");
+    }
+
+    public static Player loadAiPlayer(AiPlayerSession session) throws Exception {
+        int accountId = session.userId;
+        long createTime;
+        String name;
+        byte gender;
+        LocalResultSet account = LocalManager.executeQuery("""
+                SELECT account.username, account.is_admin, account.last_time_logout,
+                       account.active, account.thoi_vang, account.luotquay, account.vang,
+                       account.event_point, account.bd_player, account.vnd, account.tongnap,
+                       account.vip, account.create_time, ai.character_name, ai.preferred_gender
+                FROM account JOIN ai_player_account ai ON ai.account_id = account.id
+                WHERE account.id = ? AND ai.enabled = 1 AND account.active = 1 AND account.ban = 0
+                    AND account.is_admin = 0 AND account.admin = 0
+                """, accountId);
+        try {
+            if (!account.first() || AdminAccounts.isTimedBanned(accountId)) {
+                return null;
+            }
+            loadAccountSession(session, account, accountId);
+            session.uu = account.getString("username");
+            if (System.currentTimeMillis() - session.lastTimeLogout < AI_RECONNECT_DELAY_MS) {
+                return null;
+            }
+            Timestamp created = account.getTimestamp("create_time");
+            createTime = created == null ? System.currentTimeMillis() : created.getTime();
+            name = account.getString("character_name");
+            gender = account.getByte("preferred_gender");
+        } finally {
+            account.dispose();
+        }
+
+        LocalResultSet character = LocalManager.executeQuery("SELECT * FROM player WHERE account_id = ? LIMIT 1", accountId);
+        try {
+            if (character.first()) {
+                return loadPlayableCharacter(character, createTime);
+            }
+        } finally {
+            character.dispose();
+        }
+        if (name == null || !name.matches("[a-z0-9]{5,10}") || gender < 0 || gender > 2
+                || !PlayerDAO.createNewPlayer(accountId, name, gender, -1)) {
+            return null;
+        }
+        character = LocalManager.executeQuery("SELECT * FROM player WHERE account_id = ? LIMIT 1", accountId);
+        try {
+            return character.first() ? loadPlayableCharacter(character, createTime) : null;
+        } finally {
+            character.dispose();
+        }
+    }
+
+    private static Player loadPlayableCharacter(LocalResultSet row, long createTime) throws Exception {
+        Player player = loadPlayer(row, false);
+        if (player != null) {
+            player.isPlayer = true;
+            player.deltaTime = (int) ((System.currentTimeMillis() - createTime) / 1000);
+            player.point_sukien = row.getInt("point_sukien");
+            player.point_sukien1 = row.getInt("point_sukien1");
+            player.point_sukien2 = row.getInt("point_sukien2");
+            player.thachdauwhis = row.getInt("thachdauwhis");
+            player.point_maydam = row.getInt("point_maydam");
+            player.total_damage_maydam = row.getLong("total_damage_maydam");
+            player.isNewMember = !Util.isTimeDifferenceGreaterThanNDays(createTime, 35);
         }
         return player;
     }

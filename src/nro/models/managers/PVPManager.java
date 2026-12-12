@@ -3,27 +3,26 @@ package nro.models.managers;
 import nro.models.matches.PVP;
 import nro.models.player.Player;
 import nro.models.utils.Functions;
-import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class PVPManager implements Runnable {
 
-    private static PVPManager i;
-    private ArrayList<PVP> pvps;
-    private boolean isRunning;
-    private ExecutorService executor = Executors.newSingleThreadExecutor();
-
-    public static PVPManager gI() {
-        if (i == null) {
-            i = new PVPManager();
-        }
-        return i;
+    private static class Holder {
+        private static final PVPManager INSTANCE = new PVPManager();
     }
 
-    public PVPManager() {
-        this.pvps = new ArrayList<>();
-        this.isRunning = true;
+    private final List<PVP> pvps = new CopyOnWriteArrayList<>();
+    private volatile boolean isRunning = true;
+    private final ExecutorService executor = Executors.newSingleThreadExecutor();
+
+    public static PVPManager gI() {
+        return Holder.INSTANCE;
+    }
+
+    private PVPManager() {
         executor.submit(this); 
     }
 
@@ -37,7 +36,7 @@ public class PVPManager implements Runnable {
 
     public PVP getPVP(Player player) {
         for (PVP pvp : this.pvps) {
-            if (pvp.p1.equals(player) || pvp.p2.equals(player)) {
+            if (player != null && (pvp.p1 == player || pvp.p2 == player)) {
                 return pvp;
             }
         }

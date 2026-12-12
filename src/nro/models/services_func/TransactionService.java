@@ -15,6 +15,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Executors;
+import nro.models.Bot.AiPlayerSession;
 import nro.models.Bot.Bot;
 import nro.models.server.ServerManager;
 
@@ -75,6 +76,10 @@ public class TransactionService implements Runnable {
                     playerId = msg.reader().readInt();
                     plMap = pl.zone.getPlayerInMap(playerId);
                     if (plMap != null && plMap.isPl()) {
+                        if (plMap.getSession() instanceof AiPlayerSession) {
+                            Service.gI().sendThongBao(pl, "Nhân vật AI hiện không nhận giao dịch.");
+                            return;
+                        }
                         if (plMap.tradeWVP) {
                             return;
                         }

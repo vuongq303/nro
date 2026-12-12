@@ -5,6 +5,7 @@ import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.SocketException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import nro.models.interfaces.IKeySessionHandler;
 import nro.models.interfaces.IMessageHandler;
 import nro.models.interfaces.IMessageSendCollect;
@@ -14,9 +15,9 @@ import nro.models.utils.StringUtil;
 public class Session implements ISession {
 
     private static ISession instance;
-    private static int ID_INIT;
+    private static final AtomicInteger NEXT_ID = new AtomicInteger();
 
-    private final int id = ID_INIT++;
+    private final int id = NEXT_ID.getAndIncrement();
     private final Socket socket;
     private final String ip;
     private byte[] KEYS = "NRO".getBytes();
@@ -54,35 +55,52 @@ public class Session implements ISession {
         this.tCollector = new Thread(this.collector, "Collector - IP : " + ip);
     }
 
+    protected Session(String localIdentity) {
+        this.ip = localIdentity;
+        this.socket = null;
+        this.sender = null;
+        this.collector = null;
+        this.tSender = null;
+        this.tCollector = null;
+    }
+
     @Override
     public ISession start() {
-        this.tSender.start();
-        this.tCollector.start();
+        this.startSend();
+        this.startCollect();
         return this;
     }
 
     @Override
     public ISession startSend() {
-        this.tSender.start();
+        if (this.tSender != null) {
+            this.tSender.start();
+        }
         return this;
     }
 
     @Override
     public ISession startCollect() {
-        this.tCollector.start();
+        if (this.tCollector != null) {
+            this.tCollector.start();
+        }
         return this;
     }
 
     @Override
     public ISession setSendCollect(IMessageSendCollect collect) {
-        this.sender.setSend(collect);
-        this.collector.setCollect(collect);
+        if (this.sender != null) {
+            this.sender.setSend(collect);
+            this.collector.setCollect(collect);
+        }
         return this;
     }
 
     @Override
     public ISession setMessageHandler(IMessageHandler handler) {
-        this.collector.setMessageHandler(handler);
+        if (this.collector != null) {
+            this.collector.setMessageHandler(handler);
+        }
         return this;
     }
 
@@ -94,18 +112,22 @@ public class Session implements ISession {
 
     @Override
     public void sendMessage(Message msg) {
-        if (this.isConnected() && msg != null) {
+        if (this.sender != null && this.isConnected() && msg != null) {
             this.sender.sendMessage(msg);
         }
     }
 
     @Override
     public void doSendMessage(Message msg) throws Exception {
-        this.sender.doSendMessage(msg);
+        if (this.sender != null) {
+            this.sender.doSendMessage(msg);
+        }
     }
 
     public void queueResourceStream(Sender.ResourceStream stream) {
-        this.sender.queueResourceStream(stream);
+        if (this.sender != null) {
+            this.sender.queueResourceStream(stream);
+        }
     }
 
     void abortTransport() {
@@ -139,7 +161,7 @@ public class Session implements ISession {
 
     @Override
     public boolean isConnected() {
-        return this.connected.get() && !this.socket.isClosed();
+        return this.connected.get() && (this.socket == null || !this.socket.isClosed());
     }
 
     @Override
@@ -159,7 +181,10 @@ public class Session implements ISession {
 
     @Override
     public int getNumMessages() {
-        return this.isConnected() ? this.sender.getNumMessages() : -1;
+        if (!this.isConnected()) {
+            return -1;
+        }
+        return this.sender == null ? 0 : this.sender.getNumMessages();
     }
 
     @Override
@@ -177,6 +202,9 @@ public class Session implements ISession {
             return;
         }
         this.sentKey = false;
+        if (this.socket == null) {
+            return;
+        }
         this.abortTransport();
         this.sender.close();
         this.collector.close();

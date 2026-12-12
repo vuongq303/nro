@@ -17,11 +17,11 @@ import nro.models.services_dungeon.NgocRongNamecService;
 import nro.models.utils.Functions;
 import nro.models.utils.Logger;
 import java.sql.Timestamp;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
+import nro.models.Bot.AiPlayerSession;
 import nro.models.services.shenron.SummonDragonNamek;
 
 /**
@@ -35,39 +35,29 @@ public class Client implements Runnable {
     // Coordinate loading, saving and administrative changes to player state.
     public static final Object PLAYER_STATE_LOCK = new Object();
 
-    private static Client instance;
+    private static final class Instance {
+        private static final Client CLIENT = new Client();
+    }
 
-    private final Map<Long, Player> players_id = new HashMap<>();
-    private final Map<Integer, Player> players_userId = new HashMap<>();
-    private final Map<String, Player> players_name = new HashMap<>();
+    private final Map<Long, Player> players_id = new ConcurrentHashMap<>();
+    private final Map<Integer, Player> players_userId = new ConcurrentHashMap<>();
+    private final Map<String, Player> players_name = new ConcurrentHashMap<>();
     @Getter
-    private final List<Player> players = new ArrayList<>();
+    private final CopyOnWriteArrayList<Player> players = new CopyOnWriteArrayList<>();
 
     private Client() {
         Executors.newSingleThreadExecutor().submit(this, "Update Client");
     }
 
     public static Client gI() {
-        if (instance == null) {
-            instance = new Client();
-        }
-        return instance;
+        return Instance.CLIENT;
     }
 
     public void put(Player player) {
-        if (!players_id.containsKey(player.id)) {
-            this.players_id.put(player.id, player);
-        }
-        if (!players_name.containsValue(player)) {
-            this.players_name.put(player.name, player);
-        }
-        if (!players_userId.containsValue(player)) {
-            this.players_userId.put(player.getSession().userId, player);
-        }
-        if (!players.contains(player)) {
-            this.players.add(player);
-        }
-
+        this.players_id.putIfAbsent(player.id, player);
+        this.players_name.putIfAbsent(player.name, player);
+        this.players_userId.putIfAbsent(player.getSession().userId, player);
+        this.players.addIfAbsent(player);
     }
 
     private void remove(MySession session) {
@@ -79,25 +69,23 @@ public class Client implements Runnable {
         }
         if (session.joinedGame) {
             session.joinedGame = false;
-            try {
-                LocalManager.executeUpdate("update account set last_time_logout = ? where id = ?", new Timestamp(System.currentTimeMillis()), session.userId);
-            } catch (Exception e) {
-                Logger.logException(Client.class, e);
+            if (!(session instanceof AiPlayerSession)) {
+                try {
+                    LocalManager.executeUpdate("update account set last_time_logout = ? where id = ?", new Timestamp(System.currentTimeMillis()), session.userId);
+                } catch (Exception e) {
+                    Logger.logException(Client.class, e);
+                }
             }
         }
-        ServerManager.gI().disconnect(session);
+        if (!(session instanceof AiPlayerSession)) {
+            ServerManager.gI().disconnect(session);
+        }
     }
 
     private void remove(Player player, int userId) {
-        if (this.players_id.get(player.id) == player) {
-            this.players_id.remove(player.id);
-        }
-        if (this.players_name.get(player.name) == player) {
-            this.players_name.remove(player.name);
-        }
-        if (this.players_userId.get(userId) == player) {
-            this.players_userId.remove(userId);
-        }
+        this.players_id.remove(player.id, player);
+        this.players_name.remove(player.name, player);
+        this.players_userId.remove(userId, player);
         this.players.remove(player);
         if (!player.beforeDispose) {
             Zone lastZone;
@@ -168,7 +156,7 @@ public class Client implements Runnable {
     }
 
     public Player getPlayer(String name) {
-        return this.players_name.get(name);
+        return name == null ? null : this.players_name.get(name);
     }
 
     public void close() {
@@ -202,8 +190,7 @@ public class Client implements Runnable {
     }
 
     public Player getPlayerByID(int playerId) {
-        for (int i = 0; i < players.size(); i++) {
-            Player player = players.get(i);
+        for (Player player : players) {
             if (player != null && player.id == playerId) {
                 return player;
             }

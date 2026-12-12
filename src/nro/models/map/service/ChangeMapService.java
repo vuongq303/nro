@@ -1,5 +1,6 @@
 package nro.models.map.service;
 
+import nro.models.Bot.AiPlayerSession;
 import nro.models.consts.ConstMap;
 import nro.models.consts.ConstNpc;
 import nro.models.consts.ConstPlayer;
@@ -369,12 +370,14 @@ public class ChangeMapService {
                         ? map.groundPosition(targetX, 100) : map.recoverPosition(targetX, y);
                 byte spaceship = typeSpace == AUTO_SPACE_SHIP
                         ? pl.haveTennisSpaceShip ? TENNIS_SPACE_SHIP : DEFAULT_SPACE_SHIP : typeSpace;
-                Message frame = pl.isPl() ? destination.prepareMapInfo(pl, position, spaceship) : null;
-                if (pl.isPl() && frame == null) {
+                boolean headless = pl.getSession() instanceof AiPlayerSession;
+                boolean needsMapFrame = pl.isPl() && !headless;
+                Message frame = needsMapFrame ? destination.prepareMapInfo(pl, position, spaceship) : null;
+                if (needsMapFrame && frame == null) {
                     return rejectTransfer(pl, "Không thể tải bản đồ này");
                 }
                 try {
-                    performTransfer(pl, current, destination, position, typeSpace, spaceship, frame, entry);
+                    performTransfer(pl, current, destination, position, typeSpace, spaceship, frame, entry, headless);
                     return true;
                 } finally {
                     if (frame != null) {
@@ -405,7 +408,7 @@ public class ChangeMapService {
     }
 
     private void performTransfer(Player pl, Zone current, Zone zoneJoin, Map.Position position,
-            byte typeSpace, byte spaceship, Message frame, Zone.PlayerEntry entry) {
+            byte typeSpace, byte spaceship, Message frame, Zone.PlayerEntry entry, boolean headless) {
         boolean currMapIsCold = current != null && MapService.gI().isMapCold(current.map);
         boolean nextMapIsCold = MapService.gI().isMapCold(zoneJoin.map);
         boolean currMapIsTL = current != null && MapService.gI().isMapTuongLai(current.map);
@@ -443,6 +446,8 @@ public class ChangeMapService {
             if (frame != null) {
                 Service.gI().clearMap(pl);
                 pl.sendMessage(frame);
+            }
+            if (frame != null || headless) {
                 pl.timeChangeZone = System.currentTimeMillis();
             } else {
                 zoneJoin.load_Me_To_Another(pl);
@@ -492,6 +497,9 @@ public class ChangeMapService {
         }
         checkJoinSpecialMap(pl);
         checkJoinMapMaBu(pl);
+        if (headless && pl.zone == zoneJoin) {
+            finishLoadMapInZone(pl);
+        }
     }
 
     public void changeMapWaypoint(Player player) {
@@ -596,7 +604,9 @@ public class ChangeMapService {
     private void finishLoadMapInZone(Player player) {
         try {
             player.zone.load_Me_To_Another(player);
-            player.zone.load_Another_To_Me(player);
+            if (!(player.getSession() instanceof AiPlayerSession)) {
+                player.zone.load_Another_To_Me(player);
+            }
         } catch (Exception e) {
         }
         Service.gI().sendEffAllPlayerMapToMe(player);
