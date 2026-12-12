@@ -26,7 +26,15 @@ final class AiStatTraining {
     private AiStatTraining() {
     }
 
-    static boolean tutorial(NPoint points) {
+    static boolean tutorial(Player actor) {
+        NPoint points = actor.nPoint;
+        if (points.limitPower == NPoint.MAX_LIMIT && points.hpg >= points.getHpMpLimit()
+                && points.mpg >= points.getHpMpLimit() && points.dameg >= points.getDameLimit()) {
+            // This objective is already fulfilled by the maximum base stats.
+            TaskService tasks = TaskService.gI();
+            tasks.checkDoneTaskUseTiemNang(actor);
+            return tasks.getIdTask(actor) != ConstTask.TASK_3_0;
+        }
         return increase(points, DAMAGE, 1, 0) || increase(points, HP, 1, 0) || increase(points, KI, 1, 0);
     }
 

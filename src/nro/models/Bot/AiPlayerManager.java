@@ -33,13 +33,17 @@ public final class AiPlayerManager implements AutoCloseable {
     private static final int DECISIONS_PER_TICK = 7;
     private static final int SAVE_SPACING_MS = 100;
     private static final String ROSTER_SQL = """
-            SELECT ai.account_id, ai.profile
+            SELECT ai.account_id, ai.profile, %s AS black_flag
             FROM ai_player_account AS ai
             JOIN account AS a ON a.id = ai.account_id
+            %s
             WHERE ai.enabled = 1 AND a.active = 1 AND a.ban = 0 AND a.is_admin = 0 AND a.admin = 0
             ORDER BY ai.account_id
             LIMIT ?
             """;
+    private static final String BLACK_FLAG_ROSTER_SQL = ROSTER_SQL.formatted("COALESCE(flag.enabled, 0)",
+            "LEFT JOIN ai_black_flag_account AS flag ON flag.account_id = ai.account_id");
+    private static final String ORIGINAL_ROSTER_SQL = ROSTER_SQL.formatted("0", "");
 
     private final int capacity;
     private final ScheduledExecutorService worker;
@@ -117,33 +121,51 @@ public final class AiPlayerManager implements AutoCloseable {
     }
 
     private void refreshRoster() throws SQLException {
-        Map<Integer, String> enabled = new LinkedHashMap<>();
-        try (Connection connection = LocalManager.gI().getConnection();
-                PreparedStatement query = connection.prepareStatement(ROSTER_SQL)) {
-            query.setInt(1, capacity);
-            try (ResultSet rows = query.executeQuery()) {
-                while (rows.next()) {
-                    enabled.put(rows.getInt("account_id"), rows.getString("profile"));
+        Map<Integer, RosterEntry> enabled;
+        try (Connection connection = LocalManager.getConnection()) {
+            try {
+                enabled = readRoster(connection, BLACK_FLAG_ROSTER_SQL);
+            } catch (SQLException error) {
+                if (!"42S02".equals(error.getSQLState())) {
+                    throw error;
+                }
+                try {
+                    enabled = readRoster(connection, ORIGINAL_ROSTER_SQL);
+                } catch (SQLException originalError) {
+                    if (!"42S02".equals(originalError.getSQLState())) {
+                        throw originalError;
+                    }
+                    enabled = Map.of();
                 }
             }
-        } catch (SQLException e) {
-            if (!"42S02".equals(e.getSQLState())) {
-                throw e;
-            }
-            // Existing installations can run without the optional AI account table.
         }
         for (Actor actor : actors.values()) {
             actor.enabled = enabled.containsKey(actor.accountId);
         }
-        enabled.forEach((id, profile) -> {
+        enabled.forEach((id, entry) -> {
             Actor actor = actors.computeIfAbsent(id, Actor::new);
-            actor.profile = profile == null ? "adventurer" : profile;
+            actor.profile = entry.profile() == null ? "adventurer" : entry.profile();
+            actor.blackFlagEnabled = entry.blackFlag();
         });
         actors.values().removeIf(actor -> !actor.enabled && actor.player == null);
         rotation = new ArrayList<>(actors.values());
         if (rotation.isEmpty() || cursor >= rotation.size()) {
             cursor = 0;
         }
+    }
+
+    private Map<Integer, RosterEntry> readRoster(Connection connection, String sql) throws SQLException {
+        Map<Integer, RosterEntry> enabled = new LinkedHashMap<>();
+        try (PreparedStatement query = connection.prepareStatement(sql)) {
+            query.setInt(1, capacity);
+            try (ResultSet rows = query.executeQuery()) {
+                while (rows.next()) {
+                    enabled.put(rows.getInt("account_id"),
+                            new RosterEntry(rows.getString("profile"), rows.getBoolean("black_flag")));
+                }
+            }
+        }
+        return enabled;
     }
 
     private boolean tickActor(Actor actor, long now, boolean saveAvailable) {
@@ -207,13 +229,17 @@ public final class AiPlayerManager implements AutoCloseable {
             return;
         }
         nextLoginAt = now + LOGIN_SPACING_MS;
-        Player joined = AiPlayerRepository.connect(actor.accountId);
+        Player joined = AiPlayerRepository.connect(actor.accountId, actor.blackFlagEnabled);
         if (joined == null) {
             actor.nextActionAt = now + TAKEOVER_GRACE_MS;
             return;
         }
         actor.player = joined;
         actor.combat = new AiCombat(joined);
+        if (actor.blackFlagEnabled) {
+            actor.blackFlag = new AiBlackFlag();
+            actor.combat.setBlackFlagEnabled(true);
+        }
         actor.progression = new AiProgression();
         actor.magicTree = new AiMagicTree();
         actor.equipmentShop = new AiEquipmentShop();
@@ -229,6 +255,11 @@ public final class AiPlayerManager implements AutoCloseable {
 
     private void play(Actor actor, long now) {
         Player player = actor.player;
+        if (!actor.blackFlagEnabled && actor.blackFlag != null) {
+            actor.blackFlag.disable(player);
+            actor.blackFlag = null;
+            actor.combat.setBlackFlagEnabled(false);
+        }
         if (player.isDie()) {
             if (actor.diedAt == 0) {
                 actor.diedAt = now;
@@ -244,13 +275,16 @@ public final class AiPlayerManager implements AutoCloseable {
         if (actor.combat.recover() || actor.combat.fightDuel()) {
             return;
         }
+        if (actor.blackFlag != null && actor.blackFlag.update(player, actor.combat, now)) {
+            return;
+        }
         if (now >= actor.nextEquipmentAt) {
             actor.nextEquipmentAt = now + delay(7_000, 18_000);
             if (player.pet != null && player.pet.typePet == 0 && player.pet.getStatus() == Pet.FOLLOW
                     && !MapService.gI().isMapOffline(player.zone.map.mapId)) {
                 player.pet.changeStatus(Pet.ATTACK);
             }
-            if (inventory.equip(player, actor.profile)) {
+            if (actor.blackFlag == null && inventory.equip(player, actor.profile)) {
                 return;
             }
         }
@@ -270,7 +304,7 @@ public final class AiPlayerManager implements AutoCloseable {
             return;
         }
         if (!starter && (actor.magicTree.update(player, actor.combat, actor.profile)
-                || actor.equipmentShop.update(player, actor.combat, actor.profile))) {
+                || actor.blackFlag == null && actor.equipmentShop.update(player, actor.combat, actor.profile))) {
             return;
         }
         if (!starter && now >= actor.nextDuelAt && "fighter".equals(actor.profile)) {
@@ -357,12 +391,16 @@ public final class AiPlayerManager implements AutoCloseable {
         return ThreadLocalRandom.current().nextInt(min, max + 1);
     }
 
+    private record RosterEntry(String profile, boolean blackFlag) {}
+
     private static final class Actor {
         final int accountId;
         boolean enabled = true;
+        boolean blackFlagEnabled;
         String profile;
         Player player;
         AiCombat combat;
+        AiBlackFlag blackFlag;
         AiProgression progression;
         AiMagicTree magicTree;
         AiEquipmentShop equipmentShop;
@@ -386,6 +424,7 @@ public final class AiPlayerManager implements AutoCloseable {
             }
             player = null;
             combat = null;
+            blackFlag = null;
             progression = null;
             magicTree = null;
             equipmentShop = null;

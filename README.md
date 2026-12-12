@@ -24,6 +24,10 @@ Sau phần hướng dẫn, AI ưu tiên nhặt vật phẩm hữu ích mà mình
 
 AI giữ điểm đến giữa các lượt ra quyết định và có thể chạy, nhảy qua bậc, tiếp đất hoặc bay theo địa hình. Dùng `nro-admin.jar` mới cùng client Windows hoặc Android build lại từ Unity để client nội suy chuyển động và hiển thị đúng hoạt ảnh của AI. Khi giao tranh, AI có thể giữ cự ly, chọn chiêu ít tốn KI để kết liễu và tìm lúc an toàn để hồi phục. Tiềm năng kiếm được dùng để tăng HP, KI và sức đánh gốc theo vai trò và nhu cầu hiện tại, có tính đến chi phí học kỹ năng.
 
+Có thể nâng các tài khoản AI đang hoạt động lên 100 tỷ sức mạnh, tối đa chỉ số gốc và mặc đủ năm món Thiên Sứ Whis +8 đúng hành tinh. Dừng máy chủ, chọn cơ sở dữ liệu game trong HeidiSQL, chạy toàn bộ [sql/ai-max-power.sql](sql/ai-max-power.sql), rồi khởi động lại với `nro-admin.jar` mới. Nhân vật AI chưa tạo nhận trang bị khi máy chủ tạo nhân vật. Chỉ số và trang bị cũ được lưu trong `ai_max_power_backup`.
+
+AI được nâng sẽ bật cờ đen khi vào bản đồ PvP công cộng, tuần tra qua các khu và tìm đối thủ có cờ. Để tắt chế độ cờ đen cho tất cả bot đã bật, chạy `UPDATE ai_black_flag_account SET enabled = 0`. Chế độ tắt khi máy chủ đọc lại danh sách AI.
+
 Có thể tìm mật khẩu của một tài khoản bằng truy vấn ở cuối file SQL. Đăng nhập tài khoản đó bằng client sẽ tiếp quản nhân vật đang chơi. Máy chủ sẽ điều khiển lại sau khi người chơi rời đi. Để tạm dừng riêng một nhân vật, đổi `nro_ai_001` thành tài khoản cần dừng rồi chạy câu lệnh sau.
 
 ```sql

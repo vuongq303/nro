@@ -81,7 +81,7 @@ final class AiProgression {
             case ConstTask.TASK_1_0 -> farm(actor, combat, village, ConstMob.MOC_NHAN);
             case ConstTask.TASK_2_0 -> collect(actor, combat, village + 1, 73,
                     ConstMob.KHUNG_LONG + race);
-            case ConstTask.TASK_3_0 -> AiStatTraining.tutorial(actor.nPoint) ? "Luyện chỉ số" : null;
+            case ConstTask.TASK_3_0 -> AiStatTraining.tutorial(actor) ? "Luyện chỉ số" : null;
             case ConstTask.TASK_27_0 -> AiStatTraining.capsuleQuest(actor, skillReserve(actor, nextStudy(actor)))
                     ? "Luyện sức đánh gốc" : null;
             case ConstTask.TASK_3_1 -> collect(actor, combat, 42 + race, 78, -1);
@@ -190,7 +190,7 @@ final class AiProgression {
         }
         int task = TaskService.gI().getIdTask(actor);
         if (task == ConstTask.TASK_3_0) {
-            return AiStatTraining.tutorial(actor.nPoint) ? "Luyện chỉ số" : null;
+            return AiStatTraining.tutorial(actor) ? "Luyện chỉ số" : null;
         }
         if (actor.LearnSkill.Time > 0) {
             if (finishStudy(actor)) {
@@ -306,7 +306,7 @@ final class AiProgression {
             Item item = actor.inventory.itemsBox.get(index);
             if (item != null && item.isNotNullItem() && item.template.id == STARTER_RADAR) {
                 int quantity = item.quantity;
-                InventoryService.gI().itemBoxToBodyOrBag(actor, index);
+                InventoryService.gI().itemBoxToBodyOrBag(actor, index, !combat.isBlackFlagEnabled());
                 if (actor.inventory.itemsBox.get(index) != item || item.quantity != quantity) {
                     TaskService.gI().checkDoneTaskGetItemBox(actor);
                     return "Lấy rađa trong rương";

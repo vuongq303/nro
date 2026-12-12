@@ -14,6 +14,10 @@ public final class AiPlayerRepository {
     private AiPlayerRepository() {}
 
     public static Player connect(int accountId) {
+        return connect(accountId, false);
+    }
+
+    static Player connect(int accountId, boolean blackFlag) {
         synchronized (Client.PLAYER_STATE_LOCK) {
             Client client = Client.gI();
             if (accountId <= 0 || Manager.LOCAL || Maintenance.isRunning || client.getPlayerByUser(accountId) != null) {
@@ -22,7 +26,7 @@ public final class AiPlayerRepository {
             AiPlayerSession session = new AiPlayerSession(accountId);
             Player player = null;
             try {
-                player = MrBlue.loadAiPlayer(session);
+                player = MrBlue.loadAiPlayer(session, blackFlag);
                 if (player != null && player.zone != null && client.getPlayer(player.id) == null
                         && client.getPlayer(player.name) == null) {
                     player.setClothes.setup();

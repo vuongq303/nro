@@ -54,6 +54,7 @@ public final class AiCombat {
     private WayPoint routeWaypoint;
     private final LinkedHashMap<ItemMap, Long> retryPickupAt = new LinkedHashMap<>();
     private LuyenTap sparring;
+    private boolean blackFlagEnabled;
 
     public AiCombat(Player actor) {
         this.actor = Objects.requireNonNull(actor);
@@ -105,6 +106,14 @@ public final class AiCombat {
             return false;
         }
         return fighting.attack(target, null);
+    }
+
+    void setBlackFlagEnabled(boolean enabled) {
+        blackFlagEnabled = enabled;
+    }
+
+    boolean isBlackFlagEnabled() {
+        return blackFlagEnabled;
     }
 
     public boolean duel(AiCombat other) {
@@ -428,6 +437,9 @@ public final class AiCombat {
         }
         if (target.isBoss) {
             return actor.zone.map.type == ConstMap.MAP_NORMAL && target.typePk == ConstPlayer.PK_ALL;
+        }
+        if (blackFlagEnabled && AiBlackFlag.canFight(actor, target)) {
+            return true;
         }
         return actor.pvp instanceof PVP match && match == target.pvp && match.started
                 && (match.p1 == actor && match.p2 == target || match.p2 == actor && match.p1 == target);

@@ -62,6 +62,13 @@ import nro.models.player.KOLProgressData;
 public class MrBlue {
 
     private static final long AI_RECONNECT_DELAY_MS = 60_000L;
+    private static final String AI_CHARACTER_SQL = "SELECT * FROM player WHERE account_id = ? LIMIT 1";
+    private static final String AI_BLACK_FLAG_CHARACTER_SQL = """
+            SELECT p.*, flag.applied_player_id
+            FROM player p
+            LEFT JOIN ai_black_flag_account flag ON flag.account_id = p.account_id AND flag.enabled = 1
+            WHERE p.account_id = ? LIMIT 1
+            """;
 
     public static Player login(MySession session, AntiLogin al) {
         Player player = null;
@@ -166,7 +173,7 @@ public class MrBlue {
         session.vip = account.getInt("vip");
     }
 
-    public static Player loadAiPlayer(AiPlayerSession session) throws Exception {
+    public static Player loadAiPlayer(AiPlayerSession session, boolean blackFlag) throws Exception {
         int accountId = session.userId;
         long createTime;
         String name;
@@ -197,24 +204,41 @@ public class MrBlue {
             account.dispose();
         }
 
-        LocalResultSet character = LocalManager.executeQuery("SELECT * FROM player WHERE account_id = ? LIMIT 1", accountId);
+        String characterQuery = blackFlag ? AI_BLACK_FLAG_CHARACTER_SQL : AI_CHARACTER_SQL;
+        LocalResultSet character = LocalManager.executeQuery(characterQuery, accountId);
+        boolean hasCharacter;
         try {
-            if (character.first()) {
+            hasCharacter = character.first();
+            if (hasCharacter && (!blackFlag || hasAiLoadout(character))) {
                 return loadPlayableCharacter(character, createTime);
             }
         } finally {
             character.dispose();
         }
-        if (name == null || !name.matches("[a-z0-9]{5,10}") || gender < 0 || gender > 2
-                || !PlayerDAO.createNewPlayer(accountId, name, gender, -1)) {
+        if (!hasCharacter && (name == null || !name.matches("[a-z0-9]{5,10}") || gender < 0 || gender > 2
+                || !PlayerDAO.createNewPlayer(accountId, name, gender, -1))) {
             return null;
         }
-        character = LocalManager.executeQuery("SELECT * FROM player WHERE account_id = ? LIMIT 1", accountId);
+        if (blackFlag) {
+            // A roster entry can be queued before the normal creation flow assigns a character ID.
+            try (var connection = LocalManager.getConnection();
+                    var apply = connection.prepareStatement("CALL nro_apply_ai_max_power(?)")) {
+                apply.setInt(1, accountId);
+                apply.execute();
+            }
+        }
+        character = LocalManager.executeQuery(characterQuery, accountId);
         try {
-            return character.first() ? loadPlayableCharacter(character, createTime) : null;
+            return character.first() && (!blackFlag || hasAiLoadout(character))
+                    ? loadPlayableCharacter(character, createTime) : null;
         } finally {
             character.dispose();
         }
+    }
+
+    private static boolean hasAiLoadout(LocalResultSet character) throws Exception {
+        return character.getObject("applied_player_id") instanceof Number applied
+                && applied.intValue() == character.getInt("id");
     }
 
     private static Player loadPlayableCharacter(LocalResultSet row, long createTime) throws Exception {

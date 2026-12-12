@@ -459,6 +459,10 @@ public class InventoryService {
     }
 
     public void itemBoxToBodyOrBag(Player player, int index) {
+        itemBoxToBodyOrBag(player, index, true);
+    }
+
+    public void itemBoxToBodyOrBag(Player player, int index, boolean equip) {
         if (index < 0 || index >= player.inventory.itemsBox.size()) {
             Service.gI().sendThongBao(player, "Không thể thực hiện");
             return;
@@ -466,7 +470,7 @@ public class InventoryService {
         Item item = player.inventory.itemsBox.get(index);
         if (item.isNotNullItem()) {
             boolean done = false;
-            if (item.template.type >= 0 && item.template.type <= 5 || item.template.type == 32) {
+            if (equip && (item.template.type >= 0 && item.template.type <= 5 || item.template.type == 32)) {
                 Item previous = putItemBody(player, item, true);
                 if (previous != item) {
                     player.inventory.itemsBox.set(index, previous);
