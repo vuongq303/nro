@@ -172,6 +172,8 @@ public final class AdminWeb {
                 }
             }
             case "/api/items" -> result = AdminQueries.items(search(exchange), itemPage(exchange));
+            case "/api/item-options" -> result = AdminItemOptions.list(queryParameter(exchange, "context"),
+                    queryParameter(exchange, "itemId"));
             case "/api/balance/items" -> result = AdminItemBalance.list(search(exchange), itemPage(exchange));
             case "/api/balance/skills" -> result = AdminSkillBalance.list(search(exchange));
             case "/api/balance/bosses" -> result = AdminBossBalance.list();

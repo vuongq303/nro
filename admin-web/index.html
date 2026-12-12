@@ -149,7 +149,10 @@
               <section id="tasks-panel" class="tab-panel" role="tabpanel" aria-labelledby="tab-tasks" hidden>
                 <div class="disciple-heading">
                   <h3>Chuyển nhiệm vụ</h3>
-                  <button id="task-reload" type="button" class="button secondary" hidden>Tải lại</button>
+                  <div class="task-actions">
+                    <button id="task-open-catalog" type="button" class="button secondary">Danh mục nhiệm vụ</button>
+                    <button id="task-reload" type="button" class="button secondary" hidden>Tải lại</button>
+                  </div>
                 </div>
                 <p id="task-load-message" class="form-message" role="status" hidden></p>
                 <form id="task-form" class="action-form task-form" hidden>
@@ -160,7 +163,7 @@
                   </div>
                   <div>
                     <label for="task-query">Tìm nhiệm vụ</label>
-                    <input type="search" id="task-query" autocomplete="off" placeholder="Tên nhiệm vụ hoặc ID" aria-controls="task-target">
+                    <input type="search" id="task-query" autocomplete="off" placeholder="Tên, bước, bản đồ hoặc ID" aria-controls="task-target">
                   </div>
                   <div>
                     <label for="task-target">Nhiệm vụ muốn chuyển đến</label>
@@ -257,10 +260,11 @@
                           <label for="inventory-quantity">Số lượng</label>
                           <input id="inventory-quantity" type="number" min="1" step="1" inputmode="numeric">
                         </div>
-                        <div>
-                          <label for="inventory-options">Chỉ số có thể sửa</label>
-                          <textarea id="inventory-options" rows="2" autocomplete="off" spellcheck="false" aria-describedby="inventory-options-help"></textarea>
-                          <p id="inventory-options-help" class="small-text">Nhập ID:giá trị, cách nhau bằng dấu cách hoặc xuống dòng. Các chỉ số hệ thống được giữ nguyên.</p>
+                        <div class="option-editor-section" role="group" aria-labelledby="inventory-options-heading" aria-describedby="inventory-options-help">
+                          <h5 id="inventory-options-heading">Chỉ số có thể sửa</h5>
+                          <p id="inventory-options-help" class="small-text">Tìm theo tên để thêm chỉ số. Các chỉ số hệ thống được giữ nguyên.</p>
+                          <p id="inventory-options-status" class="form-message" role="status" hidden></p>
+                          <div id="inventory-options"></div>
                         </div>
                         <div id="inventory-expiry-field" hidden>
                           <label for="inventory-expiry-mode">Thời hạn sử dụng</label>
@@ -509,9 +513,13 @@
               <label for="quantity">Số lượng</label>
               <input id="quantity" name="quantity" type="number" min="1" max="100" step="1" inputmode="numeric" value="1" required>
             </div>
-            <label for="item-options">Chỉnh chỉ số <span class="small-text">(không bắt buộc)</span></label>
-            <input id="item-options" name="options" placeholder="47:800 21:15" maxlength="400" autocomplete="off" aria-describedby="option-format">
-            <p id="option-format" class="small-text">Nhập ID:giá trị, cách nhau bằng dấu cách. Chỉ số có cùng ID sẽ được sửa, ID mới sẽ được thêm. Các chỉ số còn lại giữ theo nguồn đã chọn.</p>
+            <fieldset id="gift-option-fields" class="option-editor-section gift-option-fields" aria-describedby="option-format" hidden>
+              <legend>Chỉnh chỉ số <span class="small-text">(không bắt buộc)</span></legend>
+              <p id="option-format" class="small-text">Chọn chỉ số theo tên để thay đổi hoặc thêm vào quà. Quà giữ các chỉ số còn lại từ nguồn đã chọn.</p>
+              <p id="gift-options-status" class="form-message" role="status" hidden></p>
+              <div id="item-options"></div>
+            </fieldset>
+            <p id="gift-effect-note" class="small-text" hidden>Vật phẩm áp dụng hiệu ứng ngay khi được tặng.</p>
             <button type="submit" id="give-submit" class="button primary" disabled>Tặng vật phẩm</button>
             <p id="gift-message" class="form-message" role="status" hidden></p>
           </form>
@@ -584,10 +592,10 @@
 
       <template id="guide-task-template">
         <details id="guide-task-catalog" class="guide-task-catalog">
-          <summary>Danh sách nhiệm vụ chính theo hành tinh</summary>
+          <summary>Danh mục nhiệm vụ trong game</summary>
           <div class="guide-task-content">
             <div class="guide-planet-field">
-              <label for="guide-planet">Hành tinh</label>
+              <label for="guide-planet">Hành tinh của tuyến chính</label>
               <select id="guide-planet" aria-controls="guide-quest-results">
                 <option value="0">Trái Đất</option>
                 <option value="1">Namek</option>

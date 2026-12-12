@@ -185,12 +185,12 @@
         "Nhặt đủ 50 Capsule kì bí (vật phẩm 380). Khi máy dò hoạt động, mỗi quái thuộc nhóm này có 20% cơ hội rơi vật phẩm. Máy có hiệu lực 30 phút.",
         "Vào Võ đài Xên Bọ Hung (103), hạ 7 Xên con của boss rồi hạ Siêu Bọ Hung ở dạng thứ hai. Trở lại Nhà Bunma báo cáo."
       ],
-      "notes": ["Bước đầu có tên 10K, nhưng đường tăng sức đánh kiểm tra 35.000 sức đánh gốc trong khi tăng bằng tiềm năng hiện dừng ở trần 26.000. Nói chuyện với Thần Mèo là cách game cho qua bước này. Lời thoại cũ của Thần Mèo có thể nhắc 500 Capsule, bộ đếm nhiệm vụ là 50 theo dữ liệu hiện dùng."],
+      "notes": ["Bước có tên 10K được tính khi gặp Thần Mèo hoặc khi tăng sức đánh gốc đạt ít nhất 35.000. Nếu chưa mở được mốc giới hạn cuối, hãy chọn cách gặp Thần Mèo. Lời thoại cũ có thể nhắc 500 Capsule, bộ đếm nhiệm vụ là 50 theo dữ liệu hiện dùng."],
       "sources": [
         {"label": "Thần Mèo tiếp nhận nhiệm vụ", "path": "src/nro/models/npc_list/Karin.java", "line": 28},
-        {"label": "Hoàn thành bước khi gặp Thần Mèo", "path": "src/nro/models/services/TaskService.java", "line": 244},
-        {"label": "Ngưỡng sức đánh của nhiệm vụ", "path": "src/nro/models/services/TaskService.java", "line": 369},
-        {"label": "Trần sức đánh gốc", "path": "src/nro/models/player/NPoint.java", "line": 1782},
+        {"label": "Hoàn thành bước khi gặp Thần Mèo", "path": "src/nro/models/services/TaskService.java", "line": 270},
+        {"label": "Ngưỡng sức đánh của nhiệm vụ", "path": "src/nro/models/services/TaskService.java", "line": 395},
+        {"label": "Trần sức đánh gốc", "path": "src/nro/models/player/NPoint.java", "line": 1768},
         {"label": "Điều kiện rơi Capsule kì bí", "path": "src/nro/models/mob/Mob.java", "line": 619},
         {"label": "Thời hạn hiệu lực máy dò", "path": "src/nro/models/item/ItemTime.java", "line": 20},
         {"label": "Dạng Siêu Bọ Hung được tính", "path": "src/nro/models/services/TaskService.java", "line": 466}

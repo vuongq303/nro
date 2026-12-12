@@ -7,7 +7,6 @@ import nro.models.combine.AdminEquipmentEdit;
 import nro.models.data.DataGame;
 import nro.models.data.LocalManager;
 import nro.models.item.Item.ItemOption;
-import nro.models.player_system.Template.ItemOptionTemplate;
 import nro.models.player_system.Template.ItemTemplate;
 import nro.models.server.Manager;
 import nro.models.services.ItemService;
@@ -40,8 +39,6 @@ final class AdminItemBalance {
     private static final Set<String> FIELDS = Set.of("name", "description", "powerRequire", "gold", "gem",
             "iconId", "part", "head", "body", "leg", "stackable", "defaultOptions", "activationId");
     private static final Set<String> REQUEST = Set.of("token", "resetOptions", "reason");
-    private static final Set<Integer> PROTECTED_OPTIONS = Set.of(1, 30, 31, 72, 73, 93, 102, 107,
-            209, 210, 213, 218, 228, 231, 232, 235, 250);
     private static final Set<Integer> SAFE_STACK_TYPES = Set.of(6, 14, 15, 16, 30);
 
     private AdminItemBalance() {}
@@ -194,17 +191,7 @@ final class AdminItemBalance {
             }
         }
         response.add("nativeOptions", nativeOptions);
-        JsonArray optionTemplates = new JsonArray();
-        for (ItemOptionTemplate option : Manager.ITEM_OPTION_TEMPLATES) {
-            if (option != null && configurable(option.id)) {
-                JsonObject entry = new JsonObject();
-                entry.addProperty("id", option.id);
-                entry.addProperty("name", option.name);
-                entry.addProperty("maxParam", maxParam(option.id));
-                optionTemplates.add(entry);
-            }
-        }
-        response.add("optionTemplates", optionTemplates);
+        response.add("optionTemplates", AdminItemOptions.balance(defaults.options()));
         JsonObject editable = new JsonObject();
         for (String key : FIELDS) {
             editable.addProperty(key, switch (key) {
@@ -287,11 +274,11 @@ final class AdminItemBalance {
                 throw new IllegalArgumentException("Mỗi chỉ số cần đúng mã id và giá trị param.");
             }
             JsonObject row = entry.getAsJsonObject();
-            int id = AdminOperations.integer(row, "id", 255);
-            if (!configurable(id)) {
+            int id = AdminOperations.integer(row, "id", AdminItemOptions.MAX_ID);
+            if (!AdminItemOptions.allowsBalance(id)) {
                 throw new IllegalArgumentException("Chỉ số " + id + " do cơ chế vật phẩm quản lý hoặc chưa có dữ liệu.");
             }
-            options.add(new TemplateOption(id, AdminOperations.integer(row, "param", maxParam(id))));
+            options.add(new TemplateOption(id, AdminOperations.integer(row, "param", AdminItemOptions.maxParam(id))));
         }
         return List.copyOf(options);
     }
@@ -304,16 +291,6 @@ final class AdminItemBalance {
         int setId = AdminOperations.integer(input, "activationId", 255);
         AdminEquipmentEdit.validateActivation(template, setId);
         return setId;
-    }
-
-    private static int maxParam(int option) {
-        return option == 6 || option == 7 ? 65_535_000 : 65_535;
-    }
-
-    private static boolean configurable(int id) {
-        return id >= 0 && id <= 255 && id < Manager.ITEM_OPTION_TEMPLATES.size()
-                && Manager.ITEM_OPTION_TEMPLATES.get(id) != null && Manager.ITEM_OPTION_TEMPLATES.get(id).id == id
-                && !PROTECTED_OPTIONS.contains(id) && !AdminEquipmentEdit.isActivationOption(id);
     }
 
     private static JsonArray optionValues(List<TemplateOption> options, boolean names) {

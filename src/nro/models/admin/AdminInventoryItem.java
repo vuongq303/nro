@@ -16,13 +16,9 @@ import nro.models.consts.ConstItem;
 import nro.models.item.Item;
 import nro.models.item.Item.ItemOption;
 import nro.models.player_system.Template.ItemOptionTemplate;
-import nro.models.server.Manager;
 import nro.models.services.ItemService;
 
 final class AdminInventoryItem {
-    private static final int MAX_OPTION_ID = 255;
-    private static final int MAX_OPTION_PARAM = 65_535;
-    private static final int MAX_FLAT_HP_KI = MAX_OPTION_PARAM * 1000;
     private static final int PERMANENT_OPTION = 73;
     private static final int EXPIRY_OPTION = 93;
     private static final int ATTACK_PERCENT_OPTION = 50;
@@ -69,6 +65,10 @@ final class AdminInventoryItem {
                 entry.addProperty("id", id);
                 entry.addProperty("param", option.param);
                 entry.addProperty("name", option.optionTemplate.name);
+                String name = option.optionTemplate.name;
+                entry.addProperty("label", name == null || name.isBlank() ? "Chỉ số mặc định ẩn" : option.getOptionString());
+                entry.addProperty("minParam", 0);
+                entry.addProperty("maxParam", AdminItemOptions.inventoryMax(item.template, id));
                 entry.addProperty("editable", isEditable(item, id));
                 options.add(entry);
             }
@@ -91,7 +91,7 @@ final class AdminInventoryItem {
                 .filter(AdminInventoryItem::isExpiry).findFirst().orElse(null);
         JsonObject description = new JsonObject();
         description.addProperty("timed", expiry != null);
-        description.addProperty("maxDays", MAX_OPTION_PARAM);
+        description.addProperty("maxDays", AdminItemOptions.MAX_PARAM);
         if (expiry == null) {
             description.add("remainingDays", JsonNull.INSTANCE);
             description.add("expiresAt", JsonNull.INSTANCE);
@@ -117,7 +117,7 @@ final class AdminInventoryItem {
                     && item.itemOptions.stream().noneMatch(option -> option.param == 0)
                     && (current != null || ItemService.gI().getDefaultItemOptions(item.template).stream()
                     .anyMatch(AdminInventoryItem::isExpiry))) {
-                ItemOptionTemplate permanent = configuredOption(PERMANENT_OPTION);
+                ItemOptionTemplate permanent = AdminItemOptions.configured(PERMANENT_OPTION);
                 if (permanent == null) {
                     throw new IllegalArgumentException("Máy chủ chưa cấu hình chỉ số vật phẩm vĩnh viễn.");
                 }
@@ -126,7 +126,7 @@ final class AdminInventoryItem {
             return;
         }
         if (current == null) {
-            ItemOptionTemplate expiry = configuredOption(EXPIRY_OPTION);
+            ItemOptionTemplate expiry = AdminItemOptions.configured(EXPIRY_OPTION);
             if (expiry == null) {
                 throw new IllegalArgumentException("Máy chủ chưa cấu hình chỉ số hạn dùng.");
             }
@@ -153,10 +153,10 @@ final class AdminInventoryItem {
         }
 
         Integer quantity = update ? optional(input, "quantity", maxQuantity(item, equipped)) : null;
-        Integer expiryDays = update ? optional(input, "expiryDays", MAX_OPTION_PARAM) : null;
+        Integer expiryDays = update ? optional(input, "expiryDays", AdminItemOptions.MAX_PARAM) : null;
         Integer upgradeLevel = equipment ? optional(input, "upgradeLevel", AdminEquipmentEdit.maxUpgradeLevel()) : null;
         Integer openedStars = equipment ? optional(input, "openedStars", AdminEquipmentEdit.maxOpenedStars()) : null;
-        Integer activationId = equipment ? optional(input, "activationId", MAX_OPTION_ID) : null;
+        Integer activationId = equipment ? optional(input, "activationId", AdminItemOptions.MAX_ID) : null;
         Integer attackPercent = equipment ? optional(input, "attackPercent", MAX_ATTACK_PERCENT) : null;
         boolean replaceOptions = update && input.has("options");
         boolean editEquipment = upgradeLevel != null || openedStars != null || activationId != null;
@@ -191,7 +191,7 @@ final class AdminInventoryItem {
             AdminEquipmentEdit.apply(updated, upgradeLevel, openedStars, activationId);
         }
         if (attackPercent != null) {
-            ItemOptionTemplate template = configuredOption(ATTACK_PERCENT_OPTION);
+            ItemOptionTemplate template = AdminItemOptions.configured(ATTACK_PERCENT_OPTION);
             if (attackPercent < 1 || template == null || !AdminEquipmentEdit.supportsUpgrade(updated)) {
                 throw new IllegalArgumentException("Chỉ có thể thêm 1–100% sức đánh cho áo, quần, găng, giày và nhẫn/rađa.");
             }
@@ -223,22 +223,14 @@ final class AdminInventoryItem {
         return input.has(key) ? AdminOperations.integer(input, key, max) : null;
     }
 
-    private static boolean isEditable(Item item, int id) {
-        return !isManaged(item, id) && configuredOption(id) != null;
+    static boolean isEditable(Item item, int id) {
+        return !isManaged(item, id) && AdminItemOptions.configured(id) != null;
     }
 
     private static boolean isManaged(Item item, int id) {
         return id == EXPIRY_OPTION || AdminEquipmentEdit.isActivationOption(id)
                 || (id == 72 || id == 209) && AdminEquipmentEdit.supportsUpgrade(item)
                 || (id == 102 || id == 107 || id == 218 || id == 228) && AdminEquipmentEdit.supportsOpenedStars(item);
-    }
-
-    private static ItemOptionTemplate configuredOption(int id) {
-        if (id < 0 || id > MAX_OPTION_ID || id >= Manager.ITEM_OPTION_TEMPLATES.size()) {
-            return null;
-        }
-        ItemOptionTemplate template = ItemService.gI().getItemOptionTemplate(id);
-        return template != null && template.id == id ? template : null;
     }
 
     private static List<ItemOption> readOptions(Item item, JsonElement values) {
@@ -250,7 +242,7 @@ final class AdminInventoryItem {
         Map<OptionValue, Integer> legacyValues = new HashMap<>();
         for (ItemOption existing : item.itemOptions) {
             int id = existing.optionTemplate.id;
-            if ((existing.param < 0 || existing.param > maxOptionParam(id)) && isEditable(item, id)) {
+            if ((existing.param < 0 || existing.param > AdminItemOptions.maxParam(id)) && isEditable(item, id)) {
                 legacyValues.merge(new OptionValue(id, existing.param), 1, Integer::sum);
             }
         }
@@ -260,8 +252,8 @@ final class AdminInventoryItem {
                 throw new IllegalArgumentException("Mỗi chỉ số cần có mã và giá trị.");
             }
             JsonObject input = row.getAsJsonObject();
-            int id = AdminOperations.integer(input, "id", MAX_OPTION_ID);
-            ItemOptionTemplate template = configuredOption(id);
+            int id = AdminOperations.integer(input, "id", AdminItemOptions.MAX_ID);
+            ItemOptionTemplate template = AdminItemOptions.configured(id);
             if (template == null) {
                 throw new IllegalArgumentException("Chỉ số " + id + " chưa được máy chủ cấu hình.");
             }
@@ -269,7 +261,7 @@ final class AdminInventoryItem {
                 throw new IllegalArgumentException("Chỉ số " + id + " do hệ thống quản lý.");
             }
             int value = optionParam(input);
-            int maxValue = maxOptionParam(id);
+            int maxValue = AdminItemOptions.maxParam(id);
             if (value < 0 || value > maxValue) {
                 OptionValue key = new OptionValue(id, value);
                 Integer count = legacyValues.get(key);
@@ -281,10 +273,6 @@ final class AdminInventoryItem {
             options.add(new ItemOption(template, value));
         }
         return options;
-    }
-
-    private static int maxOptionParam(int id) {
-        return id == 6 || id == 7 ? MAX_FLAT_HP_KI : MAX_OPTION_PARAM;
     }
 
     private static int optionParam(JsonObject input) {

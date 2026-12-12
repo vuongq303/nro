@@ -247,34 +247,34 @@
       fields.append(row);
     }
 
+    const optionTemplates = item.optionTemplates ?? [];
+    const defaultOptions = item.defaultOptions ?? [];
+    const optionsEditor = createItemOptionEditor(optionTemplates, defaultOptions, { allowLegacy: true });
+    const selectable = new Set(optionTemplates.filter(option => option.selectable !== false).map(option => option.id));
     const native = item.nativeOptions ?? [];
     if (native.length) {
-      fields.append(managementNode("h4", "Chỉ số gốc tham chiếu"));
-      fields.append(itemStats(native.map(option => (option.name || "ID " + option.id).replaceAll("#", String(option.param)))));
+      const stats = managementNode("ul", "", "item-stats");
+      for (const option of native) {
+        const name = (option.name || "ID " + option.id).replaceAll("#", String(option.param));
+        const entry = managementNode("li", "");
+        if (selectable.has(option.id)) {
+          entry.append(managementButton("Chỉnh " + name, () => optionsEditor.add(option), "quiet"));
+        } else {
+          entry.className = "stat-chip";
+          entry.textContent = name;
+        }
+        stats.append(entry);
+      }
+      fields.append(managementNode("h4", "Chỉ số gốc"), stats);
     }
-    const index = new Map(item.optionTemplates.map(option => [option.id, option]));
-    const list = document.createElement("datalist");
-    list.id = "balance-option-ids";
-    list.replaceChildren(...item.optionTemplates.map(option => new Option(option.name, String(option.id))));
-    const rows = managementNode("div", "", "balance-item-options");
-    let serial = 0;
-    const addRow = (option = {}) => {
-      const key = ++serial;
-      const row = managementNode("div", "", "balance-option-row");
-      const id = inputField("option-id-" + key, "Mã chỉ số", option.id, { min: 0, max: 255 });
-      id.input.setAttribute("list", list.id);
-      const value = inputField("option-value-" + key, "Giá trị", option.param, { min: 0 });
-      row.append(id.row, value.row, managementButton("Bỏ", () => row.remove(), "quiet"));
-      rows.append(row);
-    };
-    item.defaultOptions.forEach(addRow);
-    if (index.size) {
-      fields.append(managementNode("h4", "Chỉ số mặc định tùy chỉnh"), note("Chỉ số theo mã đã nhập sẽ ghi đè. Có thể giữ nhiều dòng cùng mã nếu cần."), list, rows,
-        managementButton("Thêm chỉ số", () => addRow()));
+    if (optionTemplates.length) {
+      fields.append(managementNode("h4", "Chỉ số mặc định tùy chỉnh"),
+        note("Chọn chỉ số và nhập giá trị cho vật phẩm mới. Bỏ một dòng tùy chỉnh để dùng lại giá trị gốc của chỉ số đó."),
+        optionsEditor.element);
     }
     addReason(fields);
-    const actions = formActions(fields, controls.size > 0 || index.size > 0 || activation !== null);
-    if (item.defaultOptions.length && index.size) {
+    const actions = formActions(fields, controls.size > 0 || optionTemplates.length > 0 || activation !== null);
+    if (defaultOptions.length && optionTemplates.length) {
       actions.append(managementButton("Dùng lại chỉ số gốc", () => queueBalanceSave({ resetOptions: true, token: item.token }, itemEffectCopy)));
     }
     detail.append(form);
@@ -285,15 +285,9 @@
         if (String(raw) === String(item[key] ?? "")) continue;
         changes[key] = control.type === "number" ? numeric(control.input, control.min, control.max) : raw;
       }
-      const options = Array.from(rows.children, row => {
-        const [idField, paramField] = row.querySelectorAll("input");
-        const id = numeric(idField, 0, 255);
-        const option = index.get(id);
-        if (!option) throw new Error("Không thể chỉnh chỉ số ID " + id + ".");
-        return { id, param: numeric(paramField, 0, option.maxParam ?? 65_535) };
-      });
-      const before = item.defaultOptions.map(({ id, param }) => ({ id, param }));
-      if (JSON.stringify(options) !== JSON.stringify(before)) changes.defaultOptions = options;
+      if (optionTemplates.length && optionsEditor.isDirty()) {
+        changes.defaultOptions = optionsEditor.read();
+      }
       if (activation) {
         const selected = activation.value === "native" ? null : Number(activation.value);
         if (selected !== currentSet) changes.activationId = selected;

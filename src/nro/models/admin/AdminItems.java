@@ -16,9 +16,14 @@ import nro.models.services.InventoryService;
 import nro.models.services.ItemService;
 
 import java.util.ArrayList;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public final class AdminItems {
 
@@ -28,10 +33,10 @@ public final class AdminItems {
     }
 
     public static Grant plan(Player live, String storedBag, int itemId, int quantity, String options) {
-        return plan(live, storedBag, itemId, quantity, options, "", live == null ? 0 : live.gender);
+        return plan(live, storedBag, itemId, quantity, legacyOptions(options), "", live == null ? 0 : live.gender);
     }
 
-    static Grant plan(Player live, String storedBag, int itemId, int quantity, String options, String source,
+    static Grant plan(Player live, String storedBag, int itemId, int quantity, List<Item.ItemOption> overrides, String source,
                       int gender) {
         Template.ItemTemplate template = requireTemplate(itemId);
         if (quantity < 1 || quantity > 100) {
@@ -39,9 +44,9 @@ public final class AdminItems {
         }
 
         AdminItemSources.Variant variant = AdminItemSources.choose(AdminItemSources.forItem(template), source);
-        Map<Integer, Item.ItemOption> overrides = parseOptions(options);
         ItemService.TemplateDefaults defaults = ItemService.templateDefaults(template.id);
-        if (defaults.activationId() != null && overrides.keySet().stream().anyMatch(AdminEquipmentEdit::isActivationOption)) {
+        if (defaults.activationId() != null && overrides.stream()
+                .anyMatch(option -> AdminEquipmentEdit.isActivationOption(option.optionTemplate.id))) {
             throw new IllegalArgumentException("Mẫu vật phẩm đã quy định bộ kích hoạt. Chỉnh bộ của từng món trong kho người chơi.");
         }
         JsonArray bag = live == null ? parseArray(storedBag) : encodeItems(live.inventory.itemsBag);
@@ -147,14 +152,42 @@ public final class AdminItems {
         return ItemService.gI().getTemplate(itemId);
     }
 
-    private static Map<Integer, Item.ItemOption> parseOptions(String options) {
+    static List<Item.ItemOption> giftOptions(Template.ItemTemplate item, JsonElement input) {
+        if (input == null) return List.of();
+        if (input.isJsonPrimitive()) return legacyOptions(input.getAsString());
+        if (!input.isJsonArray()) {
+            throw new IllegalArgumentException("Chỉ số tặng cần là danh sách hoặc chuỗi mã và giá trị.");
+        }
+        JsonArray rows = input.getAsJsonArray();
+        validateOptionCount(rows.size());
+        List<Item.ItemOption> options = new ArrayList<>(rows.size());
+        for (JsonElement row : rows) {
+            if (!row.isJsonObject() || !row.getAsJsonObject().keySet().equals(Set.of("id", "param"))) {
+                throw new IllegalArgumentException("Mỗi chỉ số cần đúng mã id và giá trị param.");
+            }
+            JsonObject value = row.getAsJsonObject();
+            int id = AdminOperations.integer(value, "id", AdminItemOptions.MAX_ID);
+            if (!AdminItemOptions.allowsGift(item, id)) {
+                throw new IllegalArgumentException("Chỉ số " + id + " do cơ chế vật phẩm quản lý hoặc chưa có dữ liệu.");
+            }
+            int param = AdminOperations.integer(value, "param", AdminItemOptions.inventoryMax(item, id));
+            options.add(new Item.ItemOption(AdminItemOptions.configured(id), param));
+        }
+        return options;
+    }
+
+    private static List<Item.ItemOption> legacyOptions(String options) {
         if (options == null || options.isBlank()) {
-            return Map.of();
+            return List.of();
+        }
+        if (options.length() > 400) {
+            throw new IllegalArgumentException("Danh sách chỉ số tùy chỉnh quá dài.");
         }
 
         String[] pairs = options.strip().split("\\s+");
         validateOptionCount(pairs.length);
-        Map<Integer, Item.ItemOption> result = new LinkedHashMap<>();
+        List<Item.ItemOption> result = new ArrayList<>(pairs.length);
+        Set<Integer> ids = new HashSet<>();
         for (String pair : pairs) {
             String[] fields = pair.split(":", -1);
             if (fields.length != 2) {
@@ -163,9 +196,10 @@ public final class AdminItems {
             try {
                 int id = Integer.parseInt(fields[0]);
                 Item.ItemOption option = createOption(id, Integer.parseInt(fields[1]));
-                if (result.putIfAbsent(id, option) != null) {
+                if (!ids.add(id)) {
                     throw new IllegalArgumentException("Mỗi mã chỉ số tùy chỉnh chỉ được nhập một lần.");
                 }
+                result.add(option);
             } catch (NumberFormatException e) {
                 throw new IllegalArgumentException("Mã và giá trị chỉ số phải là số nguyên.", e);
             }
@@ -174,19 +208,25 @@ public final class AdminItems {
     }
 
     private static void applyOptions(Item item, List<Item.ItemOption> nativeOptions,
-                                     Map<Integer, Item.ItemOption> overrides) {
-        Map<Integer, Item.ItemOption> remaining = new LinkedHashMap<>(overrides);
+                                     List<Item.ItemOption> overrides) {
+        Map<Integer, Deque<Item.ItemOption>> remaining = new HashMap<>();
+        for (Item.ItemOption option : overrides) {
+            remaining.computeIfAbsent(option.optionTemplate.id, id -> new ArrayDeque<>()).addLast(option);
+        }
         for (Item.ItemOption nativeOption : nativeOptions) {
             int id = nativeOption.optionTemplate.id;
-            Item.ItemOption replacement = remaining.remove(id);
-            if (replacement != null) {
-                item.itemOptions.add(new Item.ItemOption(replacement));
-            } else if (!overrides.containsKey(id)) {
+            Deque<Item.ItemOption> replacements = remaining.get(id);
+            if (replacements == null) {
                 item.itemOptions.add(new Item.ItemOption(nativeOption));
+            } else if (!replacements.isEmpty()) {
+                item.itemOptions.add(new Item.ItemOption(replacements.removeFirst()));
             }
         }
-        for (Item.ItemOption option : remaining.values()) {
-            item.itemOptions.add(new Item.ItemOption(option));
+        for (Item.ItemOption option : overrides) {
+            Deque<Item.ItemOption> replacements = remaining.get(option.optionTemplate.id);
+            if (replacements.peekFirst() == option) {
+                item.itemOptions.add(new Item.ItemOption(replacements.removeFirst()));
+            }
         }
     }
 
@@ -232,14 +272,14 @@ public final class AdminItems {
     }
 
     private static Item.ItemOption createOption(int id, int value) {
-        if (id < 0 || id > 255 || id >= Manager.ITEM_OPTION_TEMPLATES.size()
-                || Manager.ITEM_OPTION_TEMPLATES.get(id).id != id) {
+        var template = AdminItemOptions.configured(id);
+        if (template == null) {
             throw new IllegalArgumentException("Mã chỉ số vật phẩm không hợp lệ: " + id);
         }
         if (value < 0 || value > 65535) {
             throw new IllegalArgumentException("Giá trị chỉ số vật phẩm phải từ 0 đến 65535.");
         }
-        return new Item.ItemOption(id, value);
+        return new Item.ItemOption(template, value);
     }
 
     static String serializeItems(List<Item> items) {

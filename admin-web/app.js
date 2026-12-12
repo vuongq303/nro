@@ -34,6 +34,8 @@ const views = {
   guide: { title: "Hướng dẫn", heading: "guide-title" }
 };
 const guideFiles = ["quests", "equipment", "disciple", "world", "systems"];
+const questPlanets = ["Trái Đất", "Namek", "Xayda"];
+const questLevels = ["Dễ", "Bình thường", "Khó", "Rất khó", "Địa ngục"];
 const guideTopics = [
   ["quests", "Nhiệm vụ"],
   ["boss-hunting", "Săn boss"],
@@ -355,11 +357,12 @@ async function loadTasks() {
   try {
     const data = await api(playerPath(player, "tasks"));
     if (!isCurrent()) return;
+    if (!Array.isArray(data.tasks)) throw new Error("Danh mục nhiệm vụ không hợp lệ.");
     state.tasks = data;
     const current = data.current;
     const task = data.tasks.find(item => item.id === current?.id);
     const step = task?.steps.find(item => item.index === current.index);
-    byId("task-current-name").textContent = task?.name || (current ? "Nhiệm vụ " + current.id : "Chưa có tiến độ");
+    byId("task-current-name").textContent = task?.name || (current?.id >= 0 ? "Nhiệm vụ " + current.id : "Chưa có tiến độ");
     byId("task-current-step").textContent = step ? taskStepLabel(step) + (step.count > 0 ? " · " + count(current.count) + "/" + count(step.count) : "") : "";
     byId("task-query").value = "";
     byId("task-target").replaceChildren();
@@ -377,21 +380,31 @@ function taskStepLabel(step) {
   return "Bước " + (step.index + 1) + (step.name ? " · " + step.name.replace(/\s+/g, " ").trim() : "");
 }
 
+function taskStepMeta(step) {
+  return [step.count > 0 ? "Số lượng " + count(step.count) : "",
+    step.mapName || (step.mapId >= 0 ? "Bản đồ #" + step.mapId : ""),
+    step.npcName || (step.npcId >= 0 ? "NPC #" + step.npcId : "")].filter(Boolean).join(" · ");
+}
+
+function canSkipTask(task) {
+  return task.skipAllowed ?? (task.inStory !== false);
+}
+
 function renderTaskTargets() {
   const select = byId("task-target");
   const previous = select.value;
   const query = searchText(byId("task-query").value.trim());
-  const matches = state.tasks.tasks.filter(task => searchText(task.name).includes(query) || String(task.id).includes(query));
-  const appendGroup = (label, entries) => {
-    if (!entries.length) return;
-    const group = document.createElement("optgroup");
-    group.label = label;
-    group.append(...entries.map(task => new Option(task.name + " · ID " + task.id, String(task.id))));
-    select.append(group);
-  };
-  select.replaceChildren(new Option(matches.length ? "Chọn nhiệm vụ" : "Không tìm thấy nhiệm vụ", ""));
-  appendGroup("Tuyến của nhân vật", matches.filter(task => task.inStory !== false));
-  appendGroup("Các hành tinh khác", matches.filter(task => task.inStory === false));
+  const id = /^(?:id\s*)?#?(\d+)$/.exec(query);
+  const words = query.split(/\s+/).filter(Boolean);
+  const matches = (state.tasks?.tasks ?? []).filter(task => {
+    if (!canSkipTask(task)) return false;
+    if (id) return task.id === Number(id[1]);
+    if (!words.length) return true;
+    const text = taskSearch(task);
+    return words.every(word => text.includes(word));
+  });
+  select.replaceChildren(new Option(matches.length ? "Chọn nhiệm vụ" : "Không tìm thấy nhiệm vụ",
+    ""), ...matches.map(task => new Option(task.name + " · ID " + task.id, String(task.id))));
   select.disabled = matches.length === 0;
   if (matches.some(task => String(task.id) === previous)) select.value = previous;
   renderTaskSteps(select.value === previous);
@@ -399,7 +412,7 @@ function renderTaskTargets() {
 
 function taskDestination() {
   const id = byId("task-target").value;
-  return state.tasks?.tasks.find(task => String(task.id) === id);
+  return state.tasks?.tasks.find(task => String(task.id) === id && canSkipTask(task));
 }
 
 function renderTaskSteps(keepStep = false) {
@@ -417,7 +430,7 @@ function renderTaskDestination() {
   const step = task?.steps.find(item => String(item.index) === byId("task-step").value);
   const current = state.tasks?.current;
   const detail = byId("task-destination-detail");
-  detail.textContent = step ? (step.guide || step.notify || "").trim() : "";
+  detail.textContent = step ? [taskStepMeta(step), step.guide || step.notify].filter(Boolean).join("\n").trim() : "";
   detail.hidden = !detail.textContent;
   byId("task-submit").disabled = !step || (current?.id === task.id && current?.index === step.index);
 }
@@ -552,8 +565,9 @@ function showView(view) {
   byId(views[view].heading).focus();
   if (view === "gifts") loadCatalog(state.catalogPage);
   if (view === "bosses") loadBossData(true);
-  if (view === "guide") loadGuide();
+  const guideReady = view === "guide" ? loadGuide() : null;
   window.dispatchEvent(new CustomEvent("admin:view", { detail: view }));
+  return guideReady;
 }
 
 async function loadGuide() {
@@ -592,28 +606,42 @@ async function loadGuideTasks() {
   const open = new Set(Array.from(results.querySelectorAll("details[open]"), row => row.id));
   const isCurrent = () => state.lifetime === lifetime && state.guideTaskRequest === request && planet.value === selected;
   byId("guide-task-retry").hidden = true;
-  let tasks = state.guideTasks.get(selected);
-  if (!tasks) {
+  let catalog = state.guideTasks.get(selected);
+  if (!catalog) {
     results.replaceChildren();
     setMessage("guide-task-message", "Đang tải danh sách nhiệm vụ…", "success");
+    filterGuide();
     try {
       const data = await api("/api/tasks?gender=" + selected);
       if (!Array.isArray(data.tasks)) throw new Error("Danh mục nhiệm vụ không hợp lệ.");
       if (!isCurrent()) return;
-      tasks = data.tasks;
-      state.guideTasks.set(selected, tasks);
+      catalog = data;
+      state.guideTasks.set(selected, data);
     } catch (error) {
       if (isCurrent() && error.name !== "AbortError") {
         setMessage("guide-task-message", failure(error));
         byId("guide-task-retry").hidden = false;
+        filterGuide();
       }
       return;
     }
   }
   setMessage("guide-task-message");
-  const rows = tasks.filter(task => task.inStory !== false).map(guideQuest);
-  for (const row of rows) row.open = open.has(row.id);
-  results.replaceChildren(...rows);
+  const mainTasks = catalog.tasks;
+  const names = new Map(mainTasks.map(task => [task.id, task.name]));
+  const rows = mainTasks.filter(task => task.inStory !== false).map(task => guideQuest(task, names));
+  const branches = mainTasks.filter(task => task.inStory === false).map(task => guideQuest(task, names));
+  const groups = [
+    guideTaskGroup("main", "Tuyến chính · " + questPlanets[Number(selected)], rows),
+    guideTaskGroup("branches", "Nhánh hành tinh khác", branches),
+    guideTaskGroup("side", "Nhiệm vụ phụ hằng ngày", (catalog.sideTasks ?? []).map(task => guideRecurringQuest(task, "side", "Nhiệm vụ phụ hằng ngày Bò Mộng")),
+      catalog.limits?.sidePerDay, "Bò Mộng giao ba mức Dễ, Bình thường và Khó. Danh mục hiển thị các mức đã cấu hình."),
+    guideTaskGroup("clan", "Nhiệm vụ bang hội", (catalog.clanTasks ?? []).map(task => guideRecurringQuest(task, "clan", "Nhiệm vụ bang hội Dr. Brief")),
+      catalog.limits?.clanPerDay, "Dr. Brief giao nhiệm vụ ngẫu nhiên tại Lãnh địa Bang Hội."),
+    guideTaskGroup("badge", "Nhiệm vụ huy hiệu", (catalog.badgeTasks ?? []).map(guideBadgeQuest))
+  ];
+  results.replaceChildren(...groups);
+  for (const row of results.querySelectorAll("details")) row.open = open.has(row.id) || (!open.size && row === groups[0]);
   filterGuide();
 }
 
@@ -688,12 +716,28 @@ function guideArticle(entry, topic) {
   return details;
 }
 
-function guideQuest(task) {
+function taskSearch(task) {
+  return searchText(["danh mục nhiệm vụ chính theo hành tinh", "id " + task.id, task.name, task.detail, questPlanets[task.planet],
+    ...task.steps.flatMap(step => [step.name, step.notify, step.guide, taskStepMeta(step)])].filter(Boolean).join(" "));
+}
+
+function guideTaskGroup(key, name, entries, dailyLimit, note) {
+  const group = document.createElement("details");
+  group.className = "guide-task-group";
+  group.id = "guide-task-group-" + key;
+  group.append(guideText("summary", name + " (" + count(entries.length) + ")"));
+  if (note) group.append(guideText("p", note, "small-text"));
+  if (Number.isInteger(dailyLimit)) group.append(guideText("p", "Giới hạn " + count(dailyLimit) + " lượt mỗi ngày.", "small-text"));
+  if (entries.length) group.append(...entries);
+  else group.append(guideText("p", "Máy chủ chưa có nhiệm vụ trong mục này.", "small-text"));
+  return group;
+}
+
+function guideQuest(task, names) {
   const details = document.createElement("details");
   details.className = "guide-entry";
   details.id = "guide-task-" + task.id;
-  details.dataset.search = searchText(["danh sách nhiệm vụ chính theo hành tinh", "id " + task.id, task.name, task.detail,
-    ...task.steps.flatMap(step => [step.name, step.notify, step.guide, step.mapName, step.npcName])].filter(Boolean).join(" "));
+  details.dataset.search = taskSearch(task);
   const body = document.createElement("div");
   body.className = "guide-body";
   if (task.detail) body.append(guideText("p", task.detail));
@@ -701,13 +745,51 @@ function guideQuest(task) {
   for (const step of task.steps) {
     const item = document.createElement("li");
     item.append(guideText("strong", step.name || "Bước " + (step.index + 1)));
-    const objective = [step.count > 1 ? "Số lượng " + count(step.count) : "", step.mapName, step.npcName].filter(Boolean).join(" · ");
+    const objective = taskStepMeta(step);
     if (objective) item.append(guideText("p", objective, "small-text"));
     if (step.guide) item.append(guideText("p", step.guide, "guide-note"));
-    else if (step.notify) item.append(guideText("p", step.notify, "small-text"));
+    if (step.notify && step.notify.trim() !== step.guide?.trim()) item.append(guideText("p", step.notify, "small-text"));
     list.append(item);
   }
   if (list.children.length) body.append(list);
+  const next = names.get(task.nextId);
+  if (next) body.append(guideText("p", "Tiếp theo · " + next + " · ID " + task.nextId, "small-text"));
+  if (task.terminal) body.append(guideText("p", "Mốc kết thúc tuyến nhiệm vụ.", "small-text"));
+  const planet = task.planet == null ? "" : " · " + questPlanets[task.planet];
+  details.append(guideText("summary", task.name + " · ID " + task.id + planet), body);
+  return details;
+}
+
+function guideRecurringQuest(task, category, label) {
+  const details = document.createElement("details");
+  details.className = "guide-entry";
+  details.id = "guide-" + category + "-task-" + task.id;
+  details.dataset.search = searchText(["danh mục nhiệm vụ", label, task.name, "id " + task.id, ...questLevels].join(" "));
+  const body = document.createElement("div");
+  body.className = "guide-body";
+  const levels = document.createElement("dl");
+  levels.className = "guide-task-levels";
+  for (const { level, min, max, available } of task.levels ?? []) {
+    const quantity = min === max ? count(min) : count(min) + "–" + count(max);
+    const label = quantity + (available === false ? " · Chưa có trong menu NPC" : "");
+    levels.append(guideText("dt", questLevels[level] ?? "Cấp " + level), guideText("dd", label));
+  }
+  if (levels.children.length) body.append(levels);
+  details.append(guideText("summary", task.name + " · ID " + task.id), body);
+  return details;
+}
+
+function guideBadgeQuest(task) {
+  const details = document.createElement("details");
+  details.className = "guide-entry";
+  details.id = "guide-badge-task-" + task.id;
+  const reward = task.rewardItemName || (task.rewardItemId != null ? "Vật phẩm #" + task.rewardItemId
+    : task.rewardEffectId != null ? "Hiệu ứng #" + task.rewardEffectId : "");
+  details.dataset.search = searchText(["danh mục nhiệm vụ huy hiệu", task.name, reward, "id " + task.id].filter(Boolean).join(" "));
+  const body = document.createElement("div");
+  body.className = "guide-body";
+  body.append(guideText("p", "Mục tiêu · " + count(task.count)));
+  if (reward) body.append(guideText("p", "Phần thưởng · " + reward + (task.rewardDays > 0 ? " · " + count(task.rewardDays) + " ngày" : "")));
   details.append(guideText("summary", task.name + " · ID " + task.id), body);
   return details;
 }
@@ -715,7 +797,8 @@ function guideQuest(task) {
 function filterGuide() {
   const results = byId("guide-results");
   const search = searchText(byId("guide-query").value.trim()).split(/\s+/).filter(Boolean);
-  const panels = results.querySelectorAll(".guide-topic, .guide-task-catalog");
+  const panels = results.querySelectorAll(".guide-topic, .guide-task-catalog, .guide-task-group");
+  const taskStatus = byId("guide-task-message");
   if (search.length && !state.guideOpenBeforeSearch) {
     state.guideOpenBeforeSearch = new Set(Array.from(panels).filter(panel => panel.open).map(panel => panel.id));
   } else if (!search.length && state.guideOpenBeforeSearch) {
@@ -726,7 +809,8 @@ function filterGuide() {
     entry.hidden = !search.every(word => entry.dataset.search.includes(word));
   }
   for (const panel of panels) {
-    panel.hidden = search.length > 0 && !panel.querySelector(".guide-entry:not([hidden])");
+    const hasTaskStatus = taskStatus && !taskStatus.hidden && panel.contains(taskStatus);
+    panel.hidden = search.length > 0 && !hasTaskStatus && !panel.querySelector(".guide-entry:not([hidden])");
     if (search.length && !panel.hidden) panel.open = true;
   }
   byId("guide-empty").hidden = !search.length || !panels.length || Boolean(results.querySelector(".guide-topic:not([hidden])"));
@@ -789,6 +873,285 @@ function itemStats(facts, limit = facts.length) {
   return list;
 }
 
+let optionPickerSerial = 0;
+
+function createItemOptionEditor(choices = [], values = [], { unique = false, allowLegacy = false, onChange = () => {} } = {}) {
+  const element = document.createElement("div");
+  const list = document.createElement("div");
+  const add = document.createElement("button");
+  element.className = "option-editor";
+  list.className = "option-editor-rows";
+  add.type = "button";
+  add.className = "button secondary";
+  add.textContent = "Thêm chỉ số";
+  element.append(list, add);
+
+  const maxRows = 127;
+  const rows = [];
+  let definitions = new Map();
+  let selectable = [];
+  let disabled = false;
+  let baseline = "";
+  const title = option => option?.label || option?.name?.replaceAll("#", "").trim() || "Chỉ số " + option?.id;
+  const currentValues = () => rows.map(row => [row.id, row.value.value === "" ? null : Number(row.value.value)]);
+  const optionFor = row => definitions.get(row.id) ?? (row.original.id === row.id ? row.original : null);
+
+  function updateAdd() {
+    add.disabled = disabled || !selectable.length || rows.length >= maxRows
+      || (unique && selectable.every(option => rows.some(row => row.id === option.id)));
+  }
+
+  function addRow(original = {}) {
+    const id = "item-option-" + ++optionPickerSerial;
+    const field = document.createElement("div");
+    const choice = document.createElement("div");
+    const choiceLabel = document.createElement("label");
+    const input = document.createElement("input");
+    const popup = document.createElement("div");
+    const results = document.createElement("ul");
+    const status = document.createElement("p");
+    const parameter = document.createElement("div");
+    const valueLabel = document.createElement("label");
+    const value = document.createElement("input");
+    const remove = document.createElement("button");
+    const row = { field, input, value, original, id: original.id ?? null, refresh, lock };
+    let matches = [];
+    let active = -1;
+    field.className = "option-editor-row";
+    choice.className = "option-editor-choice";
+    choiceLabel.htmlFor = input.id = id;
+    choiceLabel.textContent = "Chỉ số";
+    input.type = "text";
+    input.autocomplete = "off";
+    input.placeholder = "Tìm tên hoặc ID";
+    input.setAttribute("role", "combobox");
+    input.setAttribute("aria-autocomplete", "list");
+    input.setAttribute("aria-expanded", "false");
+    input.setAttribute("aria-controls", id + "-choices");
+    popup.className = "option-editor-popup";
+    popup.hidden = true;
+    results.id = id + "-choices";
+    results.setAttribute("role", "listbox");
+    results.setAttribute("aria-label", "Danh sách chỉ số");
+    status.className = "small-text option-editor-no-results";
+    status.setAttribute("role", "status");
+    status.textContent = "Không tìm thấy chỉ số.";
+    popup.append(results, status);
+    choice.append(choiceLabel, input, popup);
+    valueLabel.htmlFor = value.id = id + "-value";
+    valueLabel.textContent = "Giá trị";
+    value.type = "number";
+    value.inputMode = "numeric";
+    value.step = "1";
+    value.value = original.param ?? "";
+    parameter.append(valueLabel, value);
+    remove.type = "button";
+    remove.className = "button quiet option-editor-remove";
+    remove.textContent = "Bỏ";
+    field.append(choice, parameter, remove);
+
+    function refresh() {
+      const option = optionFor(row);
+      input.value = option ? title(option) : "";
+      value.min = String(option?.minParam ?? 0);
+      value.max = String(option?.maxParam ?? 65_535);
+      value.disabled = disabled || row.id == null;
+      remove.setAttribute("aria-label", option ? "Bỏ chỉ số " + title(option) : "Bỏ dòng chỉ số");
+    }
+
+    function close() {
+      popup.hidden = true;
+      input.setAttribute("aria-expanded", "false");
+      input.removeAttribute("aria-activedescendant");
+      active = -1;
+      refresh();
+    }
+
+    function lock() {
+      input.disabled = remove.disabled = disabled;
+      if (disabled) close();
+      else refresh();
+    }
+
+    function choose(option) {
+      if (row.id !== option.id) value.value = "";
+      row.id = option.id;
+      close();
+      onChange();
+      value.focus();
+    }
+
+    function show(query = "") {
+      const text = searchText(query.trim().replace(/^#/, ""));
+      const used = unique ? new Set(rows.filter(other => other !== row).map(other => other.id)) : null;
+      matches = selectable.filter(option => !used?.has(option.id)
+        && searchText(title(option) + " " + (option.name ?? "") + " " + option.id).includes(text));
+      active = -1;
+      input.removeAttribute("aria-activedescendant");
+      results.replaceChildren(...matches.map(option => {
+        const entry = document.createElement("li");
+        const code = document.createElement("span");
+        entry.id = id + "-choice-" + option.id;
+        entry.setAttribute("role", "option");
+        entry.setAttribute("aria-selected", "false");
+        entry.textContent = title(option);
+        code.className = "small-text";
+        code.textContent = "#" + option.id;
+        entry.append(code);
+        entry.addEventListener("click", () => choose(option));
+        return entry;
+      }));
+      status.hidden = matches.length > 0;
+      popup.hidden = false;
+      results.scrollTop = 0;
+      input.setAttribute("aria-expanded", "true");
+    }
+
+    function highlight(index) {
+      results.children[active]?.setAttribute("aria-selected", "false");
+      active = index;
+      const entry = results.children[index];
+      entry.setAttribute("aria-selected", "true");
+      input.setAttribute("aria-activedescendant", entry.id);
+      entry.scrollIntoView({ block: "nearest" });
+    }
+
+    input.addEventListener("focus", () => { input.select(); show(); });
+    input.addEventListener("click", () => { if (popup.hidden) show(); });
+    input.addEventListener("input", () => show(input.value));
+    input.addEventListener("blur", close);
+    input.addEventListener("keydown", event => {
+      if (event.isComposing) return;
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        if (popup.hidden) show();
+        if (!matches.length) return;
+        const next = event.key === "ArrowDown" ? active + 1 : (active < 0 ? matches.length - 1 : active - 1);
+        highlight((next + matches.length) % matches.length);
+      } else if (event.key === "Enter") {
+        event.preventDefault();
+        if (popup.hidden) show();
+        else if (matches.length) choose(matches[active < 0 ? 0 : active]);
+      } else if (event.key === "Escape" && !popup.hidden) {
+        event.stopPropagation();
+        close();
+      }
+    });
+    results.addEventListener("pointerdown", event => event.preventDefault());
+    value.addEventListener("input", onChange);
+    remove.addEventListener("click", () => {
+      const index = rows.indexOf(row);
+      rows.splice(index, 1);
+      field.remove();
+      updateAdd();
+      (rows[index]?.input ?? rows[index - 1]?.input ?? add).focus();
+      onChange();
+    });
+    rows.push(row);
+    list.append(field);
+    lock();
+    updateAdd();
+    return row;
+  }
+
+  function setChoices(options) {
+    definitions = new Map(options.map(option => [option.id, option]));
+    selectable = options.filter(option => option.selectable !== false);
+    rows.forEach(row => row.refresh());
+    updateAdd();
+  }
+
+  function reset(options = []) {
+    list.replaceChildren();
+    rows.length = 0;
+    options.forEach(addRow);
+    baseline = JSON.stringify(currentValues());
+    updateAdd();
+  }
+
+  function readRows(preview) {
+    const seen = new Set();
+    return rows.flatMap(row => {
+      const option = definitions.get(row.id);
+      const min = option?.minParam ?? 0;
+      const max = option?.maxParam ?? 65_535;
+      const text = row.value.value;
+      const param = Number(text);
+      const oldValue = allowLegacy && row.id === row.original.id && param === row.original.param;
+      let error = "";
+      if ((!option || option.selectable === false) && !oldValue) error = "Chọn tên chỉ số trong danh sách.";
+      else if (unique && seen.has(row.id)) error = "Chỉ chọn một lần chỉ số " + title(option) + ".";
+      else if (!/^-?\d+$/.test(text) || !Number.isSafeInteger(param) || (!oldValue && (param < min || param > max))) {
+        error = "Giá trị " + title(optionFor(row)) + " phải là số nguyên từ " + count(min) + " đến " + count(max) + ".";
+      }
+      if (error) {
+        if (preview) return [];
+        (option ? row.value : row.input).focus();
+        throw new Error(error);
+      }
+      seen.add(row.id);
+      return [preview ? { ...optionFor(row), param } : { id: row.id, param }];
+    });
+  }
+
+  function addOption(option = {}) {
+    if (disabled) return;
+    const current = option.id != null && rows.find(row => row.id === option.id);
+    if (current) {
+      current.value.focus();
+      return;
+    }
+    if (add.disabled || (option.id != null && !selectable.some(choice => choice.id === option.id))) return;
+    const row = addRow(option);
+    (option.id == null ? row.input : row.value).focus();
+    onChange();
+  }
+
+  add.addEventListener("click", () => addOption());
+  setChoices(choices);
+  reset(values);
+  return {
+    element, setChoices, reset, add: addOption,
+    isDirty: () => JSON.stringify(currentValues()) !== baseline,
+    read: () => readRows(false),
+    preview: () => readRows(true),
+    setDisabled: locked => {
+      if (disabled === locked) return;
+      disabled = locked;
+      rows.forEach(row => row.lock());
+      updateAdd();
+    }
+  };
+}
+
+const inventoryOptionsEditor = createItemOptionEditor([], [], { allowLegacy: true });
+const giftOptionsEditor = createItemOptionEditor([], [], { unique: true, onChange: renderGiftStats });
+const optionChoiceRequests = new WeakMap();
+byId("inventory-options").append(inventoryOptionsEditor.element);
+byId("item-options").append(giftOptionsEditor.element);
+
+async function loadOptionChoices(context, item, editor, messageId, isSelected) {
+  const request = (optionChoiceRequests.get(editor) ?? 0) + 1;
+  optionChoiceRequests.set(editor, request);
+  editor.setChoices([]);
+  editor.setDisabled(true);
+  setMessage(messageId);
+  if (!item) return;
+
+  const lifetime = state.lifetime;
+  const isCurrent = () => state.lifetime === lifetime && optionChoiceRequests.get(editor) === request && isSelected();
+  setMessage(messageId, "Đang tải danh sách chỉ số…", "success");
+  try {
+    const data = await api("/api/item-options?context=" + context + "&itemId=" + encodeURIComponent(item.id));
+    if (!isCurrent()) return;
+    editor.setChoices(data.options);
+    editor.setDisabled(!data.options.length);
+    setMessage(messageId, data.options.length ? "" : "Món này không có chỉ số cho phép chỉnh.", "success");
+  } catch (error) {
+    if (isCurrent() && error.name !== "AbortError") setMessage(messageId, failure(error));
+  }
+}
+
 function resetInventory() {
   ++state.inventoryRequest;
   state.inventory = null;
@@ -801,6 +1164,7 @@ function resetInventory() {
   byId("inventory-content").hidden = true;
   byId("inventory-editor").hidden = true;
   byId("inventory-reload").disabled = false;
+  inventoryOptionsEditor.reset();
   setMessage("inventory-message");
   setMessage("inventory-action-message");
   window.dispatchEvent(new Event("admin:inventory-reset"));
@@ -812,10 +1176,6 @@ function activeInventoryContainer() {
 
 function activeInventoryItem() {
   return activeInventoryContainer()?.items.find(item => item.slot === state.inventorySlot);
-}
-
-function inventoryOptionsText(item) {
-  return item.options.filter(option => option.editable).map(option => option.id + ":" + option.param).join(" ");
 }
 
 function updateInventoryControls() {
@@ -849,7 +1209,8 @@ function renderInventoryEditor() {
   optionSummary.replaceChildren(...(summary.length ? [itemStats(summary)] : []));
   byId("inventory-quantity").value = String(item.quantity);
   byId("inventory-quantity").readOnly = state.inventoryContainer === "body";
-  byId("inventory-options").value = inventoryOptionsText(item);
+  inventoryOptionsEditor.reset(item.options.filter(option => option.editable));
+  loadOptionChoices("inventory", item, inventoryOptionsEditor, "inventory-options-status", () => activeInventoryItem() === item);
   const expiry = item.expiry;
   byId("inventory-expiry-field").hidden = !expiry;
   byId("inventory-expiry-mode").value = "";
@@ -1052,21 +1413,24 @@ function inventoryInteger(field, label, minimum, maximum) {
   return Number(value);
 }
 
-function parseInventoryOptions(text) {
-  if (!text) return [];
-  return text.split(/\s+/).map(pair => {
-    if (!/^\d+:\d+$/.test(pair)) throw new Error("Nhập chỉ số theo dạng ID:giá trị, cách nhau bằng dấu cách.");
-    const [id, param] = pair.split(":").map(Number);
-    if (id > 255 || param > 2_147_483_647) throw new Error("Mã hoặc giá trị chỉ số vượt giới hạn.");
-    return { id, param };
-  });
+function canCustomizeGift(item) {
+  return Boolean(item && !item.giftRestriction && !item.giftEffect);
+}
+
+function loadGiftOptionChoices(item) {
+  loadOptionChoices("gift", canCustomizeGift(item) ? item : null, giftOptionsEditor, "gift-options-status",
+    () => state.giftItem?.id === item?.id && canCustomizeGift(state.giftItem));
 }
 
 function renderGiftItem(item) {
   if (state.previewItem === item) return;
   const sameItem = state.previewItem?.id === item?.id;
+  const customizableChanged = canCustomizeGift(state.previewItem) !== canCustomizeGift(item);
   state.previewItem = item;
-  if (!sameItem) byId("item-options").value = "";
+  if (!sameItem || customizableChanged) {
+    giftOptionsEditor.reset();
+    loadGiftOptionChoices(item);
+  }
   const sourceSelect = byId("gift-source");
   const previousSource = sameItem ? sourceSelect.value : "";
   const variants = item?.variants ?? [];
@@ -1098,17 +1462,13 @@ function renderGiftStats() {
   if (!item) return;
   const variant = selectedGiftVariant(item);
   const options = variant?.options ?? item.options ?? [];
-  const custom = byId("item-options").value.trim();
-  const overrides = new Map();
-  if (custom && /^(\d+:\d+)(\s+\d+:\d+)*$/.test(custom)) {
-    for (const token of custom.split(/\s+/)) {
-      const [id, value] = token.split(":");
-      overrides.set(Number(id), value);
-    }
-  }
-  const facts = itemFacts(item, options.filter(option => !overrides.has(option.id)));
-  for (const [id, value] of overrides) {
-    facts.push("Đặt ID " + id + " thành " + value);
+  const overrides = canCustomizeGift(item) ? giftOptionsEditor.preview() : [];
+  const edited = new Set(overrides.map(option => option.id));
+  const facts = itemFacts(item, options.filter(option => !edited.has(option.id)));
+  for (const option of overrides) {
+    const name = option.name?.trim();
+    facts.push(name?.includes("#") ? name.replaceAll("#", count(option.param))
+      : (option.label || name || "Chỉ số " + option.id) + " · " + count(option.param));
   }
   byId("chosen-stats").replaceChildren(...(facts.length ? [itemStats(facts)] : []));
   const note = variant?.detail?.trim() || (facts.length ? "" : "Nguồn này không có chỉ số hiển thị.");
@@ -1123,12 +1483,9 @@ function updateGift() {
   byId("chosen-recipient").textContent = recipient ? recipient.name + " · ID " + recipient.id : "";
   byId("recipient-card").hidden = !recipient;
   byId("give-submit").disabled = state.sendingGift || !item || !recipient || Boolean(item.giftRestriction);
-  const customOptions = byId("item-options");
-  customOptions.disabled = !item || Boolean(item.giftRestriction || item.giftEffect);
-  if (customOptions.disabled) customOptions.value = "";
-  byId("option-format").textContent = item?.giftEffect
-    ? "Vật phẩm áp dụng hiệu ứng ngay khi được tặng."
-    : "Nhập ID:giá trị, cách nhau bằng dấu cách. Chỉ số có cùng ID sẽ được sửa, ID mới sẽ được thêm. Các chỉ số còn lại giữ theo nguồn đã chọn.";
+  byId("gift-option-fields").hidden = !canCustomizeGift(item);
+  byId("gift-option-fields").disabled = state.sendingGift;
+  byId("gift-effect-note").hidden = !item?.giftEffect;
   renderGiftStats();
   for (const row of byId("catalog-rows").rows) {
     const selected = row.dataset.itemId === String(item?.id);
@@ -1180,9 +1537,12 @@ function showItems(items, total, page, pageSize) {
     button.textContent = "Chọn";
     button.setAttribute("aria-label", "Chọn " + itemName(item) + " ID " + item.id);
     button.addEventListener("click", () => {
+      const retry = state.giftItem?.id === item.id && byId("gift-options-status").dataset.kind === "error"
+        && !byId("gift-options-status").hidden;
       state.giftItem = item;
       setMessage("gift-message");
       updateGift();
+      if (retry) loadGiftOptionChoices(item);
       byId(state.recipient ? "quantity" : "recipient-query").focus();
     });
     row.insertCell().append(button);
@@ -1456,7 +1816,10 @@ async function submit(form, path, body, messageId, done) {
   const button = form.querySelector('[type="submit"]');
   if (button.disabled) return;
   button.disabled = true;
-  if (form === giveForm) state.sendingGift = true;
+  if (form === giveForm) {
+    state.sendingGift = true;
+    byId("gift-option-fields").disabled = true;
+  }
   if (form === spawnForm) state.sendingBoss = true;
   setMessage(messageId);
   const playerId = state.selected?.id;
@@ -1625,17 +1988,21 @@ byId("gift-source").addEventListener("change", () => {
   setMessage("gift-message");
   renderGiftStats();
 });
-byId("item-options").addEventListener("input", renderGiftStats);
-
 giveForm.addEventListener("submit", event => {
   event.preventDefault();
   const recipient = state.recipient;
   const itemId = state.giftItem?.id;
   if (!recipient || itemId === undefined || state.giftItem.giftRestriction) return;
   const quantity = Number(byId("quantity").value);
-  const options = byId("item-options").value.trim();
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100) {
     setMessage("gift-message", "Nhập số lượng từ 1 đến 100.");
+    return;
+  }
+  let options;
+  try {
+    options = canCustomizeGift(state.giftItem) ? giftOptionsEditor.read() : [];
+  } catch (error) {
+    setMessage("gift-message", error.message);
     return;
   }
   const payload = { itemId, quantity, options };
@@ -1664,6 +2031,18 @@ statsForm.addEventListener("submit", event => {
   });
 });
 
+byId("task-open-catalog").addEventListener("click", async () => {
+  const lifetime = state.lifetime;
+  await showView("guide");
+  if (state.lifetime !== lifetime || state.view !== "guide") return;
+  const catalog = byId("guide-task-catalog");
+  if (!catalog) return;
+  byId("guide-query").value = "";
+  filterGuide();
+  byId("guide-topic-quests").open = true;
+  catalog.open = true;
+  catalog.querySelector("summary").focus();
+});
 byId("task-reload").addEventListener("click", loadTasks);
 byId("task-query").addEventListener("input", renderTaskTargets);
 byId("task-target").addEventListener("change", () => renderTaskSteps());
@@ -1716,8 +2095,7 @@ inventoryItemForm.addEventListener("submit", event => {
     if (quantity.value !== String(item.quantity)) {
       changes.quantity = inventoryInteger(quantity, "Số lượng", 1, 2_147_483_647);
     }
-    const text = byId("inventory-options").value.trim().replace(/\s+/g, " ");
-    if (text !== inventoryOptionsText(item)) changes.options = parseInventoryOptions(text);
+    if (inventoryOptionsEditor.isDirty()) changes.options = inventoryOptionsEditor.read();
     if (item.expiry) {
       const mode = byId("inventory-expiry-mode").value;
       if (mode === "timed") changes.expiryDays = inventoryInteger(byId("inventory-expiry-days"), "Số ngày còn lại", 1, item.expiry.maxDays);

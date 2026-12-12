@@ -43,41 +43,46 @@ public final class AdminOperations {
     static String give(int id, JsonObject body) throws SQLException {
         int itemId = integer(body, "itemId", Short.MAX_VALUE);
         int quantity = integer(body, "quantity", 100);
-        String options = body.has("options") ? string(body, "options", 400) : "";
         String source = body.has("source") ? string(body, "source", 70) : "";
-        return give(id, itemId, quantity, options, source);
+        return give(id, itemId, quantity, body.get("options"), source);
     }
 
     public static String give(int id, int itemId, int quantity, String options) throws SQLException {
-        return give(id, itemId, quantity, options, "");
+        return give(id, itemId, quantity, options == null ? null : new JsonPrimitive(options), "");
     }
 
-    private static String give(int id, int itemId, int quantity, String options, String source) throws SQLException {
+    private static String give(int id, int itemId, int quantity, JsonElement input, String source) throws SQLException {
         if (quantity < 1 || quantity > 100) {
             throw new IllegalArgumentException("Số lượng phải từ 1 đến 100.");
         }
-        if (options.length() > 400) {
-            throw new IllegalArgumentException("Danh sách chỉ số tùy chỉnh quá dài.");
-        }
-        int type = AdminItems.requireTemplate(itemId).type;
+        var template = AdminItems.requireTemplate(itemId);
+        int type = template.type;
         String restriction = giftRestriction(itemId, type);
         if (restriction != null) {
             throw new IllegalArgumentException(restriction);
         }
-        if (!source.isBlank() && isEffectGift(itemId, type)) {
-            throw new IllegalArgumentException("Vật phẩm dùng ngay không có lựa chọn nguồn.");
+        boolean effect = isEffectGift(itemId, type);
+        if (effect) {
+            if (!source.isBlank()) {
+                throw new IllegalArgumentException("Vật phẩm dùng ngay không có lựa chọn nguồn.");
+            }
+            if (input != null && !(input.isJsonPrimitive() && input.getAsString().isBlank())
+                    && !(input.isJsonArray() && input.getAsJsonArray().size() == 0)) {
+                throw new IllegalArgumentException("Vật phẩm này có hiệu ứng trực tiếp. Hãy để trống ô chỉ số.");
+            }
         }
+        List<Item.ItemOption> options = AdminItems.giftOptions(template, input);
         AdminAudit.ensureStorage();
         synchronized (Client.PLAYER_STATE_LOCK) {
             Player live = livePlayer(id);
             String result;
             switch (type) {
-                case 9 -> result = giveCurrency(id, live, quantity, options, Currency.GOLD);
-                case 10 -> result = giveCurrency(id, live, quantity, options, Currency.GEM);
-                case 34 -> result = giveCurrency(id, live, quantity, options, Currency.RUBY);
+                case 9 -> result = giveCurrency(id, live, quantity, Currency.GOLD);
+                case 10 -> result = giveCurrency(id, live, quantity, Currency.GEM);
+                case 34 -> result = giveCurrency(id, live, quantity, Currency.RUBY);
                 default -> {
-                    if (itemId == 74 || itemId == 453 || itemId == 517 || itemId == 518) {
-                        result = giveSpecialItem(id, live, itemId, quantity, options);
+                    if (effect) {
+                        result = giveSpecialItem(id, live, itemId, quantity);
                     } else {
                         Object bagLock = live == null ? Client.PLAYER_STATE_LOCK : live.inventory.itemsBag;
                         synchronized (bagLock) {
@@ -106,7 +111,7 @@ public final class AdminOperations {
         return type == 9 || type == 10 || type == 34 || itemId == 74 || itemId == 453 || itemId == 517 || itemId == 518;
     }
 
-    private static String giveStoredItem(int id, Player live, int itemId, int quantity, String options,
+    private static String giveStoredItem(int id, Player live, int itemId, int quantity, List<Item.ItemOption> options,
                                          String source) throws SQLException {
         AdminItems.Grant grant;
         try (Connection connection = LocalManager.getConnection()) {
@@ -150,8 +155,7 @@ public final class AdminOperations {
         }
     }
 
-    private static String giveCurrency(int id, Player live, int quantity, String options, Currency currency) throws SQLException {
-        requireEffectOptionsBlank(options);
+    private static String giveCurrency(int id, Player live, int quantity, Currency currency) throws SQLException {
         long credited;
         long balance;
         try (Connection connection = LocalManager.getConnection()) {
@@ -189,8 +193,7 @@ public final class AdminOperations {
         return "Đã cộng " + credited + " " + currency.label + " vào số dư.";
     }
 
-    private static String giveSpecialItem(int id, Player live, int itemId, int quantity, String options) throws SQLException {
-        requireEffectOptionsBlank(options);
+    private static String giveSpecialItem(int id, Player live, int itemId, int quantity) throws SQLException {
         if (itemId == 74) {
             if (live == null || live.isDie() || quantity != 1) {
                 throw new IllegalArgumentException("Chọn số lượng 1 và nhân vật đang sống, online để hồi đầy HP và KI.");
@@ -260,12 +263,6 @@ public final class AdminOperations {
             }
         }
         return "Đã mở thêm " + quantity + (bag ? " ô hành trang." : " ô rương đồ.");
-    }
-
-    private static void requireEffectOptionsBlank(String options) {
-        if (!options.isBlank()) {
-            throw new IllegalArgumentException("Vật phẩm này có hiệu ứng trực tiếp. Hãy để trống ô chỉ số.");
-        }
     }
 
     private static JsonArray giftSlots(Set<Integer> changed, JsonArray saved) {
@@ -400,6 +397,9 @@ public final class AdminOperations {
                             throw new IllegalArgumentException("Bước nhiệm vụ không tồn tại.");
                         }
                         movedTask = idToSet != currentId || indexToSet != currentIndex;
+                        if (movedTask && !AdminTaskCatalog.inStory(idToSet, gender)) {
+                            throw new IllegalArgumentException("Nhiệm vụ này thuộc hành tinh khác với nhân vật.");
+                        }
                         if (movedTask) {
                             long started = System.currentTimeMillis();
                             task = new AdminTaskCatalog.Position(idToSet, indexToSet, 0, started).serialize();
