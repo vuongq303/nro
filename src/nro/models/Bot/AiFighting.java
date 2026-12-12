@@ -3,6 +3,7 @@ package nro.models.Bot;
 import nro.models.consts.ConstMob;
 import nro.models.consts.ConstPlayer;
 import nro.models.item.Item;
+import nro.models.map.Map;
 import nro.models.map.Zone;
 import nro.models.map.service.MapService;
 import nro.models.mob.Mob;
@@ -18,13 +19,15 @@ final class AiFighting {
 
     private static final int ATTACK_INTERVAL_MS = 350;
     private static final int CLOSE_FIGHT_RANGE = 160;
+    private static final int OCCUPIED_MOB_PENALTY = 160;
     private static final int CHASE_STALL_MS = 4_000;
     private static final int AVOID_STALLED_MOB_MS = 5_000;
+    private static final AiMobTargets MOB_TARGETS = new AiMobTargets();
 
     private final Player actor;
     private final AiCombat movement;
     private Mob focusedMob;
-    private int focusTemplate;
+    private boolean farmRequested;
     private long lastCombatAt;
     private Mob stalledMob;
     private long skipMobUntil;
@@ -39,13 +42,43 @@ final class AiFighting {
 
     boolean farm(int templateId) {
         long now = System.currentTimeMillis();
-        if (focusTemplate != templateId || !eligibleMob(focusedMob, templateId, now)) {
-            focusedMob = chooseMob(templateId, now);
-            focusTemplate = templateId;
+        Mob target = focusedMob;
+        if (!eligibleMob(target, templateId, now) || !MOB_TARGETS.reserve(actor, target, now)) {
+            target = chooseMob(templateId, now);
+            if (target == null || !MOB_TARGETS.reserve(actor, target, now)) {
+                return false;
+            }
+        }
+        if (target != focusedMob) {
+            focusedMob = target;
             closestApproach = Integer.MAX_VALUE;
             lastApproachAt = now;
         }
-        return focusedMob != null && attack(null, focusedMob);
+        boolean active = attack(null, target);
+        farmRequested = active && MOB_TARGETS.holds(actor, target, now);
+        if (!farmRequested) {
+            releaseMob();
+        }
+        return active;
+    }
+
+    void beginDecision() {
+        farmRequested = false;
+    }
+
+    void finishDecision() {
+        if (!farmRequested) {
+            releaseMob();
+        }
+    }
+
+    void releaseMob() {
+        MOB_TARGETS.release(actor);
+        focusedMob = null;
+    }
+
+    static Mob currentMobTarget(Player owner) {
+        return MOB_TARGETS.targetOf(owner, System.currentTimeMillis());
     }
 
     boolean inCloseFight() {
@@ -60,7 +93,11 @@ final class AiFighting {
             if (!eligibleMob(candidate, templateId, now)) {
                 continue;
             }
-            long score = Util.getDistance(actor, candidate);
+            int occupants = MOB_TARGETS.occupants(candidate, now);
+            if (occupants >= AiMobTargets.MAX) {
+                continue;
+            }
+            long score = Util.getDistance(actor, candidate) + occupants * OCCUPIED_MOB_PENALTY;
             // Prefer an opponent we can withstand over a marginally closer elite.
             if (templateId < 0) {
                 long risk = 100L * estimatedRetaliation(candidate, now) / Math.max(1, actor.nPoint.hp);
@@ -140,15 +177,17 @@ final class AiFighting {
             actor.playerSkill.skillSelect = previous;
         }
         if (endangered && !actor.effectSkill.isShielding && (selected == null || estimateDamage(selected) < hp)
-                && retreatFrom(x, y)) {
+                && retreatFrom(x, y, mob != null)) {
             return true;
         }
         if (affordableInRange) {
-            movement.stopMoving();
+            if (mob == null || !movement.holdCombatAltitude(mob, now)) {
+                movement.stopMoving();
+            }
             closestApproach = Integer.MAX_VALUE;
             lastApproachAt = now;
             lastCombatAt = now;
-            if (selected != null && now >= nextAttackAt) {
+            if (selected != null && now >= nextAttackAt && (mob == null || MOB_TARGETS.holds(actor, mob, now))) {
                 nextAttackAt = now + ATTACK_INTERVAL_MS;
                 actor.playerSkill.skillSelect = selected;
                 if (!skillService.useSkill(actor, target, mob, -1, null)) {
@@ -158,7 +197,7 @@ final class AiFighting {
             return true;
         }
         if (approach == null) {
-            if (exposed && retaliation * 2 >= actor.nPoint.hp && retreatFrom(x, y)) {
+            if (exposed && retaliation * 2 >= actor.nPoint.hp && retreatFrom(x, y, mob != null)) {
                 return true;
             }
             movement.stopMoving();
@@ -174,9 +213,7 @@ final class AiFighting {
                 closestApproach = distance;
                 lastApproachAt = now;
             } else if (Util.canDoWithTime(lastApproachAt, CHASE_STALL_MS)) {
-                stalledMob = target;
-                skipMobUntil = now + AVOID_STALLED_MOB_MS;
-                focusedMob = null;
+                skipUnreachableMob(target, now);
                 return false;
             }
         }
@@ -186,10 +223,27 @@ final class AiFighting {
         int castingX = x + Integer.signum(actor.location.x - x) * xOffset;
         int castingY = y + Integer.signum(actor.location.y - y)
                 * Math.min(attackRangeY(skill) / 2, Math.abs(actor.location.y - y));
-        return movement.moveTo(castingX, castingY, 0);
+        if (target == null) {
+            return movement.moveTo(castingX, castingY, 0);
+        }
+        Map map = actor.zone.map;
+        int floor = map.findGroundY(castingX, y - 8);
+        if (floor >= 0 && inAttackRange(skill, xOffset, Math.abs(floor - y))) {
+            castingY = floor;
+        }
+        boolean moving = movement.approachMob(target, castingX, castingY, now);
+        if (!moving) {
+            skipUnreachableMob(target, now);
+        }
+        return moving;
     }
 
-    private boolean retreatFrom(int x, int y) {
+    private void skipUnreachableMob(Mob target, long now) {
+        stalledMob = target;
+        skipMobUntil = now + AVOID_STALLED_MOB_MS;
+    }
+
+    private boolean retreatFrom(int x, int y, boolean fromMob) {
         int direction = actor.location.x < x ? -1 : 1;
         int maxX = actor.zone.map.mapWidth - 1;
         if (actor.location.x + direction * 80 < 0 || actor.location.x + direction * 80 > maxX) {
@@ -199,7 +253,14 @@ final class AiFighting {
         if (Math.abs(retreatX - x) <= Math.abs(actor.location.x - x)) {
             return false;
         }
-        return movement.moveTo(retreatX, Math.min(y, actor.location.y), 12);
+        int retreatY = Math.min(y, actor.location.y);
+        if (fromMob) {
+            int floor = actor.zone.map.findGroundY(retreatX, actor.location.y - 8);
+            if (floor >= 0) {
+                retreatY = floor;
+            }
+        }
+        return movement.moveTo(retreatX, retreatY, 12);
     }
 
     boolean recover() {

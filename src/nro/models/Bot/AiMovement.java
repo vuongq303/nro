@@ -3,6 +3,7 @@ package nro.models.Bot;
 import nro.models.map.Map;
 import nro.models.map.Zone;
 import nro.models.map.service.MapService;
+import nro.models.mob.Mob;
 import nro.models.player.Player;
 import nro.models.services.PlayerService;
 import static nro.models.Bot.AiMotion.FALL;
@@ -25,15 +26,20 @@ final class AiMovement {
     private static final int MAX_FALL_FRAMES = 32;
     private static final int FLY_CLIMB_STEP = 18;
     private static final int LANDING_REACH = 48;
+    private static final int HOVER_CHARGE_MS = 500;
+    private static final int TAKEOFF_RESERVE_STEPS = 8;
+    private static final int MIN_AIR_CLEARANCE = 16;
 
     private final Player actor;
     private Goal goal;
     private Goal blockedGoal;
+    private Mob hoverTarget;
     private Zone movingIn;
     private long movingTransfer;
     private long nextStep;
     private long expires;
     private long blockedUntil;
+    private long nextHoverCharge;
     private int failedSteps;
     private int pace;
     private int verticalPace;
@@ -44,7 +50,8 @@ final class AiMovement {
     private boolean falling;
     private boolean requested;
 
-    private record Goal(Zone zone, long transfer, int x, int y, int range, boolean portal, boolean airborne) {}
+    private record Goal(Zone zone, long transfer, int x, int y, int range, boolean portal, boolean airborne,
+            Mob combatTarget) {}
 
     private record Jump(int startX, int startY, int endX, int endY, int lift, int frame) {
         Map.Position at(int index) {
@@ -68,13 +75,13 @@ final class AiMovement {
     }
 
     void finishDecision() {
-        if (!requested && goal != null) {
+        if (!requested && (goal != null || hoverTarget != null)) {
             stop();
         }
     }
 
     boolean hasMovement() {
-        return goal != null || falling;
+        return goal != null || hoverTarget != null || falling;
     }
 
     void stop() {
@@ -85,6 +92,7 @@ final class AiMovement {
         }
         synchronized (marker) {
             goal = null;
+            hoverTarget = null;
             failedSteps = 0;
             jump = null;
             if (sameMoveZone() && canMove(movingIn) && !onGround(movingIn.map, actor.location.x, actor.location.y)
@@ -97,6 +105,52 @@ final class AiMovement {
     }
 
     boolean moveTo(int x, int y, int range, long now) {
+        return moveTo(x, y, range, now, null);
+    }
+
+    boolean moveToCombatMob(Mob mob, int x, int y, int range, long now) {
+        if (!isActiveMob(mob, actor.zone)) {
+            stop();
+            return false;
+        }
+        return moveTo(x, y, range, now, mob);
+    }
+
+    boolean holdCombatAltitude(Mob mob, long now) {
+        var marker = actor.idMark;
+        if (marker == null) {
+            return false;
+        }
+        synchronized (marker) {
+            Zone zone = actor.zone;
+            if (!canMove(zone) || !isElevatedMob(mob, zone) || !canHoldHere(zone.map) || !canHover()) {
+                return false;
+            }
+            boolean entering = hoverTarget == null || !sameMoveZone();
+            if (entering) {
+                nextHoverCharge = now + HOVER_CHARGE_MS;
+            }
+            movingIn = zone;
+            movingTransfer = actor.timeChangeZone;
+            hoverTarget = mob;
+            goal = null;
+            jump = null;
+            falling = false;
+            fallSpeed = 0;
+            fallFrames = 0;
+            pace = 0;
+            verticalPace = 0;
+            failedSteps = 0;
+            requested = true;
+            expires = now + INTENT_LIFETIME_MS;
+            if (entering) {
+                MapService.gI().sendAiMovementStop(actor, STEP_MS);
+            }
+            return true;
+        }
+    }
+
+    private boolean moveTo(int x, int y, int range, long now, Mob mob) {
         Zone zone = actor.zone;
         if (range < 0 || !canMove(zone)) {
             stop();
@@ -111,8 +165,18 @@ final class AiMovement {
         int floor = map.findGroundY(destination.x(), destination.y());
         boolean airborne = !portal && !onGround(map, destination.x(), destination.y())
                 && (floor < 0 || floor - destination.y() > 20);
-        Goal next = new Goal(zone, actor.timeChangeZone, destination.x(), destination.y(), range, portal, airborne);
-        if (reached(next) || now < blockedUntil && next.equals(blockedGoal)) {
+        Mob combatTarget = airborne && isElevatedMob(mob, zone) ? mob : null;
+        if (combatTarget != null && onGround(map, actor.location.x, actor.location.y)
+                && actor.getMount() == -1 && actor.nPoint.mp < Math.max(1L, (long) TAKEOFF_RESERVE_STEPS * flightCost())) {
+            stop();
+            return false;
+        }
+        Goal next = new Goal(zone, actor.timeChangeZone, destination.x(), destination.y(), range, portal, airborne,
+                combatTarget);
+        if (reached(next)) {
+            return arrive(next, now);
+        }
+        if (now < blockedUntil && next.equals(blockedGoal)) {
             stop();
             return false;
         }
@@ -120,17 +184,18 @@ final class AiMovement {
             goal = next;
             failedSteps = 0;
         }
+        hoverTarget = null;
         requested = true;
         expires = now + INTENT_LIFETIME_MS;
         if (now >= nextStep) {
             advance(now);
         }
-        return goal != null || actor.zone == zone && actor.location != null && reached(next);
+        return goal != null || hoverTarget != null || actor.zone == zone && actor.location != null && reached(next);
     }
 
     void advance(long now) {
         Goal current = goal;
-        if (current == null && !falling) {
+        if (current == null && hoverTarget == null && !falling) {
             return;
         }
         Zone zone = current == null ? movingIn : current.zone();
@@ -149,12 +214,24 @@ final class AiMovement {
                 cancel(true);
                 return;
             }
-            if (current != null && (now >= expires || reached(current))) {
-                stop();
-                current = null;
-                if (!falling) {
+            if (hoverTarget != null) {
+                if (now < expires && isElevatedMob(hoverTarget, zone) && canHoldHere(zone.map) && canHover()) {
+                    payForHover(now);
                     return;
                 }
+                stop();
+            }
+            if (current != null) {
+                if (now >= expires || current.combatTarget() != null && !isElevatedMob(current.combatTarget(), zone)) {
+                    stop();
+                    current = null;
+                } else if (reached(current)) {
+                    arrive(current, now);
+                    current = null;
+                }
+            }
+            if (current == null && !falling) {
+                return;
             }
             if (now < nextStep) {
                 return;
@@ -173,13 +250,53 @@ final class AiMovement {
             if (actor.zone != zone || actor.timeChangeZone != transfer || actor.location == null) {
                 cancel(false);
             } else if (current != null && reached(current)) {
-                stop();
+                arrive(current, now);
             } else if (moved) {
                 failedSteps = 0;
             } else if (current != null && !falling && ++failedSteps >= MAX_FAILED_STEPS) {
                 blockedGoal = current;
                 blockedUntil = now + BLOCKED_RETRY_MS;
                 stop();
+            }
+        }
+    }
+
+    private boolean arrive(Goal target, long now) {
+        if (target.combatTarget() != null && holdCombatAltitude(target.combatTarget(), now)) {
+            return true;
+        }
+        stop();
+        return false;
+    }
+
+    private boolean canHoldHere(Map map) {
+        int x = actor.location.x;
+        int y = actor.location.y;
+        return map.isInside(x, y) && map.isPlayablePosition(x, y) && !map.hasWaypointAt(x, y)
+                && !onGround(map, x, y);
+    }
+
+    private static boolean isElevatedMob(Mob mob, Zone zone) {
+        if (!isActiveMob(mob, zone) || mob.type != 4 && mob.type != 5) {
+            return false;
+        }
+        int x = mob.location.x;
+        int y = mob.location.y;
+        int floor = zone.map.findGroundY(x, y);
+        return zone.map.isInside(x, y) && (floor < 0 || floor - y >= MIN_AIR_CLEARANCE)
+                && !onGround(zone.map, x, y);
+    }
+
+    private static boolean isActiveMob(Mob mob, Zone zone) {
+        return zone != null && mob != null && mob.zone == zone && mob.location != null && mob.point != null
+                && !mob.isDie() && zone.mobs.contains(mob);
+    }
+
+    private void payForHover(long now) {
+        if (now >= nextHoverCharge) {
+            nextHoverCharge = now + HOVER_CHARGE_MS;
+            if (actor.getMount() == -1) {
+                actor.nPoint.addMp(-flightCost());
             }
         }
     }
@@ -421,8 +538,15 @@ final class AiMovement {
     }
 
     private boolean canFly() {
-        int cost = actor.nPoint.mpg / (actor.effectSkill.isMonkey ? 200 : 100);
-        return actor.getMount() != -1 || actor.nPoint.mp >= cost;
+        return actor.getMount() != -1 || actor.nPoint.mp >= flightCost();
+    }
+
+    private boolean canHover() {
+        return actor.getMount() != -1 || actor.nPoint.mp >= Math.max(1, flightCost());
+    }
+
+    private int flightCost() {
+        return Math.max(0, actor.nPoint.mpg / (actor.effectSkill.isMonkey ? 200 : 100));
     }
 
     private boolean canMove(Zone zone) {
@@ -452,6 +576,7 @@ final class AiMovement {
             MapService.gI().sendAiMovementStop(actor, STEP_MS);
         }
         movingIn = null;
+        hoverTarget = null;
         jump = null;
         falling = false;
         pace = 0;

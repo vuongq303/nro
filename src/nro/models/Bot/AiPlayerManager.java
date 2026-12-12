@@ -104,9 +104,11 @@ public final class AiPlayerManager implements AutoCloseable {
                     if (Client.gI().getPlayerByUser(actor.accountId) == actor.player) {
                         combat.advanceMovement(now);
                     } else {
+                        combat.releaseMob();
                         combat.stopMoving();
                     }
                 } catch (RuntimeException e) {
+                    combat.releaseMob();
                     combat.stopMoving();
                     Logger.logException(AiPlayerManager.class, e);
                 }
@@ -185,6 +187,7 @@ public final class AiPlayerManager implements AutoCloseable {
                 }
             } catch (Exception e) {
                 if (actor.combat != null) {
+                    actor.combat.releaseMob();
                     actor.combat.stopMoving();
                 }
                 actor.nextActionAt = now + 10_000;
@@ -378,6 +381,9 @@ public final class AiPlayerManager implements AutoCloseable {
         }
 
         void clear() {
+            if (combat != null) {
+                combat.releaseMob();
+            }
             player = null;
             combat = null;
             progression = null;

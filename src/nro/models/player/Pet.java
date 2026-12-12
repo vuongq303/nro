@@ -1,5 +1,7 @@
 package nro.models.player;
 
+import nro.models.Bot.AiCombat;
+import nro.models.Bot.AiPlayerSession;
 import nro.models.consts.ConstPlayer;
 import nro.models.item.Item;
 import lombok.Getter;
@@ -723,8 +725,9 @@ public class Pet extends Player {
                     short y = dy;
                     byte dir = 1;
 
-                    Player target = this.zone.findNearestPlayer(this);
-                    Mob mobTarget = this.zone.findNearestMob(this);
+                    boolean aiMaster = master != null && master.getSession() instanceof AiPlayerSession;
+                    Player target = aiMaster ? findPlayerAttack() : this.zone.findNearestPlayer(this);
+                    Mob mobTarget = aiMaster ? findMobAttack() : this.zone.findNearestMob(this);
 
                     if (target != null) {
                         x = (short) target.location.x;
@@ -950,6 +953,11 @@ public class Pet extends Player {
     }
 
     private Mob findMobAttack() {
+        if (master != null && master.getSession() instanceof AiPlayerSession) {
+            Mob target = AiCombat.mobTargetForPet(master);
+            return target != null && target.zone == zone && Util.getDistance(this, target) <= ARANGE_CAN_ATTACK
+                    ? target : null;
+        }
         int dis = ARANGE_CAN_ATTACK;
         Mob mobAtt = null;
         for (Mob mob : zone.mobs) {

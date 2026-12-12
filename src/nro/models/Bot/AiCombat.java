@@ -21,6 +21,7 @@ import nro.models.map.service.MapService;
 import nro.models.matches.LuyenTap;
 import nro.models.matches.PVP;
 import nro.models.matches.TYPE_LOSE_PVP;
+import nro.models.mob.Mob;
 import nro.models.player.Inventory;
 import nro.models.player.Player;
 import nro.models.services.InventoryService;
@@ -367,11 +368,25 @@ public final class AiCombat {
         return movement.moveTo(x, y, range, System.currentTimeMillis());
     }
 
+    boolean approachMob(Mob mob, int x, int y, long now) {
+        return movement.moveToCombatMob(mob, x, y, 0, now);
+    }
+
+    boolean holdCombatAltitude(Mob mob, long now) {
+        return movement.holdCombatAltitude(mob, now);
+    }
+
+    public static Mob mobTargetForPet(Player owner) {
+        return AiFighting.currentMobTarget(owner);
+    }
+
     void beginDecision() {
+        fighting.beginDecision();
         movement.beginDecision();
     }
 
     void finishDecision() {
+        fighting.finishDecision();
         movement.finishDecision();
     }
 
@@ -385,6 +400,10 @@ public final class AiCombat {
 
     void stopMoving() {
         movement.stop();
+    }
+
+    void releaseMob() {
+        fighting.releaseMob();
     }
 
     private boolean canAct() {
