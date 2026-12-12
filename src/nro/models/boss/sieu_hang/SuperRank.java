@@ -198,8 +198,9 @@ public abstract class SuperRank extends Boss {
                     case Skill.KAMEJOKO:
                     case Skill.MASENKO:
                     case Skill.ANTOMIC:
-                        if (this.nPoint.voHieuChuong > 0) {
-                            PlayerService.gI().hoiPhuc(this, 0, (int) (damage * this.nPoint.voHieuChuong / 100));
+                        int absorption = this.nPoint.getBlastAbsorption();
+                        if (absorption > 0) {
+                            PlayerService.gI().hoiPhuc(this, 0, (int) (damage * absorption / 100));
                             return 0;
                         }
                         break;
@@ -214,7 +215,7 @@ public abstract class SuperRank extends Boss {
                 return 0;
             }
 
-            if (!piercing && effectSkill.isShielding && !isMobAttack) {
+            if (!piercing && effectSkill.isShielding) {
                 if (this.idMark != null) {
                     this.idMark.setDamePST((int) Math.min(damage, 2_147_483_647L));
                 }

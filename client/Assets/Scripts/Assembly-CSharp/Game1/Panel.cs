@@ -5115,7 +5115,9 @@ else
                     SmallImage.drawSmallImage(g, 721, num5 + 4, num6 + 4, 0, 0);
                     string st4 = mResources.armor + " " + mResources.root + ": " + NinjaUtil.getMoneys(@char.cDefull);
                     mFont.tahoma_7b_blue.drawString(g, st4, num2 + 5, num3 + 3, 0);
-                    mFont.tahoma_7_green2.drawString(g, "Giáp không thể nâng", num2 + 5, num3 + 15, 0);
+                    string armorDetail = !isPet2 && @char.tlDef >= 0
+                        ? "Giảm sát thương: " + @char.tlDef + "%" : "Giáp không thể nâng";
+                    mFont.tahoma_7_green2.drawString(g, armorDetail, num2 + 5, num3 + 15, 0);
                 }
                 if (i == 4)
                 {

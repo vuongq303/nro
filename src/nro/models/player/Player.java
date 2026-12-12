@@ -1021,13 +1021,22 @@ public class Player {
     }
 
     public synchronized int injured(Player plAtt, long damage, boolean piercing, boolean isMobAttack) {
+        return injured(plAtt, plAtt, damage, piercing, isMobAttack);
+    }
+
+    public synchronized int injuredByBossAreaAttack(Player boss, long damage) {
+        return injured(boss, null, damage, false, false);
+    }
+
+    private int injured(Player plAtt, Player skillAttacker, long damage, boolean piercing, boolean isMobAttack) {
         if (damage > 0 && !this.isDie()) {
             if (plAtt != null && !plAtt.equals(this)) {
                 setTemporaryEnemies(plAtt);
             }
 
-            if (plAtt != null && plAtt.playerSkill.skillSelect != null && !plAtt.isBoss && MapService.gI().isMapMaBu(this.zone.map.mapId)) {
-                switch (plAtt.playerSkill.skillSelect.template.id) {
+            if (skillAttacker != null && skillAttacker.playerSkill.skillSelect != null && !skillAttacker.isBoss
+                    && MapService.gI().isMapMaBu(this.zone.map.mapId)) {
+                switch (skillAttacker.playerSkill.skillSelect.template.id) {
                     case Skill.KAMEJOKO, Skill.MASENKO, Skill.ANTOMIC, Skill.DRAGON, Skill.DEMON, Skill.GALICK, Skill.LIEN_HOAN, Skill.KAIOKEN ->
                         damage = damage > this.nPoint.hpMax / 20 ? this.nPoint.hpMax / 20 : damage;
                 }
@@ -1055,26 +1064,27 @@ public class Player {
                 return 0;
             }
 
-            if (plAtt != null && plAtt.playerSkill.skillSelect != null) {
-                switch (plAtt.playerSkill.skillSelect.template.id) {
+            if (skillAttacker != null && skillAttacker.playerSkill.skillSelect != null) {
+                switch (skillAttacker.playerSkill.skillSelect.template.id) {
                     case Skill.KAMEJOKO, Skill.MASENKO, Skill.ANTOMIC -> {
-                        if (this.nPoint.voHieuChuong > 0) {
-                            PlayerService.gI().hoiPhuc(this, 0, (int) (damage * this.nPoint.voHieuChuong / 100));
+                        int absorption = this.nPoint.getBlastAbsorption();
+                        if (absorption > 0) {
+                            PlayerService.gI().hoiPhuc(this, 0, (int) (damage * absorption / 100));
                             return 0;
                         }
                     }
                 }
             }
 
-            if (this.nPoint.dodgesAttack(plAtt, isMobAttack)) {
+            if (this.nPoint.dodgesAttack(skillAttacker, isMobAttack)) {
                 return 0;
             }
-            damage = this.nPoint.mitigateDamage(damage, plAtt, piercing, isMobAttack);
+            damage = this.nPoint.mitigateDamage(damage, skillAttacker, piercing, isMobAttack);
             if (damage == 0) {
                 return 0;
             }
 
-            if (!piercing && effectSkill.isShielding && !isMobAttack) {
+            if (!piercing && effectSkill.isShielding) {
                 if (this.idMark != null) {
                     this.idMark.setDamePST((int) Math.min(damage, 2_147_483_647L));
                 }

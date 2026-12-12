@@ -1673,6 +1673,7 @@ public class Service {
                         }
                     }
                 }
+                msg.writer().writeByte(pl.pet.nPoint.getDamageReductionPercent());
                 pl.sendMessage(msg);
                 msg.cleanup();
 
@@ -2472,7 +2473,7 @@ public class Service {
             msg.writer().writeByte(player.zone.getNotBosses().size()); // số player
             for (Player plM : player.zone.getNotBosses()) {
                 msg.writer().writeInt((int) plM.id);
-                int damage = plM.injured(player, player.nPoint.dame + plM.nPoint.hp / 10, true, false);
+                int damage = plM.injuredByBossAreaAttack(player, (long) player.nPoint.dame + plM.nPoint.hp / 10);
                 msg.writer().writeInt(damage);
             }
             sendMessAllPlayerInMap(player, msg);

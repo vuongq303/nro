@@ -176,6 +176,11 @@ public class NPoint {
     private int lowKiDamageReduction;
     private int criticalResistance;
     private final int[] raceDamageReduction = new int[3];
+    private record Protection(long reduction, int flatArmor, int dodge, int lowKiReduction, int criticalResistance,
+            int blastAbsorption, boolean mobDisguise, int[] raceReduction) {
+        private static final Protection EMPTY = new Protection(0, 0, 0, 0, 0, 0, false, new int[3]);
+    }
+    private volatile Protection protection = Protection.EMPTY;
 
     public short tlTNSMPet;
     public short xChuong;
@@ -257,7 +262,7 @@ public class NPoint {
     }
 
     private long dodgeWithBuff() {
-        return (long) tlNeDon + Math.max(0, tlNeDonBuffXinbato);
+        return (long) protection.dodge() + Math.max(0, tlNeDonBuffXinbato);
     }
 
     private static int incomingSkill(Player attacker) {
@@ -283,15 +288,15 @@ public class NPoint {
     }
 
     public boolean preventsMobAggro() {
-        return mobDisguise;
-    }
-
-    private long generalDamageReduction() {
-        return (long) tlGiap + (mobDisguise ? MOB_DISGUISE_REDUCTION_PERCENT : 0);
+        return protection.mobDisguise();
     }
 
     public int getDamageReductionPercent() {
-        return clampDamageReduction(generalDamageReduction());
+        return clampDamageReduction(protection.reduction());
+    }
+
+    public int getBlastAbsorption() {
+        return protection.blastAbsorption();
     }
 
     private static int clampDamageReduction(long rate) {
@@ -304,6 +309,7 @@ public class NPoint {
         }
         ItemTime itemTime = player.itemTime;
         int skill = incomingSkill(attacker);
+        Protection defense = protection;
         if (!piercing) {
             if (isMobAttack) {
                 damage = damageAfterMobBuffs(damage, itemTime);
@@ -316,16 +322,16 @@ public class NPoint {
                 case Skill.DRAGON, Skill.DEMON, Skill.GALICK, Skill.LIEN_HOAN, Skill.KAIOKEN -> attacker.nPoint.tlxgcc;
                 default -> 0;
             };
-            long rate = Math.max(0, generalDamageReduction() - Math.max(0, penetration));
+            long rate = Math.max(0, defense.reduction() - Math.max(0, penetration));
             if (mpMax > 0 && (long) mp * 5 < mpMax) {
-                rate += lowKiDamageReduction;
+                rate += defense.lowKiReduction();
             }
             if (!isMobAttack && attacker != null && (!attacker.isBoss || attacker instanceof SuperRank)
-                    && attacker.gender >= 0 && attacker.gender < raceDamageReduction.length) {
-                rate += raceDamageReduction[attacker.gender];
+                    && attacker.gender >= 0 && attacker.gender < defense.raceReduction().length) {
+                rate += defense.raceReduction()[attacker.gender];
             }
             damage -= percentOf(damage, clampDamageReduction(rate));
-            damage = Math.max(1, damage - Math.max(0, def));
+            damage = Math.max(1, damage - Math.max(0, defense.flatArmor()));
         }
         if (itemTime != null && (isMobAttack || !piercing && isDirectAttackSkill(skill))) {
             if (itemTime.isUseGiapXen2) {
@@ -372,7 +378,7 @@ public class NPoint {
         }
     }
 
-    private void setPointWhenWearClothes(boolean applyToPlayer) {
+    private synchronized void setPointWhenWearClothes(boolean applyToPlayer) {
         resetPoint();
         if (this.player.rewardBlackBall.timeOutOfDateReward[2] > System.currentTimeMillis()) {
             tlHutHp += RewardBlackBall.R3S_1;
@@ -592,8 +598,8 @@ public class NPoint {
         }
 
         worldCupParts = 0;
-        for (Item item : this.player.inventory.itemsBody) {
-            if (item.isNotNullItem()) {
+        for (Item item : new ArrayList<>(this.player.inventory.itemsBody)) {
+            if (item != null && item.isNotNullItem()) {
                 switch (item.template.id) {
                     case 966:
                     case 982:
@@ -850,7 +856,7 @@ public class NPoint {
         }
     }
 
-    public void setBasePoint() {
+    public synchronized void setBasePoint() {
         setHpMax();
         setHp();
         setMpMax();
@@ -863,6 +869,10 @@ public class NPoint {
         setLtdb();
         setThoBulma();
         setTinhNhatNguyetAn();
+        // Combat uses the last completed protection values while equipment is being recalculated.
+        long reduction = (long) tlGiap + (mobDisguise ? MOB_DISGUISE_REDUCTION_PERCENT : 0);
+        protection = new Protection(reduction, def, tlNeDon, lowKiDamageReduction, criticalResistance,
+                voHieuChuong, mobDisguise, raceDamageReduction.clone());
     }
 
     private void setLtdb() {
@@ -1636,8 +1646,8 @@ public class NPoint {
 
         dameAfter = 0;
 
-        if (isCrit && defender != null && defender.criticalResistance > 0
-                && Util.isTrue(Math.min(100, defender.criticalResistance), 100)) {
+        int resistance = defender == null ? 0 : defender.protection.criticalResistance();
+        if (isCrit && resistance > 0 && Util.isTrue(Math.min(100, resistance), 100)) {
             isCrit = false;
         }
         if (isCrit) {

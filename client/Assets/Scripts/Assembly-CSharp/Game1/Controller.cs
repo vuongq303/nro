@@ -258,6 +258,7 @@ namespace Game1
 							Char.myPetz().arrPetSkill[num186].template = null;
 							Char.myPetz().arrPetSkill[num186].moreInfo = msg.reader().readUTF();
 						}
+						Char.myPetz().tlDef = msg.reader().available() > 0 ? msg.reader().readUnsignedByte() : -1;
 						if (!ModFunc.userOpenPet)
 						{
 							return;
