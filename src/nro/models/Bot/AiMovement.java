@@ -2,29 +2,62 @@ package nro.models.Bot;
 
 import nro.models.map.Map;
 import nro.models.map.Zone;
+import nro.models.map.service.MapService;
 import nro.models.player.Player;
 import nro.models.services.PlayerService;
+import static nro.models.Bot.AiMotion.FALL;
+import static nro.models.Bot.AiMotion.FLY;
+import static nro.models.Bot.AiMotion.JUMP;
+import static nro.models.Bot.AiMotion.WALK;
 
-/** Advances a current AI destination in small native movement steps between decisions. */
+/** Server-authoritative locomotion for an account-backed AI player. */
 final class AiMovement {
 
-    private static final int STEP_INTERVAL_MS = 140;
+    private static final int STEP_MS = 100;
     private static final int INTENT_LIFETIME_MS = 3_300;
     private static final int BLOCKED_RETRY_MS = 2_500;
     private static final int MAX_FAILED_STEPS = 3;
-    private static final int MAX_STEP = 48;
-    private static final int MAX_WALK_HEIGHT = 24;
+    private static final int WALK_RISE = 8;
+    private static final int JUMP_RISE = 48;
+    private static final int JUMP_FRAMES = 8;
+    private static final int LANDING_CLEARANCE = 12;
+    private static final int MAX_FALL_STEP = 24;
+    private static final int MAX_FALL_FRAMES = 32;
+    private static final int FLY_CLIMB_STEP = 18;
+    private static final int LANDING_REACH = 48;
 
     private final Player actor;
     private Goal goal;
     private Goal blockedGoal;
+    private Zone movingIn;
+    private long movingTransfer;
     private long nextStep;
     private long expires;
     private long blockedUntil;
     private int failedSteps;
+    private int pace;
+    private int verticalPace;
+    private int runDirection;
+    private int fallSpeed;
+    private int fallFrames;
+    private Jump jump;
+    private boolean falling;
     private boolean requested;
 
-    private record Goal(Zone zone, long transferTime, int x, int y, int range) {}
+    private record Goal(Zone zone, long transfer, int x, int y, int range, boolean portal, boolean airborne) {}
+
+    private record Jump(int startX, int startY, int endX, int endY, int lift, int frame) {
+        Map.Position at(int index) {
+            double t = (double) index / JUMP_FRAMES;
+            double across = Math.max(0, (t - 0.25) / 0.75);
+            return new Map.Position((int) Math.round(startX + (endX - startX) * across),
+                    (int) Math.round(startY + (endY - startY) * t - 4 * lift * t * (1 - t)));
+        }
+
+        Jump next() {
+            return new Jump(startX, startY, endX, endY, lift, frame + 1);
+        }
+    }
 
     AiMovement(Player actor) {
         this.actor = actor;
@@ -35,18 +68,32 @@ final class AiMovement {
     }
 
     void finishDecision() {
-        if (!requested) {
+        if (!requested && goal != null) {
             stop();
         }
     }
 
     boolean hasMovement() {
-        return goal != null;
+        return goal != null || falling;
     }
 
     void stop() {
-        goal = null;
-        failedSteps = 0;
+        var marker = actor.idMark;
+        if (marker == null) {
+            cancel(false);
+            return;
+        }
+        synchronized (marker) {
+            goal = null;
+            failedSteps = 0;
+            jump = null;
+            if (sameMoveZone() && canMove(movingIn) && !onGround(movingIn.map, actor.location.x, actor.location.y)
+                    && !movingIn.map.hasWaypointAt(actor.location.x, actor.location.y)) {
+                startFall();
+            } else {
+                rest(true);
+            }
+        }
     }
 
     boolean moveTo(int x, int y, int range, long now) {
@@ -55,10 +102,17 @@ final class AiMovement {
             stop();
             return false;
         }
-        Map.Position position = zone.map.recoverPosition(x, y);
-        Goal next = new Goal(zone, actor.timeChangeZone, position.x(), position.y(), range);
-        if (distance(next, actor.location.x, actor.location.y) <= range
-                || now < blockedUntil && next.equals(blockedGoal)) {
+        if (movingIn != null && !sameMoveZone()) {
+            cancel(false);
+        }
+        Map map = zone.map;
+        Map.Position destination = map.recoverPosition(x, y);
+        boolean portal = range == 0 && map.hasWaypointAt(destination.x(), destination.y());
+        int floor = map.findGroundY(destination.x(), destination.y());
+        boolean airborne = !portal && !onGround(map, destination.x(), destination.y())
+                && (floor < 0 || floor - destination.y() > 20);
+        Goal next = new Goal(zone, actor.timeChangeZone, destination.x(), destination.y(), range, portal, airborne);
+        if (reached(next) || now < blockedUntil && next.equals(blockedGoal)) {
             stop();
             return false;
         }
@@ -68,65 +122,307 @@ final class AiMovement {
         }
         requested = true;
         expires = now + INTENT_LIFETIME_MS;
-        if (now < nextStep) {
-            return true;
+        if (now >= nextStep) {
+            advance(now);
         }
-        advance(now);
-        return goal != null || actor.zone == zone && actor.location != null
-                && distance(next, actor.location.x, actor.location.y) <= range;
+        return goal != null || actor.zone == zone && actor.location != null && reached(next);
     }
 
     void advance(long now) {
         Goal current = goal;
-        if (current == null) {
+        if (current == null && !falling) {
             return;
         }
+        Zone zone = current == null ? movingIn : current.zone();
+        long transfer = current == null ? movingTransfer : current.transfer();
         var marker = actor.idMark;
         if (marker == null) {
-            stop();
+            cancel(false);
             return;
         }
         synchronized (marker) {
-            if (now >= expires || actor.timeChangeZone != current.transferTime() || !canMove(current.zone())) {
-                stop();
+            if (actor.zone != zone || actor.timeChangeZone != transfer) {
+                cancel(false);
                 return;
+            }
+            if (!canMove(zone)) {
+                cancel(true);
+                return;
+            }
+            if (current != null && (now >= expires || reached(current))) {
+                stop();
+                current = null;
+                if (!falling) {
+                    return;
+                }
             }
             if (now < nextStep) {
                 return;
             }
+            nextStep = now + STEP_MS;
             int x = actor.location.x;
             int y = actor.location.y;
-            double remaining = distance(current, x, y);
-            if (remaining <= current.range()) {
-                stop();
-                return;
-            }
-
-            nextStep = now + STEP_INTERVAL_MS;
-            int step = Math.max(3, Math.min(MAX_STEP, actor.nPoint.speed * 3));
-            Map.Position next = nextPosition(current, x, y, step, remaining);
-            if (next == null) {
-                recordFailure(current, now);
-                return;
-            }
-            if (!canAffordStep(current.zone().map, next)) {
-                stop();
-                return;
-            }
-            PlayerService.gI().playerMove(actor, next.x(), next.y());
-            if (actor.zone != current.zone() || actor.timeChangeZone != current.transferTime() || actor.location == null) {
-                stop();
-                return;
-            }
-            double left = distance(current, actor.location.x, actor.location.y);
-            if (left <= current.range()) {
-                stop();
-            } else if (left < remaining) {
-                failedSteps = 0;
+            boolean moved;
+            if (jump != null) {
+                moved = advanceJump(zone, x, y);
+            } else if (falling) {
+                moved = advanceFall(zone, current, x, y);
             } else {
-                recordFailure(current, now);
+                moved = moveToward(current, x, y);
+            }
+            if (actor.zone != zone || actor.timeChangeZone != transfer || actor.location == null) {
+                cancel(false);
+            } else if (current != null && reached(current)) {
+                stop();
+            } else if (moved) {
+                failedSteps = 0;
+            } else if (current != null && !falling && ++failedSteps >= MAX_FAILED_STEPS) {
+                blockedGoal = current;
+                blockedUntil = now + BLOCKED_RETRY_MS;
+                stop();
             }
         }
+    }
+
+    private boolean moveToward(Goal target, int x, int y) {
+        Zone zone = target.zone();
+        Map map = zone.map;
+        int direction = Integer.compare(target.x(), x);
+        if (direction != runDirection) {
+            runDirection = direction;
+            pace = 0;
+        }
+        int cruise = Math.max(2, Math.min(32, actor.nPoint.speed * 2 + 2));
+        pace = Math.min(cruise, pace + Math.max(1, cruise / 4));
+        int nextX = x + stepTowards(target.x() - x, pace);
+        boolean atPortal = target.portal() && map.hasWaypointAt(nextX, target.y());
+        if (atPortal && Math.abs(target.y() - y) <= WALK_RISE) {
+            return sendStep(zone, x, y, nextX, target.y(), WALK);
+        }
+        if (onGround(map, x, y) && !target.airborne()) {
+            int floor = nearbyFloor(map, nextX, y, JUMP_RISE);
+            if (nextX != x && floor >= 0 && Math.abs(floor - y) <= WALK_RISE
+                    && sendStep(zone, x, y, nextX, floor, WALK)) {
+                return true;
+            }
+            if (nextX != x && floor > y && floor - y <= JUMP_RISE) {
+                startFall();
+                return advanceFall(zone, target, x, y);
+            }
+            if (direction != 0 && !atPortal) {
+                jump = planJump(target, x, y, cruise, Math.abs(nextX - x) + LANDING_CLEARANCE);
+                if (jump != null) {
+                    return advanceJump(zone, x, y);
+                }
+            }
+        }
+        if (!target.airborne() && target.y() > y && Math.abs(target.x() - x) <= 24
+                && !atPortal && !onGround(map, x, y)) {
+            startFall();
+            return advanceFall(zone, target, x, y);
+        }
+        return advanceFlight(target, x, y, nextX);
+    }
+
+    private boolean advanceFlight(Goal target, int x, int y, int nextX) {
+        Zone zone = target.zone();
+        Map map = zone.map;
+        if (!canFly()) {
+            if (onGround(map, x, y)) {
+                return false;
+            }
+            startFall();
+            return advanceFall(zone, target, x, y);
+        }
+        int height = target.y();
+        if (nextX != x) {
+            int floor = nearbyFloor(map, nextX, y, JUMP_RISE);
+            if (floor >= 0 && floor < y && !map.hasWaypointAt(nextX, target.y())) {
+                height = Math.min(height, floor);
+            }
+        }
+        int direction = Integer.compare(height, y);
+        if (Integer.signum(verticalPace) != direction) {
+            verticalPace = 0;
+        }
+        verticalPace = Math.min(FLY_CLIMB_STEP, Math.abs(verticalPace) + 4) * direction;
+        int nextY = y + stepTowards(height - y, Math.abs(verticalPace));
+        if (sendStep(zone, x, y, nextX, nextY, FLY)) {
+            return true;
+        }
+        // Lift over the edge before continuing horizontally if the wall blocks a diagonal step.
+        return nextY != y && nextX != x && sendStep(zone, x, y, x, nextY, FLY);
+    }
+
+    private static Jump planJump(Goal target, int x, int y, int cruise, int intendedStep) {
+        int dx = target.x() - x;
+        int direction = Integer.signum(dx);
+        int maxReach = Math.min(Math.abs(dx), Math.max(36, Math.min(84, cruise * 4)));
+        Map map = target.zone().map;
+        for (int reach = Math.min(Math.max(18, intendedStep), maxReach);
+                reach > 0; reach = Math.min(maxReach, reach + 12)) {
+            int endX = x + direction * reach;
+            int endY = nearbyFloor(map, endX, y, JUMP_RISE);
+            if (endY >= 0 && Math.abs(endY - y) <= JUMP_RISE && !map.hasWaypointAt(endX, endY)) {
+                int lift = 26 + Math.max(0, y - endY) / 2;
+                Jump candidate = new Jump(x, y, endX, endY, lift, 0);
+                if (walkableArc(map, candidate)) {
+                    return candidate;
+                }
+            }
+            if (reach == maxReach) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    private static boolean walkableArc(Map map, Jump jump) {
+        Map.Position previous = jump.at(0);
+        for (int i = 1; i <= JUMP_FRAMES; i++) {
+            Map.Position next = jump.at(i);
+            if (!validSegment(map, previous.x(), previous.y(), next.x(), next.y(), false)) {
+                return false;
+            }
+            previous = next;
+        }
+        return true;
+    }
+
+    private boolean advanceJump(Zone zone, int x, int y) {
+        Jump next = jump.next();
+        Map.Position position = next.at(next.frame());
+        byte mode = position.y() < y ? JUMP : FALL;
+        if (!sendStep(zone, x, y, position.x(), position.y(), mode)) {
+            jump = null;
+            if (!onGround(zone.map, x, y)) {
+                startFall();
+            }
+            return false;
+        }
+        jump = next.frame() >= JUMP_FRAMES ? null : next;
+        return true;
+    }
+
+    private void startFall() {
+        if (!falling) {
+            jump = null;
+            falling = true;
+            fallSpeed = 2;
+            fallFrames = 0;
+            verticalPace = 0;
+        }
+    }
+
+    private boolean advanceFall(Zone zone, Goal target, int x, int y) {
+        Map map = zone.map;
+        fallSpeed = Math.min(MAX_FALL_STEP, fallSpeed + 4);
+        int groundedHere = map.findGroundY(x, y);
+        int drift = groundedHere == y ? Math.max(10, pace) : 10;
+        int nextX = target == null ? x : x + stepTowards(target.x() - x, drift);
+        int floor = map.findGroundY(nextX, y + 1);
+        if ((floor < 0 || nextX == x && groundedHere != y) && groundedHere < 0) {
+            int safeX = nearbyLandingX(map, x, y);
+            if (safeX != x) {
+                nextX = x + stepTowards(safeX - x, 10);
+                floor = map.findGroundY(nextX, y + 1);
+            }
+        }
+        if (groundedHere == y && (nextX == x || onGround(map, nextX, y))) {
+            finishFall(target);
+            return false;
+        }
+        // Step clear of the lip before dropping below that same platform.
+        int nextY = groundedHere == y ? y : floor < 0 ? y + fallSpeed : Math.min(floor, y + fallSpeed);
+        if (++fallFrames > MAX_FALL_FRAMES || !sendStep(zone, x, y, nextX, nextY, FALL)) {
+            finishFall(target);
+            return false;
+        }
+        if (nextY == floor) {
+            finishFall(target);
+        }
+        return true;
+    }
+
+    private void finishFall(Goal target) {
+        falling = false;
+        fallFrames = 0;
+        fallSpeed = 0;
+        if (target == null) {
+            rest(true);
+        }
+    }
+
+    private static int nearbyLandingX(Map map, int x, int y) {
+        for (int offset = 8; offset <= LANDING_REACH; offset += 8) {
+            if (map.findGroundY(x - offset, y) >= 0) {
+                return x - offset;
+            }
+            if (map.findGroundY(x + offset, y) >= 0) {
+                return x + offset;
+            }
+        }
+        return x;
+    }
+
+    private boolean sendStep(Zone zone, int x, int y, int nextX, int nextY, byte mode) {
+        if (x == nextX && y == nextY || !validSegment(zone.map, x, y, nextX, nextY, mode == WALK)) {
+            return false;
+        }
+        long transfer = actor.timeChangeZone;
+        PlayerService.gI().playerMove(actor, nextX, nextY, mode, STEP_MS);
+        if (actor.zone != zone || actor.timeChangeZone != transfer || actor.location == null
+                || actor.location.x == x && actor.location.y == y) {
+            return false;
+        }
+        movingIn = zone;
+        movingTransfer = transfer;
+        return true;
+    }
+
+    private static boolean validSegment(Map map, int x, int y, int nextX, int nextY, boolean walking) {
+        int dx = nextX - x;
+        int dy = nextY - y;
+        if (Math.abs(dx) > 40 || Math.abs(dy) > 40
+                || !map.hasWaypointAt(nextX, nextY) && !AiTerrain.canTraverse(map, x, y, nextX, nextY, walking)) {
+            return false;
+        }
+        int samples = Math.max(1, (Math.max(Math.abs(dx), Math.abs(dy)) + 7) / 8);
+        for (int i = 1; i <= samples; i++) {
+            int sx = x + (int) Math.round((double) dx * i / samples);
+            int sy = y + (int) Math.round((double) dy * i / samples);
+            if (!map.isInside(sx, sy) || !map.isPlayablePosition(sx, sy)) {
+                return false;
+            }
+            if (sx != x && map.findGroundY(sx, sy) != sy && !map.hasWaypointAt(sx, sy)) {
+                int surface = map.findGroundY(sx, sy - 23);
+                if (surface >= 0 && surface < sy) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private static int nearbyFloor(Map map, int x, int y, int reach) {
+        int floor = map.findGroundY(x, y - reach);
+        if (floor >= 0 && floor < y) {
+            int below = map.findGroundY(x, y);
+            if (below >= 0 && below - y <= y - floor) {
+                return below;
+            }
+        }
+        return floor;
+    }
+
+    private static boolean onGround(Map map, int x, int y) {
+        int floor = map.findGroundY(x, y - WALK_RISE);
+        return floor >= 0 && floor <= y;
+    }
+
+    private boolean canFly() {
+        int cost = actor.nPoint.mpg / (actor.effectSkill.isMonkey ? 200 : 100);
+        return actor.getMount() != -1 || actor.nPoint.mp >= cost;
     }
 
     private boolean canMove(Zone zone) {
@@ -136,65 +432,36 @@ final class AiMovement {
                 && (actor.newSkill == null || !actor.newSkill.isStartSkillSpecial);
     }
 
-    private boolean canAffordStep(Map map, Map.Position next) {
-        if (!actor.isPl() || !map.isEmptyTile(next.x(), next.y()) || actor.getMount() != -1) {
-            return true;
-        }
-        int nativeCost = actor.nPoint.mpg / (actor.effectSkill.isMonkey ? 200 : 100);
-        return actor.nPoint.mp >= nativeCost;
+    private boolean sameMoveZone() {
+        return movingIn != null && actor.zone == movingIn && actor.timeChangeZone == movingTransfer;
     }
 
-    private static Map.Position nextPosition(Goal goal, int x, int y, int limit, double remaining) {
-        double scale = Math.min(1, limit / remaining);
-        int nextX = x + (int) Math.round((goal.x() - x) * scale);
-        int nextY = y + (int) Math.round((goal.y() - y) * scale);
-        Map map = goal.zone().map;
-        if (nextX != x && !map.isEmptyTile(x, y) && !map.isEmptyTile(goal.x(), goal.y())
-                && !map.hasWaypointAt(nextX, goal.y())) {
-            int walkHeight = Math.min(limit, MAX_WALK_HEIGHT);
-            int floor = map.findGroundY(nextX, y - walkHeight);
-            if (floor >= 0 && floor < y) {
-                int below = map.findGroundY(nextX, y);
-                if (below >= 0 && below - y <= y - floor) {
-                    floor = below;
-                }
-            }
-            if (floor >= 0 && Math.abs(floor - y) <= walkHeight) {
-                Map.Position grounded = new Map.Position(nextX, floor);
-                if (isProgress(goal, grounded, x, y, limit, remaining)) {
-                    return grounded;
-                }
-            }
-        }
-        Map.Position next = map.recoverPosition(nextX, nextY);
-        if (isProgress(goal, next, x, y, limit, remaining)) {
-            return next;
-        }
-        // A native correction under a ledge may snap the candidate too far. Try each axis before retrying.
-        next = map.recoverPosition(nextX, y);
-        if (isProgress(goal, next, x, y, limit, remaining)) {
-            return next;
-        }
-        next = map.recoverPosition(x, nextY);
-        return isProgress(goal, next, x, y, limit, remaining) ? next : null;
+    private boolean reached(Goal target) {
+        return Math.hypot((double) target.x() - actor.location.x, (double) target.y() - actor.location.y) <= target.range();
     }
 
-    private static boolean isProgress(Goal goal, Map.Position next, int x, int y, int limit, double remaining) {
-        return Math.abs(next.x() - x) <= limit && Math.abs(next.y() - y) <= limit
-                && goal.zone().map.isInside(next.x(), next.y())
-                && goal.zone().map.isPlayablePosition(next.x(), next.y())
-                && distance(goal, next.x(), next.y()) < remaining;
+    private void cancel(boolean notify) {
+        goal = null;
+        failedSteps = 0;
+        rest(notify);
     }
 
-    private static double distance(Goal goal, int x, int y) {
-        return Math.hypot((double) goal.x() - x, (double) goal.y() - y);
-    }
-
-    private void recordFailure(Goal current, long now) {
-        if (++failedSteps >= MAX_FAILED_STEPS) {
-            blockedGoal = current;
-            blockedUntil = now + BLOCKED_RETRY_MS;
-            stop();
+    private void rest(boolean notify) {
+        if (notify && sameMoveZone() && !actor.beforeDispose && actor.location != null && !actor.isDie()
+                && !movingIn.map.hasWaypointAt(actor.location.x, actor.location.y)) {
+            MapService.gI().sendAiMovementStop(actor, STEP_MS);
         }
+        movingIn = null;
+        jump = null;
+        falling = false;
+        pace = 0;
+        verticalPace = 0;
+        runDirection = 0;
+        fallSpeed = 0;
+        fallFrames = 0;
+    }
+
+    private static int stepTowards(int distance, int limit) {
+        return Math.max(-limit, Math.min(distance, limit));
     }
 }

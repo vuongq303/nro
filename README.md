@@ -22,7 +22,7 @@ AI chơi từ nhiệm vụ đầu, nhận kinh nghiệm và đồ rơi qua trậ
 
 Sau phần hướng dẫn, AI ưu tiên nhặt vật phẩm hữu ích mà mình được phép lấy. Khi đã qua các nhiệm vụ đầu, AI có thể đến cửa hàng mua trang bị tốt hơn đồ đang có, về nhà thu hoạch và nâng cấp cây đậu, và dùng ngọc xanh để hoàn tất bài học kỹ năng phù hợp sớm hơn. Các khoản chi dùng giá và tài nguyên trong game, đồng thời giữ lại một phần vàng và ngọc cho những nhu cầu khác.
 
-AI giữ điểm đến giữa các lượt ra quyết định và bước theo nhịp riêng để di chuyển đều hơn. Khi giao tranh, chúng có thể giữ cự ly, chọn chiêu ít tốn KI để kết liễu và tìm lúc an toàn để hồi phục. Tiềm năng kiếm được dùng để tăng HP, KI và sức đánh gốc theo vai trò và nhu cầu hiện tại, có tính đến chi phí học kỹ năng.
+AI giữ điểm đến giữa các lượt ra quyết định và có thể chạy, nhảy qua bậc, tiếp đất hoặc bay theo địa hình. Dùng `nro-admin.jar` mới cùng client Windows hoặc Android build lại từ Unity để client nội suy chuyển động và hiển thị đúng hoạt ảnh của AI. Khi giao tranh, AI có thể giữ cự ly, chọn chiêu ít tốn KI để kết liễu và tìm lúc an toàn để hồi phục. Tiềm năng kiếm được dùng để tăng HP, KI và sức đánh gốc theo vai trò và nhu cầu hiện tại, có tính đến chi phí học kỹ năng.
 
 Có thể tìm mật khẩu của một tài khoản bằng truy vấn ở cuối file SQL. Đăng nhập tài khoản đó bằng client sẽ tiếp quản nhân vật đang chơi. Máy chủ sẽ điều khiển lại sau khi người chơi rời đi. Để tạm dừng riêng một nhân vật, đổi `nro_ai_001` thành tài khoản cần dừng rồi chạy câu lệnh sau.
 

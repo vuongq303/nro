@@ -503,6 +503,16 @@ namespace Game1
 
 		public MyVector vMovePoints = new MyVector();
 
+		private AiRemoteMovement remoteAiMovement;
+		private const int RemoteAiCastSettleMs = 70;
+
+		private int remoteAiMap;
+
+		private int remoteAiZone;
+		private long remoteAiCastUntil;
+		private int remoteAiCastFromX;
+		private int remoteAiCastToX;
+
 		public static string[][] inforClass;
 
 		public static int[][] inforSkill;
@@ -1926,6 +1936,7 @@ namespace Game1
 						}
 					}
 					tick = (tick + 1) % 100;
+					bool usingAiMotion = remoteAiMovement?.Active == true && applyRemoteAiMovement(AiRemoteMovement.Now);
 					if (me)
 					{
 						if (charFocus != null && !GameScr.vCharInMap.contains(charFocus))
@@ -2123,7 +2134,7 @@ namespace Game1
 					else
 					{
 						checkHideCharName();
-						if (statusMe == 1 || statusMe == 6)
+						if (!usingAiMotion && (statusMe == 1 || statusMe == 6))
 						{
 							bool flag4 = false;
 							if (currentMovePoint != null)
@@ -2286,8 +2297,18 @@ namespace Game1
 							}
 						}
 					}
-					switch (statusMe)
+					switch (usingAiMotion ? -1 : statusMe)
 					{
+					case -1:
+						if (statusMe == A_STAND)
+						{
+							updateSuperEff();
+						}
+						else if (statusMe == A_JUMP || statusMe == A_FLY)
+						{
+							setMountIsStart();
+						}
+						break;
 					case 1:
 						updateCharStand();
 						break;
@@ -2862,6 +2883,7 @@ namespace Game1
 
 		public void setResetPoint(int x, int y)
 		{
+			clearRemoteAiMovement();
 			InfoDlg.hide();
 			currentMovePoint = null;
 			_ = cx;
@@ -3096,6 +3118,7 @@ namespace Game1
 
 		public void hide()
 		{
+			clearRemoteAiMovement();
 			isHide = true;
 			EffecMn.addEff(new Effect(107, cx, cy + 25, 3, 15, 1));
 		}
@@ -4604,7 +4627,20 @@ namespace Game1
 
 		public void setSkillPaint(SkillPaint skillPaint, int sType)
 		{
-			trySetSkillPaint(skillPaint, sType);
+			bool teleportCast = skillPaint != null && skillPaint.id >= 128 && skillPaint.id <= 134;
+			bool settledAi = skillPaint != null && settleRemoteAiMovementForSkill(allowGlide: !teleportCast);
+			if (settledAi && (sType == 0 || sType == 1))
+			{
+				sType = (TileMap.tileTypeAtPixel(cx, cy) & 2) == 2 ? 0 : 1;
+			}
+			if (trySetSkillPaint(skillPaint, sType) && settledAi)
+			{
+				if (teleportCast)
+				{
+					clearRemoteAiMovement();
+				}
+				statusMe = sType == 0 ? SKILL_STAND : SKILL_FALL;
+			}
 		}
 
 		private bool trySetSkillPaint(SkillPaint skillPaint, int sType)
@@ -6111,8 +6147,176 @@ namespace Game1
 			}
 		}
 
+		internal void enqueueRemoteAiMovement(int x, int y, AiMoveMode mode, int interval)
+		{
+			if (remoteAiMovementBlocked())
+			{
+				clearRemoteAiMovement();
+				return;
+			}
+			if (remoteAiMovement == null)
+			{
+				remoteAiMovement = new AiRemoteMovement();
+			}
+			if (remoteAiMap != TileMap.mapID || remoteAiZone != TileMap.zoneID)
+			{
+				remoteAiMovement.Clear();
+				remoteAiMap = TileMap.mapID;
+				remoteAiZone = TileMap.zoneID;
+			}
+			if (!remoteAiMovement.Active)
+			{
+				vMovePoints.removeAllElements();
+				currentMovePoint = null;
+				cvx = cvy = 0;
+			}
+			remoteAiMovement.Push(x, y, mode, interval, AiRemoteMovement.Now, cx, cy);
+		}
+
+		internal void clearRemoteAiMovement()
+		{
+			remoteAiCastUntil = 0;
+			if (remoteAiMovement?.Active != true)
+			{
+				return;
+			}
+			remoteAiMovement.Clear();
+			if (statusMe == A_RUN || statusMe == A_JUMP || statusMe == A_FALL || statusMe == A_FLY)
+			{
+				statusMe = A_STAND;
+				cvx = cvy = 0;
+			}
+		}
+
+		private bool settleRemoteAiMovementForSkill(bool allowGlide)
+		{
+			if (remoteAiMovement?.Active != true || remoteAiMovementBlocked()
+				|| remoteAiMap != TileMap.mapID || remoteAiZone != TileMap.zoneID)
+			{
+				return false;
+			}
+			AiRemoteMovement.Point last = remoteAiMovement.Latest;
+			long now = AiRemoteMovement.Now;
+			remoteAiCastUntil = 0;
+			if (allowGlide && cx != last.X && cy == last.Y && System.Math.Abs(cx - last.X) <= 32
+				&& (TileMap.tileTypeAtPixel(cx, cy) & 2) == 2 && (TileMap.tileTypeAtPixel(last.X, cy) & 2) == 2)
+			{
+				remoteAiCastUntil = now + RemoteAiCastSettleMs;
+				remoteAiCastFromX = cx;
+				remoteAiCastToX = last.X;
+			}
+			else
+			{
+				cx = last.X;
+				cy = last.Y;
+			}
+			cvx = cvy = 0;
+			remoteAiMovement.Clear();
+			// Keep the server's position after the cast even if no further movement packet arrives.
+			remoteAiMovement.Push(last.X, last.Y, AiMoveMode.Stop, 100, now, last.X, last.Y);
+			return true;
+		}
+
+		private bool remoteAiMovementBlocked()
+		{
+			return me || cHP <= 0 || statusMe == A_DEAD || statusMe == A_DEADFLY || statusMe == A_RESETPOINT
+				|| wdx != 0 || wdy != 0 || isTeleport || isUsePlane || isSetPos || moveFast != null
+				|| isHide || isLoadingMap || ischangingMap;
+		}
+
+		private bool applyRemoteAiMovement(long now)
+		{
+			if (remoteAiMovementBlocked() || remoteAiMap != TileMap.mapID || remoteAiZone != TileMap.zoneID)
+			{
+				clearRemoteAiMovement();
+				return false;
+			}
+			if (isFreez || isCharge || isStandAndCharge || isFlyAndCharge || isFusion || isFlyUp
+				|| isMafuba || isMabuHold || blindEff || sleepEff || holder || holdEffID != 0 || stone)
+			{
+				remoteAiCastUntil = 0;
+				return false;
+			}
+			if (skillPaint != null || isPaintNewSkill || statusMe == SKILL_STAND || statusMe == SKILL_FALL)
+			{
+				if (remoteAiCastUntil != 0 && skillPaint != null)
+				{
+					double progress = 1.0 - System.Math.Max(0L, remoteAiCastUntil - now) / (double)RemoteAiCastSettleMs;
+					cx = remoteAiCastFromX + (int)System.Math.Round((remoteAiCastToX - remoteAiCastFromX) * progress);
+					if (now >= remoteAiCastUntil)
+					{
+						remoteAiCastUntil = 0;
+					}
+				}
+				return false;
+			}
+			remoteAiCastUntil = 0;
+			AiRemoteMovement.Point position = remoteAiMovement.Sample(now);
+			cx = position.X;
+			cy = position.Y;
+			if (position.Direction != 0)
+			{
+				cdir = position.Direction;
+			}
+			cvx = cvy = 0;
+			AiMoveMode mode = position.Mode;
+			if (mode == AiMoveMode.Stop && (TileMap.tileTypeAtPixel(cx, cy) & 2) == 0
+				&& (TileMap.tileTypeAtPixel(cx, cy + 2) & 2) == 0)
+			{
+				mode = AiMoveMode.Fly;
+			}
+			int frame;
+			long animationClock = now + (charID & 255) * 19;
+			switch (mode)
+			{
+				case AiMoveMode.Walk:
+					statusMe = A_RUN;
+					frame = (int)(animationClock / 42 % 5) + 2;
+					break;
+				case AiMoveMode.Jump:
+					statusMe = A_JUMP;
+					frame = 7;
+					break;
+				case AiMoveMode.Fall:
+					statusMe = A_FALL;
+					frame = 12;
+					break;
+				case AiMoveMode.Fly:
+					statusMe = A_FLY;
+					frame = 8;
+					break;
+				default:
+					statusMe = A_STAND;
+					frame = animationClock % 600 < 100 ? 0 : 1;
+					break;
+			}
+			if (isInjure <= 0)
+			{
+				cf = frame;
+			}
+			return true;
+		}
+
+		internal static void updateRemoteAiRender()
+		{
+			if (!(GameCanvas.currentScreen is GameScr) || GameScr.notPaint || isLoadingMap || ischangingMap)
+			{
+				return;
+			}
+			long now = AiRemoteMovement.Now;
+			MyVector actors = GameScr.vCharInMap;
+			for (int i = 0; i < actors.size(); i++)
+			{
+				if (actors.elementAt(i) is Char actor && actor.remoteAiMovement?.Active == true)
+				{
+					actor.applyRemoteAiMovement(now);
+				}
+			}
+		}
+
 		public void moveTo(int toX, int toY, int type)
 		{
+			clearRemoteAiMovement();
 			if (type == 1 || Res.abs(toX - cx) > 100 || Res.abs(toY - cy) > 300)
 			{
 				createShadow(cx, cy, 10);
@@ -6768,6 +6972,7 @@ namespace Game1
 
 		public void startDie(short toX, short toY)
 		{
+			clearRemoteAiMovement();
 			isMonkey = 0;
 			isWaitMonkey = false;
 			if (me && isDie)
@@ -6806,12 +7011,14 @@ namespace Game1
 
 		public void waitToDie(short toX, short toY)
 		{
+			clearRemoteAiMovement();
 			wdx = toX;
 			wdy = toY;
 		}
 
 		public void liveFromDead()
 		{
+			clearRemoteAiMovement();
 			if (me)
 			{
 				updateLocalSkillPlayback();
@@ -7071,6 +7278,7 @@ namespace Game1
 
 		public void setPos(short xPos, short yPos, sbyte typePos)
 		{
+			clearRemoteAiMovement();
 			isSetPos = true;
 			this.xPos = xPos;
 			this.yPos = yPos;
@@ -7560,6 +7768,10 @@ namespace Game1
 			if (typeFrame < 1 || typeFrame > 4 || idskillPaint < 24 || idskillPaint > 26)
 			{
 				return;
+			}
+			if (settleRemoteAiMovementForSkill(allowGlide: false))
+			{
+				clearRemoteAiMovement();
 			}
 			this.idskillPaint = idskillPaint;
 			this.isFly = isFly;

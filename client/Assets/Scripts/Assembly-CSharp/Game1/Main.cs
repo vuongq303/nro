@@ -169,6 +169,7 @@ namespace Game1
 			fps++;
 			Session_ME.update();
 			Session_ME2.update();
+			Char.updateRemoteAiRender();
 			updatePointerInput();
 			if (memoryCleanupRequested && Time.realtimeSinceStartupAsDouble >= nextMemoryCleanup
 				&& GameCanvas.currentScreen is GameScr && !Char.isLoadingMap && !GameCanvas.isLoading)

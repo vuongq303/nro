@@ -1415,6 +1415,7 @@ namespace Game1
 					else
 					{
 						Char char8 = GameScr.findCharInMap(num157);
+						char8?.clearRemoteAiMovement();
 						if ((b44 == 0 || b44 == 1 || b44 == 3) && char8 != null)
 						{
 							char8.isUsePlane = true;
@@ -1425,7 +1426,7 @@ namespace Game1
 						}
 						if (b44 == 2)
 						{
-							char8.hide();
+							char8?.hide();
 						}
 					}
 					break;
@@ -3539,6 +3540,11 @@ namespace Game1
 				{
 					int num60 = msg.reader().readInt();
 					Char obj5 = ((num60 != Char.myCharz().charID) ? GameScr.findCharInMap(num60) : Char.myCharz());
+					if (obj5 == null)
+					{
+						break;
+					}
+					obj5.clearRemoteAiMovement();
 					obj5.moveFast = new short[3];
 					obj5.moveFast[0] = 0;
 					short num61 = msg.reader().readShort();
@@ -3549,8 +3555,12 @@ namespace Game1
 					{
 						num60 = msg.reader().readInt();
 						Char obj6 = ((num60 != Char.myCharz().charID) ? GameScr.findCharInMap(num60) : Char.myCharz());
-						obj6.cx = num61;
-						obj6.cy = num62;
+						if (obj6 != null)
+						{
+							obj6.clearRemoteAiMovement();
+							obj6.cx = num61;
+							obj6.cy = num62;
+						}
 					}
 					catch (Exception ex11)
 					{
@@ -4110,7 +4120,17 @@ namespace Game1
 						if (char13.charID == num210)
 						{
 							GameCanvas.debug("SA8x2y" + num211, 2);
-							char13.moveTo(msg.reader().readShort(), msg.reader().readShort(), 0);
+							myReader reader = msg.reader();
+							short x = reader.readShort();
+							short y = reader.readShort();
+							if (AiRemoteMovement.ReadExtension(reader, out AiMoveMode mode, out int interval))
+							{
+								char13.enqueueRemoteAiMovement(x, y, mode, interval);
+							}
+							else
+							{
+								char13.moveTo(x, y, 0);
+							}
 							char13.lastUpdateTime = mSystem.currentTimeMillis();
 							break;
 						}
@@ -4127,6 +4147,7 @@ namespace Game1
 						Char char11 = (Char)GameScr.vCharInMap.elementAt(num206);
 						if (char11 != null && char11.charID == num205)
 						{
+							char11.clearRemoteAiMovement();
 							if (!char11.isInvisiblez && !char11.isUsePlane)
 							{
 								ServerEffect.addServerEffect(60, char11.cx, char11.cy, 1);
@@ -4287,6 +4308,7 @@ namespace Game1
 						Char char12 = GameScr.findCharInMap(charId);
 						if (char12 != null)
 						{
+							char12.clearRemoteAiMovement();
 							char12.cx = cx;
 							char12.cy = cy;
 							char12.cHP = (char12.cHPShow = num209);
@@ -6067,6 +6089,7 @@ namespace Game1
 					Char @char = GameScr.findCharInMap(msg.reader().readInt());
 					if (@char != null)
 					{
+						@char.clearRemoteAiMovement();
 						@char.cHP = msg.readLong();
 						@char.cHPFull = msg.readLong();
 						@char.cx = msg.reader().readShort();

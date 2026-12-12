@@ -6,6 +6,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.Month;
 import java.util.Date;
+import nro.models.Bot.AiMotion;
+import nro.models.Bot.AiPlayerSession;
 import nro.models.Bot.BotAttackplayer;
 import nro.models.map.Map;
 import nro.models.map.Zone;
@@ -152,6 +154,10 @@ public class PlayerService {
     }
 
     public void playerMove(Player player, int x, int y) {
+        playerMove(player, x, y, AiMotion.LEGACY, 0);
+    }
+
+    public void playerMove(Player player, int x, int y, byte motion, int intervalMs) {
         var marker = player.idMark;
         if (marker == null) {
             return;
@@ -178,6 +184,8 @@ public class PlayerService {
                 }
             }
             boolean realPlayer = player.isPl();
+            boolean animatedAi = realPlayer && motion >= AiMotion.WALK && motion <= AiMotion.FLY
+                    && player.getSession() instanceof AiPlayerSession;
             if (!map.isPlayablePosition(x, y)) {
                 Map.Position recovered = map.recoverPosition(x, y);
                 x = recovered.x();
@@ -185,21 +193,35 @@ public class PlayerService {
                 if (realPlayer) {
                     Service.gI().resetPoint(player, x, y);
                 }
+                // Native corrections reset the observer's interpolation buffer.
+                animatedAi = false;
             }
-            if (!realPlayer && x == player.location.x && y == player.location.y) {
+            if ((!realPlayer || animatedAi) && x == player.location.x && y == player.location.y) {
+                return;
+            }
+            boolean inAir = realPlayer && map.isEmptyTile(x, y);
+            boolean flying = inAir && (!animatedAi || motion == AiMotion.FLY || motion == AiMotion.WALK);
+            boolean spendsFlightKi = flying && player.getMount() == -1;
+            int flightCost = spendsFlightKi
+                    ? player.nPoint.mpg / (100 * (player.effectSkill.isMonkey ? 2 : 1)) : 0;
+            if (animatedAi && spendsFlightKi && flightCost > player.nPoint.mp) {
                 return;
             }
             player.location.x = x;
             player.location.y = y;
             player.location.lastTimeplayerMove = System.currentTimeMillis();
             if (realPlayer) {
-                player.isFly = map.isEmptyTile(x, y);
-                if (player.isFly && player.getMount() == -1) {
-                    int mp = player.nPoint.mpg / (100 * (player.effectSkill.isMonkey ? 2 : 1));
-                    hoiPhuc(player, 0, -mp);
+                player.isFly = flying;
+                if (spendsFlightKi) {
+                    if (animatedAi) {
+                        player.nPoint.addMp(-flightCost);
+                    } else {
+                        hoiPhuc(player, 0, -flightCost);
+                    }
                 }
             }
-            MapService.gI().sendPlayerMove(player);
+            byte displayMotion = animatedAi ? (motion == AiMotion.WALK && inAir ? AiMotion.FLY : motion) : AiMotion.LEGACY;
+            MapService.gI().sendPlayerMove(player, displayMotion, intervalMs);
         }
         if (player.zone == zone && !player.beforeDispose) {
             var pet = player.pet;

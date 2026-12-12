@@ -1,5 +1,6 @@
 package nro.models.map.service;
 
+import nro.models.Bot.AiMotion;
 import nro.models.Bot.AiPlayerSession;
 import nro.models.consts.ConstMap;
 import nro.models.data.DataGame;
@@ -289,6 +290,17 @@ public class MapService {
     }
 
     public void sendPlayerMove(Player player) {
+        sendPlayerMove(player, AiMotion.LEGACY, 0);
+    }
+
+    public void sendAiMovementStop(Player player, int intervalMs) {
+        if (player.getSession() instanceof AiPlayerSession && player.zone != null
+                && !player.beforeDispose && !player.isDie()) {
+            sendPlayerMove(player, AiMotion.STOP, intervalMs);
+        }
+    }
+
+    public void sendPlayerMove(Player player, byte motion, int intervalMs) {
         Message msg = null;
         try {
             if (!(player.getSession() instanceof AiPlayerSession)) {
@@ -312,6 +324,11 @@ public class MapService {
                     if (msg == null) {
                         msg = new Message(-7);
                         writePlayerPosition(player, msg);
+                        if (motion >= AiMotion.WALK && motion <= AiMotion.STOP) {
+                            msg.writer().writeByte(AiMotion.MARKER);
+                            msg.writer().writeByte(motion);
+                            msg.writer().writeByte(Math.max(50, Math.min(250, intervalMs)));
+                        }
                     }
                     viewer.sendMessage(msg);
                 }
