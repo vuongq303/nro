@@ -7,6 +7,7 @@ import nro.models.boss.Boss_Manager.BrolyManager;
 import nro.models.consts.BossStatus;
 import nro.models.consts.ConstMob;
 import nro.models.consts.ConstNpc;
+import nro.models.consts.ConstPlayer;
 import nro.models.consts.ConstTask;
 import nro.models.item.Item;
 import nro.models.map.Map;
@@ -44,8 +45,14 @@ final class AiProgression {
     private static final int[] FIRST_SKILL_BOOKS = {66, 79, 87};
     private static final int[] FIRST_BLAST_BOOKS = {94, 101, 108};
     private static final int LEARN_SKILL_CONFIRMATION = 671;
+    private static final int FAST_STUDY_MENU = 12;
+    private static final long MIN_FAST_STUDY_REMAINING_MS = 600_000;
+    private static final long FAST_STUDY_COOLDOWN_MS = 3_600_000;
+    private static final int MAX_FAST_STUDY_GEMS = 20;
     private static final int ANY_MAP = -1;
     private static final int STARTER_RADAR = 12;
+
+    private long nextFastStudyAt;
 
     String main(Player actor, AiCombat combat) {
         if (!canAct(actor)) {
@@ -177,6 +184,10 @@ final class AiProgression {
         if (actor.LearnSkill.Time > 0) {
             if (finishStudy(actor)) {
                 return "Học xong kỹ năng";
+            }
+            String activity = rushStudy(actor);
+            if (activity != null) {
+                return activity;
             }
         } else {
             String activity = useBook(actor);
@@ -508,22 +519,13 @@ final class AiProgression {
     }
 
     private String startStudy(Player actor) {
-        if (actor.zone.map.mapId != MENTOR_MAPS[actor.gender]) {
+        Npc mentor = nearbyMentor(actor);
+        if (mentor == null) {
             return null;
         }
         ItemShop book = chooseStudy(actor);
-        if (book == null) {
-            return null;
-        }
-        Npc mentor = NpcManager.getByIdAndMap(ConstNpc.QUY_LAO_KAME + actor.gender, MENTOR_MAPS[actor.gender]);
-        if (mentor == null || !near(actor, mentor)) {
-            return null;
-        }
-        if (!mentor.canOpenNpc(actor)) {
-            return null;
-        }
         Npc cat = NpcManager.getByIdAndMap(ConstNpc.CON_MEO, -1);
-        if (cat == null) {
+        if (book == null || cat == null || !mentor.canOpenNpc(actor)) {
             return null;
         }
         ShopService.gI().opendShop(actor, "QUY_LAO", false);
@@ -542,9 +544,74 @@ final class AiProgression {
         return actor.LearnSkill.Time > 0 ? "Bắt đầu học " + book.temp.name : null;
     }
 
+    private String rushStudy(Player actor) {
+        long now = System.currentTimeMillis();
+        long remaining = actor.LearnSkill.Time - now;
+        if (now < nextFastStudyAt || remaining < MIN_FAST_STUDY_REMAINING_MS || actor.pvp != null
+                || actor.canReward || actor.LearnSkill.Potential < 0 || !withinRushBudget(actor, remaining)) {
+            return null;
+        }
+        Npc mentor = nearbyMentor(actor);
+        ItemTemplate book = studyBook(actor);
+        if (mentor == null || book == null || actor.BoughtSkill.contains((int) book.id)
+                || !isCombatStudy(actor, SkillUtil.getTempSkillSkillByItemID(book.id))) {
+            return null;
+        }
+        Skill next = nextSkill(actor, book);
+        if (next == null || actor.playerSkill.getSkillbyId(next.template.id) == null) {
+            return null;
+        }
+        Skill fromMentor = SkillUtil.createSkill(next.template.id, next.point);
+        if (fromMentor == null || fromMentor.point != next.point || fromMentor.skillId != next.skillId) {
+            return null;
+        }
+        actor.idMark.setIndexMenu(ConstNpc.IGNORE_MENU);
+        mentor.openBaseMenu(actor);
+        if (!actor.idMark.isBaseMenu()) {
+            return null;
+        }
+        if (actor.gender == ConstPlayer.TRAI_DAT) {
+            mentor.confirmMenu(actor, 0); // Quy Lão opens a conversation before showing the study menu.
+            if (actor.idMark.getIndexMenu() != 0) {
+                return null;
+            }
+        }
+        mentor.confirmMenu(actor, 1);
+        if (actor.idMark.getIndexMenu() != FAST_STUDY_MENU) {
+            return null;
+        }
+        remaining = actor.LearnSkill.Time - System.currentTimeMillis();
+        if (remaining < MIN_FAST_STUDY_REMAINING_MS || !withinRushBudget(actor, remaining)) {
+            return null;
+        }
+        int before = actor.inventory.gem;
+        mentor.confirmMenu(actor, 0);
+        if (actor.inventory.gem >= before) {
+            return null;
+        }
+        nextFastStudyAt = now + FAST_STUDY_COOLDOWN_MS;
+        Skill learned = actor.playerSkill.getSkillbyId(next.template.id);
+        return learned != null && learned.point == next.point ? "Học cấp tốc " + book.name : null;
+    }
+
+    private boolean withinRushBudget(Player actor, long remaining) {
+        // Preview the same ten-minute bands used by the racial mentors. The NPC charges the actual price.
+        long bands = remaining / 600_000;
+        long quotedGems = 5 + (bands >= 2 ? bands : 0);
+        // Use at most a fifth of what remains above the shared reserve.
+        return quotedGems <= MAX_FAST_STUDY_GEMS && AiBudget.canSpendGems(actor, quotedGems * 5);
+    }
+
+    private Npc nearbyMentor(Player actor) {
+        int map = MENTOR_MAPS[actor.gender];
+        if (actor.zone.map.mapId != map) {
+            return null;
+        }
+        Npc mentor = NpcManager.getByIdAndMap(ConstNpc.QUY_LAO_KAME + actor.gender, map);
+        return mentor != null && near(actor, mentor) ? mentor : null;
+    }
+
     private ItemShop chooseStudy(Player actor) {
-        var firstStrike = SkillUtil.getTempSkillSkillByItemID(FIRST_SKILL_BOOKS[actor.gender]);
-        var firstBlast = SkillUtil.getTempSkillSkillByItemID(FIRST_BLAST_BOOKS[actor.gender]);
         for (var shop : Manager.SHOPS) {
             if (!"QUY_LAO".equals(shop.tagName)) {
                 continue;
@@ -555,7 +622,7 @@ final class AiProgression {
                 for (ItemShop book : tab.itemShops) {
                     var template = book.temp;
                     var skillId = SkillUtil.getTempSkillSkillByItemID(template.id);
-                    if ((skillId != firstStrike && skillId != firstBlast) || actor.BoughtSkill.contains((int) template.id)) {
+                    if (!isCombatStudy(actor, skillId) || actor.BoughtSkill.contains((int) template.id)) {
                         continue;
                     }
                     Skill definition = nextSkill(actor, template);
@@ -574,14 +641,22 @@ final class AiProgression {
         return null;
     }
 
+    private boolean isCombatStudy(Player actor, byte skillId) {
+        return skillId == SkillUtil.getTempSkillSkillByItemID(FIRST_SKILL_BOOKS[actor.gender])
+                || skillId == SkillUtil.getTempSkillSkillByItemID(FIRST_BLAST_BOOKS[actor.gender]);
+    }
+
+    private ItemTemplate studyBook(Player actor) {
+        int itemId = actor.LearnSkill.ItemTemplateSkillId;
+        return itemId < 0 || itemId >= Manager.ITEM_TEMPLATES.size() ? null : ItemService.gI().getTemplate(itemId);
+    }
+
     private boolean finishStudy(Player actor) {
         var study = actor.LearnSkill;
         if (study.Time <= 0 || study.Time > System.currentTimeMillis() || study.Potential < 0) {
             return false;
         }
-        int itemId = study.ItemTemplateSkillId;
-        var template = itemId < 0 || itemId >= Manager.ITEM_TEMPLATES.size()
-                ? null : ItemService.gI().getTemplate(itemId);
+        var template = studyBook(actor);
         var skill = template == null ? null : nextSkill(actor, template);
         if (skill == null || actor.BoughtSkill.contains((int) study.ItemTemplateSkillId)) {
             // A previously paid lesson can become obsolete if a human/admin has since changed the skill.
@@ -600,7 +675,7 @@ final class AiProgression {
         return true;
     }
 
-    private Skill nextSkill(Player actor, ItemTemplate template) {
+    static Skill nextSkill(Player actor, ItemTemplate template) {
         if (template.type != 7 || (template.gender != actor.gender && template.gender != 3)
                 || template.name == null || template.name.isEmpty()) {
             return null;
@@ -615,7 +690,7 @@ final class AiProgression {
         return level == (current == null ? 0 : current.point) + 1 ? definition : null;
     }
 
-    private int bookLevel(ItemTemplate template) {
+    private static int bookLevel(ItemTemplate template) {
         return template.name == null || template.name.isEmpty() ? -1
                 : template.name.charAt(template.name.length() - 1) - '0';
     }

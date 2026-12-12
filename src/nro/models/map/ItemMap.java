@@ -22,6 +22,8 @@ public class ItemMap {
     public int x;
     public int y;
     public long playerId;
+    // Keep the first owner even when the public pickup timer releases the drop.
+    public final long originalPlayerId;
     public List<ItemOption> options;
     public final boolean templateDefaultsPending;
 
@@ -46,6 +48,7 @@ public class ItemMap {
         this.x = x;
         this.y = y;
         this.playerId = playerId != -1 ? Math.abs(playerId) : playerId;
+        this.originalPlayerId = this.playerId;
         this.createTime = System.currentTimeMillis();
         this.options = new ArrayList<>();
         this.isBlackBall = ItemMapService.gI().isBlackBall(this.itemTemplate.id);
@@ -66,6 +69,7 @@ public class ItemMap {
         this.x = x;
         this.y = y;
         this.playerId = playerId != -1 ? Math.abs(playerId) : playerId;
+        this.originalPlayerId = this.playerId;
         this.createTime = System.currentTimeMillis();
         this.options = new ArrayList<>();
         this.isBlackBall = ItemMapService.gI().isBlackBall(this.itemTemplate.id);
@@ -83,6 +87,7 @@ public class ItemMap {
         this.x = itemMap.x;
         this.y = itemMap.y;
         this.playerId = itemMap.playerId;
+        this.originalPlayerId = itemMap.originalPlayerId;
         this.options = itemMap.options;
         this.isBlackBall = itemMap.isBlackBall;
         this.isNamecBall = itemMap.isNamecBall;

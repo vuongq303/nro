@@ -69,7 +69,7 @@ public class MagicTree {
         this.lastTimeUpgrade = lastTimeUpgrade;
     }
 
-    public void update() {
+    public synchronized void update() {
         if (!isUpgrade) {
             if (this.currPeas < this.getMaxPea()) {
                 int timeThrow = (int) ((System.currentTimeMillis() - lastTimeHarvest) / 1000);
@@ -143,7 +143,7 @@ public class MagicTree {
                     this.player.idMark.setIndexMenu(ConstNpc.MAGIC_TREE_NON_UPGRADE_FULL_PEA);
                 }
             } else {
-                msg.writer().writeUTF("Nâng cấp\nnhanh\n" + UPGRADE_GEM[this.level - 1] + " ngọc");
+                msg.writer().writeUTF("Nâng cấp\nnhanh\n" + getFastUpgradeGemCost() + " ngọc");
                 msg.writer().writeUTF("Hủy\nnâng cấp\nhồi " + (PEA_UPGRADE[this.level - 1][3] / 2 + (this.level <= 3 ? " k" : " Tr")) + "\nvàng");
                 this.player.idMark.setIndexMenu(ConstNpc.MAGIC_TREE_UPGRADE);
             }
@@ -188,8 +188,7 @@ public class MagicTree {
     }
 
     public void upgradeMagicTree() {
-        short gold = PEA_UPGRADE[this.level - 1][3];
-        int goldRequire = gold * (this.level <= 3 ? 1000 : 1000000);
+        int goldRequire = getUpgradeGoldCost();
         if (this.player.inventory.gold < goldRequire) {
             Service.gI().sendThongBao(player, "Bạn không đủ vàng để nâng cấp, còn thiếu "
                     + (goldRequire - this.player.inventory.gold) + " vàng nữa");
@@ -203,8 +202,7 @@ public class MagicTree {
     }
 
     public void unupgradeMagicTree() {
-        short gold = PEA_UPGRADE[this.level - 1][3];
-        int goldReturn = (gold * (this.level <= 3 ? 1000 : 1000000));
+        int goldReturn = getUpgradeGoldCost();
         this.player.inventory.gold += goldReturn;
         PlayerService.gI().sendInfoHpMpMoney(this.player);
         this.isUpgrade = false;
@@ -234,7 +232,7 @@ public class MagicTree {
 
     public void fastUpgradeMagicTree() {
         // Lấy số ngọc yêu cầu để nâng cấp
-        int upgradeGemCost = UPGRADE_GEM[this.level - 1];
+        int upgradeGemCost = getFastUpgradeGemCost();
 
         // Kiểm tra nếu cấp độ cây còn dưới MAX_LEVEL và người chơi đủ ngọc
         if (this.level < MAX_LEVEL && this.player.inventory.gem >= upgradeGemCost) {
@@ -290,6 +288,18 @@ public class MagicTree {
         }
         text += "\n" + gold + (this.level <= 3 ? " k" : " Tr") + "\nvàng";
         return text;
+    }
+
+    public int getUpgradeGoldCost() {
+        return PEA_UPGRADE[this.level - 1][3] * (this.level <= 3 ? 1_000 : 1_000_000);
+    }
+
+    public int getFastUpgradeGemCost() {
+        return UPGRADE_GEM[this.level - 1];
+    }
+
+    public long getRemainingUpgradeMillis() {
+        return isUpgrade ? Math.max(0, getTimeUpgrade() - (System.currentTimeMillis() - lastTimeUpgrade)) : 0;
     }
 
     private long getTimeUpgrade() {

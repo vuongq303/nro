@@ -1,13 +1,17 @@
 package nro.models.Bot;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import nro.models.consts.ConstMap;
 import nro.models.consts.ConstMob;
 import nro.models.consts.ConstPlayer;
+import nro.models.item.Item;
 import nro.models.map.ItemMap;
 import nro.models.map.Map;
 import nro.models.map.WayPoint;
@@ -19,7 +23,10 @@ import nro.models.matches.LuyenTap;
 import nro.models.matches.PVP;
 import nro.models.matches.TYPE_LOSE_PVP;
 import nro.models.mob.Mob;
+import nro.models.player.Inventory;
 import nro.models.player.Player;
+import nro.models.services.InventoryService;
+import nro.models.services.ItemService;
 import nro.models.services.PlayerService;
 import nro.models.services.SkillService;
 import nro.models.services_func.UseItem;
@@ -30,6 +37,11 @@ import nro.models.utils.Util;
 public final class AiCombat {
 
     private static final int PICKUP_RANGE = 30;
+    private static final int LOOT_SEARCH_RANGE = 320;
+    private static final int LOOT_SEARCH_INTERVAL_MS = 600;
+    private static final int PICKUP_COOLDOWN_MS = 1_000;
+    private static final int PICKUP_RETRY_MS = 4_000;
+    private static final int MAX_RECENT_PICKUPS = 12;
     private static final int MOVE_INTERVAL_MS = 170;
     private static final int ATTACK_INTERVAL_MS = 300;
     private static final int DUEL_DURATION_MS = 90_000;
@@ -46,8 +58,7 @@ public final class AiCombat {
     private int routeFrom = -1;
     private int routeDestination = -1;
     private WayPoint routeWaypoint;
-    private ItemMap lastPickup;
-    private long retryPickupAt;
+    private final LinkedHashMap<ItemMap, Long> retryPickupAt = new LinkedHashMap<>();
     private LuyenTap sparring;
 
     public AiCombat(Player actor) {
@@ -58,7 +69,7 @@ public final class AiCombat {
         if (!canAct()) {
             return false;
         }
-        if (recover() || pickUp(-1) || farm(-1)) {
+        if (recover() || farm(-1)) {
             return true;
         }
         // Stay where mobs will respawn. Travel when the current map has no farmable mobs.
@@ -155,43 +166,191 @@ public final class AiCombat {
     }
 
     public boolean pickUp(int itemTemplateId) {
-        if (!canAct()) {
-            return false;
-        }
+        return itemTemplateId < 0 ? loot(null) : selectPickup(itemTemplateId, null, System.currentTimeMillis());
+    }
+
+    public boolean loot(String profile) {
         long now = System.currentTimeMillis();
-        if (itemTemplateId < 0 && now < nextLootSearch) {
+        if (now < nextLootSearch || actor.pvp != null) {
             return false;
         }
-        nextLootSearch = now + 450;
+        nextLootSearch = now + LOOT_SEARCH_INTERVAL_MS;
+        return selectPickup(-1, profile, now);
+    }
+
+    private boolean selectPickup(int itemTemplateId, String profile, long now) {
+        if (!canAct() || actor.inventory == null) {
+            return false;
+        }
         Zone zone = actor.zone;
-        ItemMap nearest = null;
-        int distance = Integer.MAX_VALUE;
+        ItemMap selected = null;
+        int selectedDistance = 0;
+        int bestRank = Integer.MIN_VALUE;
+        boolean requested = itemTemplateId >= 0;
         for (ItemMap drop : zone.getItemMapsForPlayer(actor)) {
-            if (drop.zone != zone || drop.itemTemplate == null || drop.isPickedUp || drop.itemTemplate.type == 22
-                    || drop.isBlackBall || drop.isNamecBall || (drop == lastPickup && now < retryPickupAt)
-                    || (itemTemplateId >= 0 && drop.itemTemplate.id != itemTemplateId)
-                    || !canPickUp(drop, itemTemplateId >= 0)) {
+            var template = drop.itemTemplate;
+            if (drop.zone != zone || template == null || drop.quantity <= 0 || drop.isPickedUp
+                    || template.type == 22 || template.id == 362 || drop.isBlackBall || drop.isNamecBall
+                    || retryPickupAt.getOrDefault(drop, 0L) > now || (requested && template.id != itemTemplateId)
+                    || !canClaimDrop(drop)) {
                 continue;
             }
-            int candidateDistance = Util.getDistance(actor.location.x, actor.location.y, drop.x, drop.y);
-            if (candidateDistance < distance) {
-                nearest = drop;
-                distance = candidateDistance;
+            int distance = Util.getDistance(actor.location.x, actor.location.y, drop.x, drop.y);
+            if (!requested && distance > LOOT_SEARCH_RANGE) {
+                continue;
+            }
+            int priority = pickupPriority(drop, requested, profile);
+            int rank = priority * 100 - distance;
+            if (priority > 0 && rank > bestRank) {
+                selected = drop;
+                selectedDistance = distance;
+                bestRank = rank;
             }
         }
-        if (nearest == null) {
+        if (selected == null) {
             return false;
         }
-        if (distance > PICKUP_RANGE) {
-            return moveTo(nearest.x, nearest.y, PICKUP_RANGE);
-        }
-        if (!Util.canDoWithTime(actor.idMark.getLastTimePickItem(), 1000)) {
+        if (selectedDistance > PICKUP_RANGE) {
+            int startX = actor.location.x;
+            int startY = actor.location.y;
+            long previousMove = nextMoveAt;
+            boolean approaching = moveTo(selected.x, selected.y, PICKUP_RANGE);
+            if (!approaching || (previousMove != nextMoveAt && startX == actor.location.x && startY == actor.location.y)) {
+                postponePickup(selected, now);
+                return false;
+            }
             return true;
         }
-        lastPickup = nearest;
-        retryPickupAt = now + 4000;
-        ItemMapService.gI().pickItem(actor, nearest.itemMapId, false);
+        if (!Util.canDoWithTime(actor.idMark.getLastTimePickItem(), PICKUP_COOLDOWN_MS)) {
+            return requested;
+        }
+        postponePickup(selected, now);
+        if (actor.zone != zone || zone.getItemMapByItemMapId(selected.itemMapId) != selected || !canClaimDrop(selected)) {
+            return false;
+        }
+        ItemMapService.gI().pickItem(actor, selected.itemMapId, false);
         return true;
+    }
+
+    private void postponePickup(ItemMap item, long now) {
+        retryPickupAt.put(item, now + PICKUP_RETRY_MS);
+        if (retryPickupAt.size() > MAX_RECENT_PICKUPS) {
+            retryPickupAt.remove(retryPickupAt.keySet().iterator().next());
+        }
+    }
+
+    private int pickupPriority(ItemMap drop, boolean requested, String profile) {
+        var template = drop.itemTemplate;
+        var options = drop.options;
+        if (template == null || options == null) {
+            return 0;
+        }
+        switch (template.type) {
+            case 9:
+                return actor.inventory.gold <= Inventory.LIMIT_GOLD - drop.quantity ? 4 : 0;
+            case 10:
+                return actor.inventory.gem < Integer.MAX_VALUE ? 6 : 0;
+            case 34:
+                return actor.inventory.ruby < Integer.MAX_VALUE ? 6 : 0;
+            default:
+                break;
+        }
+        if (template.id == 74) {
+            return requested || actor.nPoint.hp * 2L < actor.nPoint.hpMax || actor.nPoint.mp * 2L < actor.nPoint.mpMax
+                    ? 10 : 0;
+        }
+        if (template.id == 453) {
+            return actor.haveTennisSpaceShip ? 0 : 8;
+        }
+        if (template.id == 517) {
+            return actor.inventory.itemsBag.size() < Inventory.MAX_ITEMS_BAG ? 8 : 0;
+        }
+        if (template.id == 518) {
+            return actor.inventory.itemsBox.size() < Inventory.MAX_ITEMS_BOX ? 5 : 0;
+        }
+        if (!requested && (template.id == 73 || template.id == 78 || template.id == 380)) {
+            return 0;
+        }
+
+        boolean equipment = template.type >= 0 && template.type <= 5;
+        boolean pea = template.type == 6 && template.strRequire <= actor.nPoint.power;
+        boolean book = template.type == 7 && actor.playerSkill != null && AiProgression.nextSkill(actor, template) != null
+                && (actor.LearnSkill.Time <= 0 || actor.LearnSkill.ItemTemplateSkillId != template.id);
+        boolean material = template.type == 14 || template.type == 30 || template.id == 225 || template.id == 226;
+        boolean ordinary = template.type != 6 && template.type != 7 && template.type != 13 && template.id != 726
+                && template.id != 992 && drop.originalPlayerId != -1;
+        if (!requested && !equipment && !pea && !book && !material && !ordinary) {
+            return 0;
+        }
+        Item item = new Item();
+        item.template = template;
+        item.quantity = drop.quantity;
+        item.itemOptions = new ArrayList<>(options);
+        if (drop.templateDefaultsPending) {
+            item.itemOptions = ItemService.gI().applyTemplateDefaults(template.id, item.itemOptions);
+        }
+
+        List<Item> bag = actor.inventory.itemsBag;
+        synchronized (bag) {
+            if (template.id == 648 && !InventoryService.gI().findItemTatVoGiangSinh(actor)) {
+                return 0;
+            }
+            int reservedSlots = requested || equipment ? 0 : pea || book || material ? 2 : 4;
+            if (!canStorePickup(bag, item, reservedSlots)) {
+                return 0;
+            }
+            if (requested) {
+                return 1;
+            }
+            if (equipment) {
+                return AiInventory.upgradeOverOwned(actor, item, profile) > 0 ? 9 : 0;
+            }
+            int stock = 0;
+            for (Item owned : bag) {
+                if (owned != null && owned.isNotNullItem()
+                        && (pea ? owned.template.type == 6 && owned.template.strRequire <= actor.nPoint.power
+                                : owned.template.id == template.id)) {
+                    stock += Math.max(0, Math.min(owned.quantity, 100));
+                }
+            }
+            if (book) {
+                return stock == 0 ? 8 : 0;
+            }
+            if (pea) {
+                return stock < 20 ? 7 : 0;
+            }
+            return stock < (template.isUpToUp ? 100 : 1) ? (material ? 2 : 1) : 0;
+        }
+    }
+
+    private boolean canStorePickup(List<Item> bag, Item item, int reservedSlots) {
+        int empty = 0;
+        for (Item owned : bag) {
+            if ((owned == null || !owned.isNotNullItem()) && ++empty > reservedSlots) {
+                return true;
+            }
+        }
+        if (!item.template.isUpToUp) {
+            return false;
+        }
+        if (item.itemOptions.isEmpty()) {
+            item.itemOptions.add(new Item.ItemOption(73, 0));
+        }
+        int remaining = item.quantity;
+        for (Item owned : bag) {
+            if (owned == null || !owned.isNotNullItem() || owned.template.id != item.template.id
+                    || !InventoryService.checkListsEqual(owned.itemOptions, item.itemOptions)) {
+                continue;
+            }
+            if (item.template.type == 14 && owned.quantity < 100_000_000) {
+                return true;
+            }
+            remaining -= Math.max(0, 99_999 - owned.quantity);
+            if (remaining <= 0) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public boolean travelTo(int mapId) {
@@ -365,12 +524,13 @@ public final class AiCombat {
                 && mob.tempId != ConstMob.BU_NHIN_MA_QUAI && mob.tempId != ConstMob.CO_MAY_HUY_DIET;
     }
 
-    private boolean canPickUp(ItemMap drop, boolean requested) {
-        if (drop.playerId == -1) {
-            return requested;
-        }
-        long owner = drop.playerId > 100_000_000 ? Math.abs(1_000_000_000 - drop.playerId) : Math.abs(drop.playerId);
-        return drop.playerId == actor.id || owner == actor.id;
+    private boolean canClaimDrop(ItemMap drop) {
+        return canClaimOwner(drop.originalPlayerId) && canClaimOwner(drop.playerId);
+    }
+
+    private boolean canClaimOwner(long owner) {
+        return owner == -1 || owner == actor.id
+                || (owner > 100_000_000 && Math.abs(1_000_000_000L - owner) == actor.id);
     }
 
     private boolean isOwnHome(Map map) {

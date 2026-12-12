@@ -178,6 +178,8 @@ public final class AiPlayerManager implements AutoCloseable {
         actor.player = joined;
         actor.combat = new AiCombat(joined);
         actor.progression = new AiProgression();
+        actor.magicTree = new AiMagicTree();
+        actor.equipmentShop = new AiEquipmentShop();
         actor.nextActionAt = now + delay(500, 3_000);
         actor.nextSaveAt = now + delay(25_000, 75_000);
         actor.nextEquipmentAt = now + delay(3_000, 15_000);
@@ -216,8 +218,15 @@ public final class AiPlayerManager implements AutoCloseable {
             actor.nextSocialAt = now + delay(20_000, 45_000);
             clans.update(player, activePlayers());
         }
-        boolean starter = player.playerTask == null || player.playerTask.taskMain == null
-                || player.playerTask.taskMain.id < 3;
+        int mainTask = player.playerTask == null || player.playerTask.taskMain == null ? -1 : player.playerTask.taskMain.id;
+        boolean starter = mainTask < 3;
+        if (mainTask > 0 && actor.combat.loot(actor.profile)) {
+            return;
+        }
+        if (!starter && (actor.magicTree.update(player, actor.combat, actor.profile)
+                || actor.equipmentShop.update(player, actor.combat, actor.profile))) {
+            return;
+        }
         if (!starter && now >= actor.nextDuelAt && "fighter".equals(actor.profile)) {
             if (tryDuel(actor, now)) {
                 return;
@@ -299,6 +308,8 @@ public final class AiPlayerManager implements AutoCloseable {
         Player player;
         AiCombat combat;
         AiProgression progression;
+        AiMagicTree magicTree;
+        AiEquipmentShop equipmentShop;
         long nextActionAt;
         long nextSaveAt;
         long nextEquipmentAt;
@@ -314,6 +325,8 @@ public final class AiPlayerManager implements AutoCloseable {
             player = null;
             combat = null;
             progression = null;
+            magicTree = null;
+            equipmentShop = null;
             diedAt = 0;
         }
     }

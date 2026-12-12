@@ -20,6 +20,8 @@ adb reverse tcp:14445 tcp:14445
 
 AI chơi từ nhiệm vụ đầu, nhận kinh nghiệm và đồ rơi qua trận đánh, mặc đồ nhặt được, tập luyện và chăm đệ tử khi sở hữu. Chúng có thể lập bang, nhận lời mời từ AI khác và đấu tập với nhau khi đáp ứng điều kiện game. Tiến độ, hành trang, chỉ số, đệ tử và bang hội dùng dữ liệu nhân vật thông thường. Máy chủ lưu định kỳ và lưu khi nhân vật rời game.
 
+Sau phần hướng dẫn, AI ưu tiên nhặt vật phẩm hữu ích mà mình được phép lấy. Khi đã qua các nhiệm vụ đầu, AI có thể đến cửa hàng mua trang bị tốt hơn đồ đang có, về nhà thu hoạch và nâng cấp cây đậu, và dùng ngọc xanh để hoàn tất bài học kỹ năng phù hợp sớm hơn. Các khoản chi dùng giá và tài nguyên trong game, đồng thời giữ lại một phần vàng và ngọc cho những nhu cầu khác.
+
 Có thể tìm mật khẩu của một tài khoản bằng truy vấn ở cuối file SQL. Đăng nhập tài khoản đó bằng client sẽ tiếp quản nhân vật đang chơi. Máy chủ sẽ điều khiển lại sau khi người chơi rời đi. Để tạm dừng riêng một nhân vật, đổi `nro_ai_001` thành tài khoản cần dừng rồi chạy câu lệnh sau.
 
 ```sql
