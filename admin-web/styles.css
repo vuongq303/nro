@@ -222,7 +222,34 @@ textarea { resize: vertical; }
 .task-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
 .task-current { display: grid; gap: .22rem; padding: .7rem .8rem; border: 1px solid var(--border); border-radius: 9px; background: #f0f5ef; }
 .task-current strong { overflow-wrap: anywhere; }
+.task-target-field { min-width: 0; margin: 0; padding: 0; border: 0; }
+.task-target-field legend { padding: 0; font-size: .89rem; font-weight: 650; }
+#task-target-count { margin: .2rem 0 .45rem; }
+.task-target-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: .35rem;
+  max-height: min(50vh, 24rem);
+  padding: .4rem;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: #f7f9f6;
+}
+.task-target-row { display: flex; align-items: center; gap: .6rem; min-height: 45px; margin: 0; padding: .45rem .55rem; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); cursor: pointer; }
+.task-target-row > span { display: grid; gap: .12rem; min-width: 0; overflow-wrap: anywhere; }
+.task-target-row input { flex: 0 0 auto; width: 1rem; min-height: 0; height: 1rem; margin: 0; padding: 0; accent-color: var(--primary); }
+.task-target-row:has(:checked) { border-color: var(--primary); background: var(--accent); }
+.task-target-row:has(:focus-visible) { outline: 2px solid var(--primary); outline-offset: -2px; }
+.task-target-row:has(:disabled) { color: var(--muted); background: #f2f4f1; cursor: default; }
 .task-destination-detail { margin-top: .35rem; overflow-wrap: anywhere; white-space: pre-line; }
+.task-browse { margin-top: 1.25rem; padding-top: .9rem; border-top: 1px solid var(--border); }
+.task-browse h4 { margin: 0 0 .25rem; }
+.task-browse-group { margin-top: .4rem; padding: 0 .6rem; border: 1px solid var(--border); border-radius: 8px; }
+.task-browse-group > summary { min-height: 42px; padding: .65rem 0; font-weight: 650; cursor: pointer; }
+.task-browse-group[open] > summary { color: var(--primary); }
+.task-browse summary:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.task-browse-list { max-height: min(48vh, 20rem); overflow: auto; }
 .disciple-heading { display: flex; align-items: center; justify-content: space-between; gap: .7rem; margin-bottom: .8rem; }
 .disciple-heading h3 { margin: 0; overflow-wrap: anywhere; }
 .disciple-heading p { margin-top: .2rem; }

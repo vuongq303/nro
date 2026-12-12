@@ -397,9 +397,6 @@ public final class AdminOperations {
                             throw new IllegalArgumentException("Bước nhiệm vụ không tồn tại.");
                         }
                         movedTask = idToSet != currentId || indexToSet != currentIndex;
-                        if (movedTask && !AdminTaskCatalog.inStory(idToSet, gender)) {
-                            throw new IllegalArgumentException("Nhiệm vụ này thuộc hành tinh khác với nhân vật.");
-                        }
                         if (movedTask) {
                             long started = System.currentTimeMillis();
                             task = new AdminTaskCatalog.Position(idToSet, indexToSet, 0, started).serialize();

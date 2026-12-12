@@ -12,6 +12,7 @@ import nro.models.map.Map;
 import nro.models.map.service.MapService;
 import nro.models.player.Player;
 import nro.models.player_badges.BagesTemplate;
+import nro.models.player_system.Template.AchievementTemplate;
 import nro.models.player_system.Template.ItemTemplate;
 import nro.models.server.Client;
 import nro.models.server.Manager;
@@ -38,6 +39,8 @@ final class AdminTaskCatalog {
     private static final int[] FIRST_DRAGON_BALL_MAPS = {12, 18, 4};
     private static final int[] MABU_MAPS = {52, 114, 115, 117, 118, 119, 120, 52};
     private static final int[] FIDE_MOB_MAPS = {68, 69, 70, 71, 72};
+    private static final String[] ACHIEVEMENT_RANKS = {"Siêu nhân", "Siêu Namếc", "Siêu Xayda"};
+    private static final String[] VILLAGE_MERCHANTS = {"Bunma", "Dende", "Appule"};
 
     private AdminTaskCatalog() {
     }
@@ -59,7 +62,7 @@ final class AdminTaskCatalog {
                 }
             }
         }
-        JsonObject result = list(gender);
+        JsonObject result = list(gender, true);
         JsonObject progress = new JsonObject();
         progress.addProperty("id", current.id());
         progress.addProperty("index", current.index());
@@ -69,6 +72,10 @@ final class AdminTaskCatalog {
     }
 
     static JsonObject list(byte gender) {
+        return list(gender, false);
+    }
+
+    private static JsonObject list(byte gender, boolean usePlayerHome) {
         if (gender < 0 || gender > 2) {
             throw new IllegalArgumentException("Hành tinh phải là Trái Đất, Namếc hoặc Xayda.");
         }
@@ -76,7 +83,7 @@ final class AdminTaskCatalog {
         JsonArray tasks = new JsonArray();
         for (int id : ids) {
             Integer planet = branchPlanet(id);
-            byte taskGender = planet == null ? gender : planet.byteValue();
+            byte taskGender = usePlayerHome || planet == null ? gender : planet.byteValue();
             TaskMain task = TaskService.gI().findTaskMainById(id, taskGender);
             if (task == null) {
                 continue;
@@ -88,8 +95,8 @@ final class AdminTaskCatalog {
             entry.addProperty("name", terminal && "..".equals(task.name) ? "Hoàn thành nhiệm vụ chính" : task.name);
             entry.addProperty("detail", task.detail);
             entry.addProperty("planet", planet);
-            entry.addProperty("inStory", inStory(id, gender));
-            entry.addProperty("skipAllowed", id <= Byte.MAX_VALUE && inStory(id, gender));
+            entry.addProperty("inStory", planet == null || planet == gender);
+            entry.addProperty("skipAllowed", id >= 0 && id <= Byte.MAX_VALUE && !task.subTasks.isEmpty());
             entry.addProperty("nextId", !terminal && ids.contains(next) ? next : null);
             entry.addProperty("terminal", terminal);
 
@@ -115,16 +122,12 @@ final class AdminTaskCatalog {
         Manager.TASKS_BADGES_TEMPLATE.stream().sorted(Comparator.comparingInt(task -> task.id)).forEach(task ->
                 badgeTasks.add(badgeTask(task)));
         result.add("badgeTasks", badgeTasks);
+        result.add("achievementTasks", achievementTasks(gender));
         JsonObject limits = new JsonObject();
         limits.addProperty("sidePerDay", ConstTask.MAX_SIDE_TASK);
         limits.addProperty("clanPerDay", ConstTask.MAX_CLAN_TASK);
         result.add("limits", limits);
         return result;
-    }
-
-    static boolean inStory(int id, byte gender) {
-        Integer planet = branchPlanet(id);
-        return planet == null || planet == gender;
     }
 
     private static Integer branchPlanet(int id) {
@@ -161,6 +164,22 @@ final class AdminTaskCatalog {
         task.addProperty("rewardItemId", itemId < 0 ? null : itemId);
         task.addProperty("rewardItemName", item == null ? null : item.name);
         return task;
+    }
+
+    private static JsonArray achievementTasks(byte gender) {
+        JsonArray tasks = new JsonArray();
+        for (int id = 0; id < Manager.ACHIEVEMENT_TEMPLATE.size(); id++) {
+            AchievementTemplate template = Manager.ACHIEVEMENT_TEMPLATE.get(id);
+            JsonObject task = new JsonObject();
+            task.addProperty("id", id);
+            task.addProperty("name", template.info1);
+            task.addProperty("detail", template.info2.replace("%1", ACHIEVEMENT_RANKS[gender])
+                    .replace("%2", VILLAGE_MERCHANTS[gender]));
+            task.addProperty("count", template.maxCount);
+            task.addProperty("rewardGem", template.money);
+            tasks.add(task);
+        }
+        return tasks;
     }
 
     static Position position(Player live, String saved) {

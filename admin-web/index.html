@@ -150,7 +150,7 @@
                 <div class="disciple-heading">
                   <h3>Chuyển nhiệm vụ</h3>
                   <div class="task-actions">
-                    <button id="task-open-catalog" type="button" class="button secondary">Danh mục nhiệm vụ</button>
+                    <button id="task-open-catalog" type="button" class="button secondary">Mở hướng dẫn</button>
                     <button id="task-reload" type="button" class="button secondary" hidden>Tải lại</button>
                   </div>
                 </div>
@@ -162,13 +162,14 @@
                     <p id="task-current-step" class="small-text"></p>
                   </div>
                   <div>
-                    <label for="task-query">Tìm nhiệm vụ</label>
-                    <input type="search" id="task-query" autocomplete="off" placeholder="Tên, bước, bản đồ hoặc ID" aria-controls="task-target">
+                    <label for="task-query">Tìm trong danh mục nhiệm vụ</label>
+                    <input type="search" id="task-query" autocomplete="off" placeholder="Tên, bước, bản đồ hoặc ID" aria-controls="task-target task-browse">
                   </div>
-                  <div>
-                    <label for="task-target">Nhiệm vụ muốn chuyển đến</label>
-                    <select id="task-target" required></select>
-                  </div>
+                  <fieldset class="task-target-field">
+                    <legend>Nhiệm vụ chính muốn chuyển đến</legend>
+                    <p id="task-target-count" class="small-text" role="status"></p>
+                    <div id="task-target" class="task-target-list"></div>
+                  </fieldset>
                   <div>
                     <label for="task-step">Bước bắt đầu</label>
                     <select id="task-step" required disabled></select>
@@ -177,6 +178,12 @@
                   <p class="small-text">Khi chuyển, tiến độ ở bước đích về 0. Thao tác này không phát thưởng các bước đã bỏ qua.</p>
                   <button type="submit" id="task-submit" class="button primary" disabled>Chuyển nhiệm vụ</button>
                 </form>
+                <section id="task-browse" class="task-browse" aria-labelledby="task-browse-title" hidden>
+                  <h4 id="task-browse-title">Nhiệm vụ theo chế độ</h4>
+                  <p class="small-text">Các nhóm bên dưới dùng để tra cứu. Tiến độ của từng nhóm được tính riêng trong game.</p>
+                  <div id="task-browse-groups"></div>
+                  <p id="task-browse-empty" class="small-text" hidden>Không tìm thấy nhiệm vụ theo chế độ phù hợp.</p>
+                </section>
               </section>
               <section id="disciple-panel" class="tab-panel" role="tabpanel" aria-labelledby="tab-disciple" hidden>
                 <div class="disciple-heading">
