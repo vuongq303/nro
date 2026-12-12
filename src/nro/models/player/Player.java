@@ -1028,6 +1028,13 @@ public class Player {
         return injured(boss, null, damage, false, false);
     }
 
+    public synchronized int injuredBySummonedMob(Player owner, long damage) {
+        if (this.isBoss) {
+            return injured(owner, damage, true, true);
+        }
+        return injured(owner, null, damage, false, true);
+    }
+
     private int injured(Player plAtt, Player skillAttacker, long damage, boolean piercing, boolean isMobAttack) {
         if (damage > 0 && !this.isDie()) {
             if (plAtt != null && !plAtt.equals(this)) {
@@ -1091,10 +1098,8 @@ public class Player {
                 if (damage > nPoint.hpMax) {
                     EffectSkillService.gI().breakShield(this);
                 }
-                damage = 1;
-                if (MapService.gI().isMapPhoBan(this.zone.map.mapId)) {
-                    damage = 10;
-                }
+                int shieldLimit = MapService.gI().isMapPhoBan(this.zone.map.mapId) ? 10 : 1;
+                damage = Math.min(damage, shieldLimit);
             }
             damage = Math.max(1, Math.min(damage, Integer.MAX_VALUE));
             if (isMobAttack && this.charms.tdBatTu > System.currentTimeMillis() && damage >= this.nPoint.hp) {

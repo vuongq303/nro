@@ -40,6 +40,12 @@ namespace Game1
 
 		public static MyHashTable frameHT_NEWBOSS = new MyHashTable();
 
+		private static long? readOptionalHitValue(Message msg)
+		{
+			int width = ModFunc.isReadInt ? sizeof(int) : sizeof(long);
+			return msg.reader().available() >= width ? msg.readLong() : (long?)null;
+		}
+
 		public static Controller gI()
 		{
 			if (me == null)
@@ -3957,74 +3963,68 @@ namespace Game1
 				}
 				case -11:
 				{
-					Mob mob13 = null;
-					try
+					Mob mob13 = GameScr.vMob.elementAt(msg.reader().readUnsignedByte()) as Mob;
+					Char target = Char.myCharz();
+					long hpLost = msg.readLong();
+					long mpLost = readOptionalHitValue(msg) ?? 0;
+					long? remainingHp = readOptionalHitValue(msg);
+					if (remainingHp.HasValue)
 					{
-						int index5 = msg.reader().readUnsignedByte();
-						mob13 = (Mob)GameScr.vMob.elementAt(index5);
+						target.doInjure(hpLost, mpLost, isCrit: false, isMob: true, remainingHp: remainingHp);
+						mob13?.setVisualAttack(target);
 					}
-					catch (Exception)
+					else if (mob13 != null)
 					{
-					}
-					if (mob13 != null)
-					{
-						Char.myCharz().isDie = false;
+						target.isDie = false;
 						Char.isLockKey = false;
-						long num201 = msg.readLong();
-						long num202;
-						try
-						{
-							num202 = msg.readLong();
-						}
-						catch (Exception)
-						{
-							num202 = 0;
-						}
 						if (mob13.isBusyAttackSomeOne)
 						{
-							Char.myCharz().doInjure(num201, num202, isCrit: false, isMob: true);
+							target.doInjure(hpLost, mpLost, isCrit: false, isMob: true);
 							break;
 						}
-						mob13.dame = num201;
-						mob13.dameMp = num202;
-						mob13.setAttack(Char.myCharz());
+						mob13.dame = hpLost;
+						mob13.dameMp = mpLost;
+						mob13.setAttack(target);
 					}
 					break;
 				}
 				case -10:
 				{
-					Mob mob17 = null;
-					try
-					{
-						mob17 = (Mob)GameScr.vMob.elementAt(msg.reader().readUnsignedByte());
-					}
-					catch (Exception)
-					{
-					}
-					if (mob17 == null)
+					Mob mob17 = GameScr.vMob.elementAt(msg.reader().readUnsignedByte()) as Mob;
+					int targetId = msg.reader().readInt();
+					Char target = GameScr.findCharInMap(targetId);
+					if (target == null)
 					{
 						break;
 					}
-					@char = GameScr.findCharInMap(msg.reader().readInt());
-					if (@char != null)
+					long remainingHp = msg.readLong();
+					long? remainingMp = readOptionalHitValue(msg);
+					long? hpLost = readOptionalHitValue(msg);
+					if (hpLost.HasValue)
 					{
-						long num207 = msg.readLong();
-						mob17.dame = @char.cHP - num207;
-						@char.cHPNew = num207;
-						try
+						target.cMP = remainingMp ?? target.cMP;
+						target.doInjure(hpLost.Value, 0L, isCrit: false, isMob: true, remainingHp: remainingHp);
+						Char local = Char.myCharz();
+						if (local.havePet && targetId == -local.charID)
 						{
-							@char.cMP = msg.readLong();
+							Char pet = Char.myPetz();
+							pet.cHP = target.cHP;
+							pet.cMP = target.cMP;
 						}
-						catch (Exception)
-						{
-						}
+						mob17?.setVisualAttack(target);
+					}
+					else if (mob17 != null)
+					{
+						mob17.dame = target.cHP - remainingHp;
+						target.cHPNew = remainingHp;
+						target.cMP = remainingMp ?? target.cMP;
 						if (mob17.isBusyAttackSomeOne)
 						{
-							@char.doInjure(mob17.dame, 0L, isCrit: false, isMob: true);
+							target.doInjure(mob17.dame, 0L, isCrit: false, isMob: true);
 						}
 						else
 						{
-							mob17.setAttack(@char);
+							mob17.setAttack(target);
 						}
 					}
 					break;

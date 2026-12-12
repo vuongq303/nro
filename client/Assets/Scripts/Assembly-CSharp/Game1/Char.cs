@@ -6705,11 +6705,11 @@ namespace Game1
 		{
 		}
 
-		public void doInjure(long HPShow, long MPShow, bool isCrit, bool isMob)
+		public void doInjure(long HPShow, long MPShow, bool isCrit, bool isMob, long? remainingHp = null)
 		{
 			this.isCrit = isCrit;
 			this.isMob = isMob;
-			cHP -= HPShow;
+			cHP = remainingHp ?? (cHP - HPShow);
 			cMP -= MPShow;
 			GameScr.gI().isInjureHp = true;
 			GameScr.gI().twHp = 0;

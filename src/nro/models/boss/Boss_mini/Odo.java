@@ -82,26 +82,32 @@ public class Odo extends Boss {
 
     private void updateOdo() {
         try {
-            int param = 10;
+            Zone attackZone = this.zone;
             int randomTime = Util.nextInt(3000, 5000);
-            if (Util.canDoWithTime(lastTimeOdo, randomTime)) {
-                List<Player> playersMap = this.zone.getNotBosses();
-                for (int i = playersMap.size() - 1; i >= 0; i--) {
-                    Player pl = playersMap.get(i);
-                    if (pl != null && pl.nPoint != null && !this.equals(pl) && !pl.isBoss && !pl.isDie()
-                            && Util.getDistance(this, pl) <= 200) {
-                        int subHp = (int) ((long) pl.nPoint.hpMax * param / 100);
-                        if (subHp >= pl.nPoint.hp) {
-                            subHp = pl.nPoint.hp - 1;
-                        }
-                        this.chat("Bùm Bùm");
-                        Service.gI().chat(pl, textOdo[Util.nextInt(0, textOdo.length - 1)]);
+            if (attackZone == null || !Util.canDoWithTime(lastTimeOdo, randomTime)) {
+                return;
+            }
+            for (Player pl : attackZone.getNotBosses()) {
+                if (pl == null || pl == this) {
+                    continue;
+                }
+                synchronized (pl) {
+                    if (this.zone != attackZone || pl.zone != attackZone || pl.beforeDispose || pl.nPoint == null
+                            || pl.location == null || pl.isBoss || pl.isDie() || Util.getDistance(this, pl) > 200) {
+                        continue;
+                    }
+                    int hpBefore = pl.nPoint.hp;
+                    int damage = Math.min(pl.nPoint.hpMax / 10, hpBefore - 1);
+                    pl.injuredByBossAreaAttack(this, damage);
+                    if (pl.nPoint.hp < hpBefore) {
                         PlayerService.gI().sendInfoHpMpMoney(pl);
-                        pl.injured(null, subHp, true, false);
+                        Service.gI().reload_HP_NV(pl);
                     }
                 }
-                this.lastTimeOdo = System.currentTimeMillis(); // Cập nhật thời gian của Odo
+                this.chat("Bùm Bùm");
+                Service.gI().chat(pl, textOdo[Util.nextInt(0, textOdo.length - 1)]);
             }
+            this.lastTimeOdo = System.currentTimeMillis();
         } catch (Exception e) {
             e.printStackTrace();
         }

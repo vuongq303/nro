@@ -1026,6 +1026,7 @@ public class SkillService {
             }
         }
         int dameHit = 0;
+        int hpLost = 0;
         if (!miss && dameAttack > 0) {
             synchronized (plInjure) {
                 if (plInjure.zone != plAtt.zone || plInjure.isDie()) {
@@ -1033,8 +1034,9 @@ public class SkillService {
                 }
                 int hpBefore = plInjure.nPoint.hp;
                 int reportedDamage = plInjure.injured(plAtt, dameAttack, false, false);
-                if (plInjure.nPoint.hp < hpBefore) {
-                    dameHit = Math.max(hpBefore - plInjure.nPoint.hp, reportedDamage);
+                hpLost = Math.max(0, hpBefore - plInjure.nPoint.hp);
+                if (hpLost > 0) {
+                    dameHit = Math.max(hpLost, reportedDamage);
                 }
             }
         }
@@ -1056,7 +1058,7 @@ public class SkillService {
             msg.writer().writeInt((int) plInjure.id); //id ăn pem
             msg.writer().writeByte(1); //read continue
             msg.writer().writeByte(0); //type skill
-            msg.writer().writeInt(dameHit); //dame ăn
+            msg.writer().writeInt(hpLost); // HP actually lost
             msg.writer().writeBoolean(plInjure.isDie()); //is die
             msg.writer().writeBoolean(plAtt.nPoint.isCrit); //crit
             Service.gI().sendMessAllPlayerInMap(plAtt, msg);

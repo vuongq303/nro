@@ -389,27 +389,37 @@ public class Mob {
     }
 
     private void mobAttackPlayer(Player player) {
-        if (player == null || player.nPoint == null) {
+        if (player == null) {
             return;
         }
 
-        boolean hasOaiHung = player.charms != null && player.charms.tdOaiHung > System.currentTimeMillis();
-        boolean eliteHit = this.lvMob > 0 && !hasOaiHung && !MapService.gI().isMapPhoBan(this.zone.map.mapId);
-        int dameMob = eliteHit ? player.nPoint.hpMax / 10 : this.point.getDameAttack();
-
-        int dame = player.injured(null, dameMob, false, true);
-        this.sendMobAttackMe(player, dame);
-        this.sendMobAttackPlayer(player);
+        int dame;
+        synchronized (player) {
+            if (player.nPoint == null || player.zone == null || player.zone != this.zone || player.isDie()) {
+                return;
+            }
+            boolean hasOaiHung = player.charms != null && player.charms.tdOaiHung > System.currentTimeMillis();
+            boolean eliteHit = this.lvMob > 0 && !hasOaiHung && !MapService.gI().isMapPhoBan(this.zone.map.mapId);
+            int dameMob = eliteHit ? player.nPoint.hpMax / 10 : this.point.getDameAttack();
+            int hpBefore = player.nPoint.hp;
+            dame = player.injured(null, dameMob, false, true);
+            int hp = player.nPoint.hp;
+            int hpLost = Math.max(0, hpBefore - hp);
+            this.sendMobAttackMe(player, hpLost, hp);
+            this.sendMobAttackPlayer(player, hpLost, hp, player.nPoint.mp);
+        }
         this.phanSatThuong(player, dame);
     }
 
-    private void sendMobAttackMe(Player player, int dame) {
+    private void sendMobAttackMe(Player player, int hpLost, int remainingHp) {
         if (!player.isPet && !player.isBot && !player.isNewPet) {
             Message msg;
             try {
                 msg = new Message(-11);
                 msg.writer().writeByte(this.id);
-                msg.writer().writeInt(dame); //dame
+                msg.writer().writeInt(hpLost);
+                msg.writer().writeInt(0); // Legacy optional KI damage.
+                msg.writer().writeInt(remainingHp);
                 player.sendMessage(msg);
                 msg.cleanup();
             } catch (Exception e) {
@@ -418,13 +428,15 @@ public class Mob {
         }
     }
 
-    private void sendMobAttackPlayer(Player player) {
+    private void sendMobAttackPlayer(Player player, int hpLost, int remainingHp, int remainingMp) {
         Message msg;
         try {
             msg = new Message(-10);
             msg.writer().writeByte(this.id);
             msg.writer().writeInt((int) player.id);
-            msg.writer().writeInt(player.nPoint.hp);
+            msg.writer().writeInt(remainingHp);
+            msg.writer().writeInt(remainingMp);
+            msg.writer().writeInt(hpLost);
             Service.gI().sendMessAnotherNotMeInMap(player, msg);
             msg.cleanup();
         } catch (Exception e) {

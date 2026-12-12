@@ -25,8 +25,6 @@ public class VuaBachTuoc extends BigBoss {
         Player player = getPlayerCanAttack();
         if (!isDie() && !effectSkill.isHaveEffectSkill() && Util.canDoWithTime(lastBigBossAttackTime, 1000)) {
             if (player != null && player.location.x > 440 && player.location.x < 950) {
-                int dameMob = this.point.getDameAttack();
-                int dame = player.injured(null, dameMob, false, true);
                 action = 3;
                 int dis = Util.getDistance(player, this);
                 if (dis <= 100) {
@@ -42,6 +40,7 @@ public class VuaBachTuoc extends BigBoss {
                     msg = new Message(102);
                     msg.writer().writeByte(action);
                     if (action == 3 || action == 4) {
+                        int dame = player.injured(null, this.point.getDameAttack(), false, true);
                         msg.writer().writeByte(1); // SIZE PLAYER ATTACK
                         msg.writer().writeInt((int) player.id); // PLAYER ID
                         msg.writer().writeInt(dame); // DAME

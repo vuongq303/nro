@@ -7,6 +7,7 @@ import static nro.models.consts.BossType.PHOBAN;
 import nro.models.consts.ConstRatio;
 import nro.models.player.Player;
 import nro.models.services.EffectSkillService;
+import nro.models.services.PlayerService;
 import nro.models.services.Service;
 import nro.models.services.SkillService;
 import nro.models.utils.SkillUtil;
@@ -24,15 +25,30 @@ public class Dracula extends DeathOrAliveArena {
     @Override
     public void hutMau() {
         try {
-            if (Util.canDoWithTime(lastTimeHutMau, 15000) && this.nPoint.hp > this.nPoint.hpMax / 30) {
-                int hp = playerAtt.nPoint.hpMax / 10;
-                playerAtt.nPoint.subHP(hp);
-                this.nPoint.addHp(hp);
-                Service.gI().Send_Info_NV(this);
-                Service.gI().Send_Info_NV_do_Injure(playerAtt);
-                this.chat("Máu ngon quá hehe");
-                lastTimeHutMau = System.currentTimeMillis();
+            Player target = this.playerAtt;
+            if (target == null || this.zone == null || !Util.canDoWithTime(lastTimeHutMau, 15000)
+                    || this.nPoint.hp <= this.nPoint.hpMax / 30) {
+                return;
             }
+            int hpLost;
+            synchronized (target) {
+                if (target.zone != this.zone || target.nPoint == null || target.isDie()) {
+                    return;
+                }
+                int hpBefore = target.nPoint.hp;
+                target.injuredByBossAreaAttack(this, target.nPoint.hpMax / 10);
+                hpLost = hpBefore - target.nPoint.hp;
+                if (hpLost > 0) {
+                    PlayerService.gI().sendInfoHpMpMoney(target);
+                    Service.gI().Send_Info_NV_do_Injure(target);
+                }
+            }
+            if (hpLost > 0) {
+                this.nPoint.addHp(hpLost);
+                Service.gI().Send_Info_NV(this);
+                this.chat("Máu ngon quá hehe");
+            }
+            lastTimeHutMau = System.currentTimeMillis();
         } catch (Exception e) {
         }
     }

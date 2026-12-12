@@ -185,6 +185,8 @@ namespace Game1
 
 		public bool isBusyAttackSomeOne = true;
 
+		private bool visualOnlyAttack;
+
 		public int[] stand = new int[12]
 		{
 			0, 0, 0, 0, 0, 0, 0, 0, 1, 1,
@@ -659,7 +661,10 @@ namespace Game1
 			{
 				if (cFocus != null)
 				{
-					cFocus.doInjure(dame, dameMp, isCrit: false, isMob: true);
+					if (!visualOnlyAttack)
+					{
+						cFocus.doInjure(dame, dameMp, isCrit: false, isMob: true);
+					}
 				}
 				else if (mobToAttack != null)
 				{
@@ -883,6 +888,7 @@ namespace Game1
 
 		public void setAttack(Char cFocus)
 		{
+			visualOnlyAttack = false;
 			isBusyAttackSomeOne = true;
 			mobToAttack = null;
 			this.cFocus = cFocus;
@@ -900,6 +906,15 @@ namespace Game1
 			else
 			{
 				p3 = 1;
+			}
+		}
+
+		internal void setVisualAttack(Char target)
+		{
+			if (!isBusyAttackSomeOne || (cFocus == null && mobToAttack == null))
+			{
+				setAttack(target);
+				visualOnlyAttack = true;
 			}
 		}
 
@@ -1095,7 +1110,10 @@ namespace Game1
 					{
 						if (cFocus != null)
 						{
-							cFocus.doInjure(dame, dameMp, isCrit: false, isMob: true);
+							if (!visualOnlyAttack)
+							{
+								cFocus.doInjure(dame, dameMp, isCrit: false, isMob: true);
+							}
 						}
 						else
 						{
@@ -1107,7 +1125,8 @@ namespace Game1
 					{
 						if (cFocus != null)
 						{
-							MonsterDart.addMonsterDart(x + dir * w, y, checkIsBoss(), dame, dameMp, cFocus, getTemplate().dartType);
+							MonsterDart.addMonsterDart(x + dir * w, y, checkIsBoss(), dame,
+								visualOnlyAttack ? -1L : dameMp, cFocus, getTemplate().dartType);
 						}
 						else
 						{

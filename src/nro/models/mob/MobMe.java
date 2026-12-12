@@ -38,27 +38,36 @@ public final class MobMe extends Mob {
     }
 
     public void attack(Player pl, Mob mob, boolean miss) {
+        Player owner = this.player;
+        if (owner == null) {
+            return;
+        }
         Message msg;
         try {
             if (pl != null) {
                 int dame = !miss ? this.point.dame : 0;
-                if ((pl.nPoint.hp > dame && pl.nPoint.hp > pl.nPoint.hpMax * 0.05) || this.player.setClothes.pikkoroDaimao == 5) {
-                    int dameHit = pl.injured(this.player, dame, true, true);
-                    msg = new Message(-95);
-                    msg.writer().writeByte(2);
-                    msg.writer().writeInt(this.id);
-                    msg.writer().writeInt((int) pl.id);
-                    msg.writer().writeInt(dameHit);
-                    msg.writer().writeInt(pl.nPoint.hp);
-                    Service.gI().sendMessAllPlayerInMap(this.player, msg);
-                    msg.cleanup();
+                synchronized (pl) {
+                    if (pl.nPoint != null && pl.zone != null && pl.zone == owner.zone
+                            && ((pl.nPoint.hp > dame && pl.nPoint.hp > pl.nPoint.hpMax * 0.05)
+                            || owner.setClothes.pikkoroDaimao == 5)) {
+                        int hpBefore = pl.nPoint.hp;
+                        pl.injuredBySummonedMob(owner, dame);
+                        int hpAfter = pl.nPoint.hp;
+                        msg = new Message(-95);
+                        msg.writer().writeByte(2);
+                        msg.writer().writeInt(this.id);
+                        msg.writer().writeInt((int) pl.id);
+                        msg.writer().writeInt(Math.max(0, hpBefore - hpAfter));
+                        msg.writer().writeInt(hpAfter);
+                        Service.gI().sendMessAllPlayerInMap(owner, msg);
+                        msg.cleanup();
+                    }
                 }
             }
 
             if (mob != null) {
-                Player owner = this.player;
                 int damage = this.point.dame;
-                if (owner == null || miss || damage <= 0 || mob.zone != owner.zone) {
+                if (miss || damage <= 0 || mob.zone != owner.zone) {
                     return;
                 }
                 synchronized (mob) {
