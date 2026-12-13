@@ -22,6 +22,8 @@ public final class AiBlackFlag {
     private static final int PATROL_RANGE = 22;
     private static final int PATROL_LIMIT_MS = 12_000;
     private static final int SEARCH_RANGE = 220;
+    private static final int HUMAN_SEARCH_RANGE = 320;
+    private static final int MAX_HUMAN_PURSUERS = 2;
     private static final int ATTACKER_PRESSURE = 210;
     private static final int TARGET_REVIEW_MS = 2_200;
     private static final int CHASE_STALL_MS = 7_000;
@@ -88,6 +90,10 @@ public final class AiBlackFlag {
                 flagToRestore = previousFlag;
             }
         }
+        if (isReadyVillageBot(actor, now) && pursue(actor, combat, now)) {
+            return true;
+        }
+        releaseTarget(actor);
         if (walkToStartUntil != 0) {
             Map.Position start = AiVillagePatrol.stagingPoint(actor.zone.map, assignedSlot);
             if (now < walkToStartUntil && start != null && combat.moveTo(start.x(), start.y(), PATROL_RANGE)) {
@@ -95,10 +101,6 @@ public final class AiBlackFlag {
             }
             walkToStartUntil = 0;
         }
-        if (canFightFrom(actor, now) && pursue(actor, combat, now)) {
-            return true;
-        }
-        releaseTarget(actor);
         if (!returnToPrimary(actor, combat, now)) {
             patrol(actor, combat, now);
         }
@@ -133,22 +135,29 @@ public final class AiBlackFlag {
     }
 
     private static boolean canRaisePk(Player actor, long now) {
-        return ordinaryPlayer(actor) && actor.getSession() instanceof AiPlayerSession session
-                && session.isVillagePvp() && session.getVillagePvpMap() == actor.zone.map.mapId
-                && AiVillagePatrol.isVillage(actor.zone.map) && awayFromSpawn(actor, now);
+        return isReadyVillageBot(actor, now) && isOpenPosition(actor);
     }
 
     public static boolean canFight(Player actor, Player opponent) {
         long now = System.currentTimeMillis();
-        return canFightFrom(actor, now) && eligibleOpponent(actor, opponent, now);
+        return isReadyVillageBot(actor, now) && eligibleOpponent(actor, opponent, now);
     }
 
-    private static boolean canFightFrom(Player actor, long now) {
-        return canRaisePk(actor, now) && actor.cFlag == BLACK_FLAG && actor.typePk == ConstPlayer.PK_ALL;
+    private static boolean isReadyVillageBot(Player actor, long now) {
+        return ordinaryPlayer(actor) && actor.cFlag == BLACK_FLAG && actor.getSession() instanceof AiPlayerSession session
+                && session.isVillagePvp() && session.getVillagePvpMap() == actor.zone.map.mapId
+                && AiVillagePatrol.isVillage(actor.zone.map) && readyPosition(actor, now);
     }
 
     private static boolean eligibleOpponent(Player actor, Player opponent, long now) {
-        return opponent != actor && ordinaryPlayer(opponent) && opponent.zone == actor.zone && awayFromSpawn(opponent, now);
+        if (opponent == actor || !ordinaryPlayer(opponent) || opponent.zone != actor.zone || !readyPosition(opponent, now)) {
+            return false;
+        }
+        // A player who chooses a flag can engage the black-flag bot near a village entrance or NPC.
+        if (isHuman(opponent) && opponent.cFlag > 0) {
+            return true;
+        }
+        return actor.typePk == ConstPlayer.PK_ALL && isOpenPosition(actor) && isOpenPosition(opponent);
     }
 
     private static boolean ordinaryPlayer(Player actor) {
@@ -159,9 +168,18 @@ public final class AiBlackFlag {
                 && (actor.typePk == ConstPlayer.NON_PK || actor.typePk == ConstPlayer.PK_ALL);
     }
 
-    private static boolean awayFromSpawn(Player actor, long now) {
+    private static boolean readyPosition(Player actor, long now) {
         return now - actor.timeChangeZone >= ENTRY_GRACE_MS && now - actor.lastTimeRevived >= REVIVE_GRACE_MS
-                && AiVillagePatrol.isOpenPosition(actor.zone.map, actor.location.x, actor.location.y);
+                && actor.zone.map.isInside(actor.location.x, actor.location.y)
+                && actor.zone.map.isPlayablePosition(actor.location.x, actor.location.y);
+    }
+
+    private static boolean isOpenPosition(Player actor) {
+        return AiVillagePatrol.isOpenPosition(actor.zone.map, actor.location.x, actor.location.y);
+    }
+
+    private static boolean isHuman(Player player) {
+        return !(player.getSession() instanceof AiPlayerSession);
     }
 
     private void stage(Player actor, AiCombat combat, long now) {
@@ -230,7 +248,7 @@ public final class AiBlackFlag {
     }
 
     private boolean pursue(Player actor, AiCombat combat, long now) {
-        boolean validTarget = eligibleOpponent(actor, target, now) && Util.getDistance(actor, target) <= SEARCH_RANGE;
+        boolean validTarget = eligibleOpponent(actor, target, now) && Util.getDistance(actor, target) <= searchRange(target);
         if (!validTarget || now >= nextTargetReviewAt) {
             Player choice = nearestOpponent(actor, now);
             nextTargetReviewAt = now + TARGET_REVIEW_MS;
@@ -271,22 +289,41 @@ public final class AiBlackFlag {
 
     private Player nearestOpponent(Player actor, long now) {
         Player best = null;
+        boolean bestIsHuman = false;
         int bestScore = Integer.MAX_VALUE;
         for (Player other : actor.zone.getPlayers()) {
             if (!eligibleOpponent(actor, other, now) || other == stalledTarget && now < skipUntil) {
                 continue;
             }
             int distance = Util.getDistance(actor, other);
-            if (distance > SEARCH_RANGE) {
+            if (distance > searchRange(other)) {
                 continue;
             }
-            int score = distance + ATTACKER_PRESSURE * AiPvpTargets.pressure(actor, other, now);
-            if (score < bestScore || score == bestScore && best != null && other.id < best.id) {
+            boolean human = isHuman(other);
+            int pressure = AiPvpTargets.pressure(actor, other, now);
+            if (human && pressure >= MAX_HUMAN_PURSUERS) {
+                continue;
+            }
+            int score = distance + ATTACKER_PRESSURE * pressure;
+            if (best == null || (human && !bestIsHuman)
+                    || (human == bestIsHuman && (score < bestScore || score == bestScore && other.id < best.id))) {
                 best = other;
+                bestIsHuman = human;
                 bestScore = score;
             }
         }
         return best;
+    }
+
+    private static int searchRange(Player opponent) {
+        return isHuman(opponent) ? HUMAN_SEARCH_RANGE : SEARCH_RANGE;
+    }
+
+    void renewPursuit(Player actor, long now) {
+        if (target != null && isHuman(target) && isReadyVillageBot(actor, now) && eligibleOpponent(actor, target, now)
+                && Util.getDistance(actor, target) <= searchRange(target)) {
+            AiPvpTargets.track(actor, target, now);
+        }
     }
 
     private void releaseTarget(Player actor) {

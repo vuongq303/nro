@@ -1564,124 +1564,69 @@ namespace Game1
 				case -60:
 				{
 					GameCanvas.debug("SA7666", 2);
-					int num80 = msg.reader().readInt();
-					int num81 = -1;
-					if (num80 != Char.myCharz().charID)
+					myReader reader = msg.reader();
+					int attackerId = reader.readInt();
+					int skillId = reader.readUnsignedByte();
+					int targetCount = reader.readUnsignedByte();
+					if (targetCount > reader.available() / sizeof(int))
 					{
-						Char char5 = GameScr.findCharInMap(num80);
-						if (char5 == null)
+						break;
+					}
+					Char local = Char.myCharz();
+					Char attacker = attackerId != local.charID ? GameScr.findCharInMap(attackerId) : null;
+					Char hit = null;
+					List<Char> visibleTargets = attacker == null ? null : new List<Char>(targetCount);
+					for (int i = 0; i < targetCount; i++)
+					{
+						int targetId = reader.readInt();
+						hit = targetId == local.charID ? local : GameScr.findCharInMap(targetId);
+						if (visibleTargets != null && hit != null)
 						{
-							return;
-						}
-						if (char5.currentMovePoint != null)
-						{
-							char5.createShadow(char5.cx, char5.cy, 10);
-							char5.cx = char5.currentMovePoint.xEnd;
-							char5.cy = char5.currentMovePoint.yEnd;
-						}
-						int num82 = msg.reader().readUnsignedByte();
-						if ((TileMap.tileTypeAtPixel(char5.cx, char5.cy) & 2) == 2)
-						{
-							char5.setSkillPaint(GameScr.sks[num82], 0);
-						}
-						else
-						{
-							char5.setSkillPaint(GameScr.sks[num82], 1);
-						}
-						Char[] array7 = new Char[msg.reader().readByte()];
-						for (num = 0; num < array7.Length; num++)
-						{
-							num81 = msg.reader().readInt();
-							Char char6;
-							if (num81 == Char.myCharz().charID)
+							visibleTargets.Add(hit);
+							if (hit == local && !GameScr.isChangeZone && GameScr.isAutoPlay && GameScr.canAutoPlay)
 							{
-								char6 = Char.myCharz();
-								if (!GameScr.isChangeZone && GameScr.isAutoPlay && GameScr.canAutoPlay)
-								{
-									Service.gI().requestChangeZone(-1, -1);
-									GameScr.isChangeZone = true;
-								}
+								Service.gI().requestChangeZone(-1, -1);
+								GameScr.isChangeZone = true;
 							}
-							else
-							{
-								char6 = GameScr.findCharInMap(num81);
-							}
-							array7[num] = char6;
-							if (num == 0)
-							{
-								if (char5.cx <= char6.cx)
-								{
-									char5.cdir = 1;
-								}
-								else
-								{
-									char5.cdir = -1;
-								}
-							}
-						}
-						if (num > 0)
-						{
-							char5.attChars = new Char[num];
-							for (num = 0; num < char5.attChars.Length; num++)
-							{
-								char5.attChars[num] = array7[num];
-							}
-							char5.mobFocus = null;
-							char5.charFocus = char5.attChars[0];
 						}
 					}
-					else
+					if (hit != null && reader.available() > 0 && reader.readByte() == 1)
 					{
-						msg.reader().readByte();
-						msg.reader().readByte();
-						num81 = msg.reader().readInt();
-					}
-					try
-					{
-						if (msg.reader().readByte() != 1)
+						int width = ModFunc.isReadInt ? sizeof(int) : sizeof(long);
+						if (reader.available() >= width + 3)
 						{
-							break;
-						}
-						sbyte b27 = msg.reader().readByte();
-						if (num81 == Char.myCharz().charID)
-						{
-							@char = Char.myCharz();
-							long num83 = msg.readLong();
-							@char.isDie = msg.reader().readBoolean();
-							if (@char.isDie)
+							sbyte effect = reader.readByte();
+							long damage = msg.readLong();
+							bool died = reader.readBoolean();
+							bool critical = reader.readBoolean();
+							hit.isDie = died;
+							if (died && hit == local)
 							{
 								Char.isLockKey = true;
 							}
-							long num84 = 0L;
-							bool isCrit = (@char.isCrit = msg.reader().readBoolean());
-							@char.isMob = false;
-							num83 = (@char.damHP = num83 + num84);
-							if (b27 == 0)
+							hit.isCrit = critical;
+							hit.isMob = false;
+							hit.damHP = damage;
+							if (effect == 0)
 							{
-								@char.doInjure(num83, 0L, isCrit, isMob: false);
-							}
-						}
-						else
-						{
-							@char = GameScr.findCharInMap(num81);
-							if (@char == null)
-							{
-								return;
-							}
-							long num85 = msg.readLong();
-							@char.isDie = msg.reader().readBoolean();
-							long num86 = 0L;
-							bool isCrit2 = (@char.isCrit = msg.reader().readBoolean());
-							@char.isMob = false;
-							num85 = (@char.damHP = num85 + num86);
-							if (b27 == 0)
-							{
-								@char.doInjure(num85, 0L, isCrit2, isMob: false);
+								hit.doInjure(damage, 0L, critical, isMob: false);
 							}
 						}
 					}
-					catch (Exception)
+					if (attacker != null && visibleTargets.Count > 0
+						&& GameScr.sks != null && skillId < GameScr.sks.Length && GameScr.sks[skillId] is SkillPaint paint)
 					{
+						if (attacker.currentMovePoint != null)
+						{
+							attacker.createShadow(attacker.cx, attacker.cy, 10);
+							attacker.cx = attacker.currentMovePoint.xEnd;
+							attacker.cy = attacker.currentMovePoint.yEnd;
+						}
+						attacker.setSkillPaint(paint, (TileMap.tileTypeAtPixel(attacker.cx, attacker.cy) & 2) == 2 ? 0 : 1);
+						attacker.attChars = visibleTargets.ToArray();
+						attacker.mobFocus = null;
+						attacker.charFocus = attacker.attChars[0];
+						attacker.cdir = attacker.cx <= attacker.charFocus.cx ? 1 : -1;
 					}
 					break;
 				}
@@ -5995,18 +5940,22 @@ namespace Game1
 							}
 						}
 					}
-					for (int num16 = 0; num16 < GameScr.vCharInMap.size(); num16++)
+					Char local = Char.myCharz();
+					if (local.isAttacPlayerStatus())
 					{
-						Char char9 = GameScr.findCharInMap(num16);
-						if (char9 != null && char9.cTypePk != 0 && char9.cTypePk == Char.myCharz().cTypePk)
+						for (int num16 = 0; num16 < GameScr.vCharInMap.size(); num16++)
 						{
-							if (!Char.myCharz().mobFocus.isMobMe)
+							if (GameScr.vCharInMap.elementAt(num16) is Char opponent && opponent != local
+								&& opponent.cTypePk == local.cTypePk)
 							{
-								Char.myCharz().mobFocus = null;
+								if (local.mobFocus?.isMobMe != true)
+								{
+									local.mobFocus = null;
+								}
+								local.npcFocus = null;
+								local.itemFocus = null;
+								break;
 							}
-							Char.myCharz().npcFocus = null;
-							Char.myCharz().itemFocus = null;
-							break;
 						}
 					}
 					Res.outz("update type pk= ");

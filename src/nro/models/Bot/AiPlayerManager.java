@@ -293,6 +293,9 @@ public final class AiPlayerManager implements AutoCloseable {
             session.syncVillagePk(player);
         }
         if (actor.combat.advancePvpCast(now)) {
+            if (actor.blackFlag != null) {
+                actor.blackFlag.renewPursuit(player, now);
+            }
             return;
         }
         if (actor.blackFlag != null) {

@@ -46,9 +46,9 @@ public final class AiPlayerSession extends MySession {
             return;
         }
         synchronized (marker) {
-            if (!isVillagePvp() || actor.zone == null || actor.zone.map.mapId != villagePvpMap || actor.pvp != null) {
+            if (!AiBlackFlag.canRaisePk(actor)) {
                 clearVillagePk(actor);
-            } else if (actor.typePk == ConstPlayer.NON_PK && AiBlackFlag.canRaisePk(actor)) {
+            } else if (actor.typePk == ConstPlayer.NON_PK) {
                 ownsVillagePk = true;
                 PlayerService.gI().changeAndSendTypePK(actor, ConstPlayer.PK_ALL);
             }
