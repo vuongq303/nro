@@ -154,7 +154,7 @@ public final class AiPlayerManager implements AutoCloseable {
                 races.put(actor.accountId, entry.gender());
             }
         }
-        Map<Integer, AiVillageRoster.Placement> placements = AiVillageRoster.assign(races);
+        Map<Integer, AiVillageRoster.Placement> placements = AiVillageRoster.assign(races, AiVillagePatrol::botSeatsByZone);
         for (Actor actor : actors.values()) {
             actor.placement = placements.get(actor.accountId);
             if (actor.player != null && actor.player.getSession() instanceof AiPlayerSession session) {
@@ -301,8 +301,9 @@ public final class AiPlayerManager implements AutoCloseable {
         if (actor.combat.recover() || actor.combat.fightDuel()) {
             return;
         }
-        if (actor.blackFlag != null && actor.placement != null
-                && actor.blackFlag.update(player, actor.combat, now, actor.placement.village(), actor.placement.slot())) {
+        AiVillageRoster.Placement placement = actor.placement;
+        if (actor.blackFlag != null && placement != null
+                && actor.blackFlag.update(player, actor.combat, now, placement.village(), placement.zone(), placement.slot())) {
             session.syncVillagePk(player);
             return;
         }

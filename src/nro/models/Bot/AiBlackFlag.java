@@ -17,6 +17,8 @@ public final class AiBlackFlag {
     private static final int ENTRY_GRACE_MS = 5_000;
     private static final int REVIVE_GRACE_MS = 8_000;
     private static final int STAGE_RETRY_MS = 8_000;
+    private static final int PRIMARY_RECHECK_MS = 15_000;
+    private static final int QUIET_RECHECK_MS = 8_000;
     private static final int PATROL_RANGE = 22;
     private static final int PATROL_LIMIT_MS = 12_000;
     private static final int SEARCH_RANGE = 220;
@@ -39,21 +41,26 @@ public final class AiBlackFlag {
     private long nextPatrolAt;
     private long patrolUntil;
     private long nextStageAt;
+    private long nextPrimaryCheckAt;
     private long walkToStartUntil;
+    private long lastEngagementAt;
+    private int lastObservedHp;
     private int assignedVillage = -1;
+    private int assignedZone = -1;
     private int assignedSlot = -1;
 
-    boolean update(Player actor, AiCombat combat, long now, int villageMapId, int arenaSlot) {
+    boolean update(Player actor, AiCombat combat, long now, int villageMapId, int preferredZone, int slotWithinZone) {
         if (!ordinaryPlayer(actor) || !(actor.getSession() instanceof AiPlayerSession session)
                 || !session.isVillagePvp() || session.getVillagePvpMap() != villageMapId
                 || !AiVillagePatrol.isVillageId(villageMapId)
-                || arenaSlot < 0) {
+                || preferredZone < 0 || slotWithinZone < 0) {
             releaseTarget(actor);
             return false;
         }
-        if (assignedVillage != villageMapId || assignedSlot != arenaSlot) {
+        if (assignedVillage != villageMapId || assignedZone != preferredZone || assignedSlot != slotWithinZone) {
             assignedVillage = villageMapId;
-            assignedSlot = arenaSlot;
+            assignedZone = preferredZone;
+            assignedSlot = slotWithinZone;
             arenaZone = null;
             nextStageAt = 0;
         }
@@ -70,6 +77,10 @@ public final class AiBlackFlag {
             // Wait for a seat in the assigned village without resuming ordinary map travel.
             return true;
         }
+        if (actor.nPoint.hp < lastObservedHp) {
+            lastEngagementAt = now;
+        }
+        lastObservedHp = actor.nPoint.hp;
         if (actor.cFlag != BLACK_FLAG && now - actor.idMark.getLastTimeChangeFlag() >= FLAG_COOLDOWN_MS) {
             int previousFlag = actor.cFlag;
             Service.gI().chooseFlag(actor, BLACK_FLAG);
@@ -88,7 +99,9 @@ public final class AiBlackFlag {
             return true;
         }
         releaseTarget(actor);
-        patrol(actor, combat, now);
+        if (!returnToPrimary(actor, combat, now)) {
+            patrol(actor, combat, now);
+        }
         return true;
     }
 
@@ -106,8 +119,12 @@ public final class AiBlackFlag {
         nextPatrolAt = 0;
         patrolUntil = 0;
         nextStageAt = 0;
+        nextPrimaryCheckAt = 0;
         walkToStartUntil = 0;
+        lastEngagementAt = 0;
+        lastObservedHp = 0;
         assignedVillage = -1;
+        assignedZone = -1;
         assignedSlot = -1;
     }
 
@@ -153,25 +170,63 @@ public final class AiBlackFlag {
         if (!AiVillagePatrol.isVillage(map)) {
             return;
         }
-        Zone destination = AiVillagePatrol.admissionZone(map, assignedSlot, actor.zone);
+        Zone destination = AiVillagePatrol.admissionZone(map, assignedZone, actor.zone);
         if (destination == null) {
             return;
         }
         if (destination == actor.zone) {
             // A bot already in its planned zone walks out of the previous crowd.
-            arenaZone = destination;
+            enterArena(actor, now);
             walkToStartUntil = now + PATROL_LIMIT_MS;
             return;
         }
-        Map.Position arrival = AiVillagePatrol.stagingPoint(map, assignedSlot);
+        transferToArena(actor, destination, now);
+    }
+
+    private boolean returnToPrimary(Player actor, AiCombat combat, long now) {
+        if (actor.zone.zoneId == assignedZone || now < nextPrimaryCheckAt) {
+            return false;
+        }
+        schedulePrimaryCheck(actor, now);
+        if (now - lastEngagementAt < QUIET_RECHECK_MS || !canRaisePk(actor, now)
+                || actor.effectSkill == null || actor.effectSkill.isHaveEffectSkill()
+                || actor.newSkill != null && actor.newSkill.isStartSkillSpecial
+                || AiPvpTargets.pressure(actor, actor, now) > 0) {
+            return false;
+        }
+        Zone destination = AiVillagePatrol.openPrimaryZone(actor.zone.map, assignedZone, actor.zone);
+        if (destination == null) {
+            return false;
+        }
+        combat.stopMoving();
+        return transferToArena(actor, destination, now);
+    }
+
+    private boolean transferToArena(Player actor, Zone destination, long now) {
+        Map.Position arrival = AiVillagePatrol.stagingPoint(destination.map, assignedSlot);
         if (arrival != null) {
             // Staging is an explicit feature of the opted-in event. Native transfer still
             // checks map admission, validates geometry, and reserves a real zone slot.
             ChangeMapService.gI().changeMap(actor, destination, arrival.x(), arrival.y());
             if (actor.zone == destination) {
-                arenaZone = destination;
+                enterArena(actor, now);
+                return true;
             }
         }
+        return false;
+    }
+
+    private void enterArena(Player actor, long now) {
+        arenaZone = actor.zone;
+        patrolPoint = null;
+        nextPatrolAt = 0;
+        lastObservedHp = actor.nPoint.hp;
+        lastEngagementAt = now;
+        schedulePrimaryCheck(actor, now);
+    }
+
+    private void schedulePrimaryCheck(Player actor, long now) {
+        nextPrimaryCheckAt = now + PRIMARY_RECHECK_MS + Math.floorMod(actor.id, 4_000L);
     }
 
     private boolean pursue(Player actor, AiCombat combat, long now) {
@@ -204,6 +259,7 @@ public final class AiBlackFlag {
         }
         if (now - lastProgressAt <= CHASE_STALL_MS && combat.attack(target)) {
             AiPvpTargets.track(actor, target, now);
+            lastEngagementAt = now;
             return true;
         }
         stalledTarget = target;

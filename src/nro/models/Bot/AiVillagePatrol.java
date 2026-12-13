@@ -3,6 +3,7 @@ package nro.models.Bot;
 import nro.models.consts.ConstMap;
 import nro.models.map.Map;
 import nro.models.map.Zone;
+import nro.models.map.service.MapService;
 import nro.models.utils.Util;
 
 /** Local PvP ground areas, separated by the villages' homes, entrances and NPCs. */
@@ -10,8 +11,7 @@ final class AiVillagePatrol {
 
     private static final int SPAWN_EDGE = 88;
     private static final int PROTECTED_DISTANCE = 60;
-    private static final int PACK_SIZE = 3;
-    private static final int ZONE_GROUP_SIZE = 2 * PACK_SIZE;
+    private static final int PRIMARY_ZONES = 2;
 
     private static final Band[] ARU = {new Band(100, 155, 432), new Band(670, 870, 432), new Band(1030, 1140, 432)};
     private static final Band[] MOORI = {new Band(100, 225, 432), new Band(680, 780, 432), new Band(930, 1140, 432)};
@@ -27,23 +27,57 @@ final class AiVillagePatrol {
         return bands(mapId) != null;
     }
 
-    static Zone admissionZone(Map map, int slot, Zone current) {
-        if (map.zones.isEmpty()) {
-            return null;
+    static int[] botSeatsByZone(int villageMapId) {
+        Map map = MapService.gI().getMapById(villageMapId);
+        if (!isVillage(map)) {
+            return new int[0];
         }
-        int first = Math.min(slot / ZONE_GROUP_SIZE, map.zones.size() - 1);
-        for (int offset = 0; offset < map.zones.size(); offset++) {
-            Zone candidate = map.zones.get((first + offset) % map.zones.size());
-            if (candidate == current || !candidate.isFullPlayer()) {
+        int[] seats = new int[map.zones.size()];
+        for (int i = 0; i < seats.length; i++) {
+            seats[i] = botSeats(map.zones.get(i), i);
+        }
+        return seats;
+    }
+
+    static Zone admissionZone(Map map, int preferredIndex, Zone current) {
+        if (preferredIndex >= 0 && preferredIndex < map.zones.size()) {
+            Zone preferred = map.zones.get(preferredIndex);
+            if (preferred == current || canAdmit(preferred, preferredIndex)) {
+                return preferred;
+            }
+        }
+        // The first two entries are the primary village zones; try overflow only after them.
+        for (int i = 0; i < map.zones.size(); i++) {
+            Zone candidate = map.zones.get(i);
+            if (i != preferredIndex && (candidate == current || canAdmit(candidate, i))) {
                 return candidate;
             }
         }
         return null;
     }
 
+    static Zone openPrimaryZone(Map map, int preferredIndex, Zone current) {
+        if (preferredIndex < 0 || preferredIndex >= PRIMARY_ZONES || preferredIndex >= map.zones.size()) {
+            return null;
+        }
+        Zone preferred = map.zones.get(preferredIndex);
+        return preferred != current && canAdmit(preferred, preferredIndex) ? preferred : null;
+    }
+
+    private static boolean canAdmit(Zone zone, int index) {
+        return !zone.isFullPlayer() && zone.getNumOfPlayers() < botSeats(zone, index);
+    }
+
+    private static int botSeats(Zone zone, int index) {
+        return Math.max(0, zone.maxPlayer - (index < PRIMARY_ZONES ? 1 : 0));
+    }
+
     static Map.Position stagingPoint(Map map, int slot) {
         Band band = patrolBand(map, slot);
-        int centre = band.left + (band.right - band.left) * (slot % PACK_SIZE + 1) / (PACK_SIZE + 1);
+        int seat = slot / 3;
+        int width = band.right - band.left;
+        int offset = seat < 4 ? width * (seat + 1) / 5 : Math.floorMod(seat * 37, width + 1);
+        int centre = band.left + offset;
         return findGround(map, band, centre);
     }
 
@@ -55,14 +89,7 @@ final class AiVillagePatrol {
     }
 
     private static Band patrolBand(Map map, int slot) {
-        Band[] areas = bands(map.mapId);
-        int pack = slot % ZONE_GROUP_SIZE / PACK_SIZE;
-        int area = switch (slot / ZONE_GROUP_SIZE % 3) {
-            case 0 -> 2 * pack; // Left and right, including the default zone.
-            case 1 -> pack;     // Left and centre.
-            default -> pack + 1; // Centre and right.
-        };
-        return areas[area];
+        return bands(map.mapId)[Math.floorMod(slot + slot / 3, 3)];
     }
 
     private static Band[] bands(int mapId) {
