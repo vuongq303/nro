@@ -208,11 +208,13 @@ public class EffectSkillService {
         }
         Player source = effect.plTroi;
         if (effect.anTroi && (Util.canDoWithTime(effect.lastTimeAnTroi, effect.timeAnTroi)
-                || source == null || source.beforeDispose || source.zone != player.zone)) {
+                || source == null || source.beforeDispose || source.zone != player.zone
+                || !SkillService.canAffectVillageTarget(source, player))) {
             removeIncomingHold(player, effect);
         }
         if (effect.useTroi && (Util.canDoWithTime(effect.lastTimeTroi, effect.timeTroi)
-                || effect.plAnTroi != null && effect.plAnTroi.isDie()
+                || effect.plAnTroi != null && (effect.plAnTroi.isDie()
+                        || !SkillService.canAffectVillageTarget(player, effect.plAnTroi))
                 || effect.isHaveEffectSkill())) {
             removeUseTroi(player);
         }
@@ -220,7 +222,7 @@ public class EffectSkillService {
 
     public synchronized void startPlayerHold(Player player, Player target, Mob mob, int duration) {
         EffectSkill effect = player.effectSkill;
-        if (effect == null || player.beforeDispose) {
+        if (effect == null || player.beforeDispose || (target != null && !SkillService.canAffectVillageTarget(player, target))) {
             return;
         }
         removeUseTroi(player);

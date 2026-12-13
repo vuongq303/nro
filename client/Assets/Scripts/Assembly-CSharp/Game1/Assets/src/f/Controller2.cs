@@ -425,45 +425,16 @@ namespace Game1.Assets.src.f
 					}
 					case 1:
 					{
-						int num25 = msg.reader().readInt();
-						sbyte b15 = msg.reader().readByte();
-						Res.outz("---------------actionFlag1:  " + num25 + " : " + b15);
-						if (num25 == Char.myCharz().charID)
-						{
-							Char.myCharz().cFlag = b15;
-						}
-						else if (GameScr.findCharInMap(num25) != null)
-						{
-							GameScr.findCharInMap(num25).cFlag = b15;
-						}
-						GameScr.gI().getFlagImage(num25, b15);
+						int charId = msg.reader().readInt();
+						sbyte flag = msg.reader().readByte();
+						GameScr.updatePlayerFlag(charId, flag);
 						break;
 					}
 					case 2:
 					{
-						sbyte b12 = msg.reader().readByte();
-						int num18 = msg.reader().readShort();
-						PKFlag pKFlag = new PKFlag();
-						pKFlag.cflag = b12;
-						pKFlag.IDimageFlag = num18;
-						GameScr.vFlag.addElement(pKFlag);
-						for (int num19 = 0; num19 < GameScr.vFlag.size(); num19++)
-						{
-							PKFlag pKFlag2 = (PKFlag)GameScr.vFlag.elementAt(num19);
-							Res.outz("i: " + num19 + "  cflag: " + pKFlag2.cflag + "   IDimageFlag: " + pKFlag2.IDimageFlag);
-						}
-						for (int num20 = 0; num20 < GameScr.vCharInMap.size(); num20++)
-						{
-							Char char3 = (Char)GameScr.vCharInMap.elementAt(num20);
-							if (char3 != null && char3.cFlag == b12)
-							{
-								char3.flagImage = num18;
-							}
-						}
-						if (Char.myCharz().cFlag == b12)
-						{
-							Char.myCharz().flagImage = num18;
-						}
+						sbyte flag = msg.reader().readByte();
+						int iconId = msg.reader().readShort();
+						GameScr.updateFlagImage(flag, iconId);
 						break;
 					}
 					}

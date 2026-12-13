@@ -2830,7 +2830,7 @@ namespace Game1
 				}
 			}
 			if ((targetMob != null || (!me && targetChar != null)
-				|| (me && targetChar != null && (isMeCanAttackOtherPlayer(targetChar) || castSkill?.template?.type == 2)
+				|| (me && targetChar != null && (canAttackOtherPlayer(targetChar, castSkill) || castSkill?.template?.isBuffToPlayer() == true)
 					&& arr == null && dart == null)) && indexSkill == array.Length - 1)
 			{
 				setAttack();
@@ -5067,6 +5067,14 @@ namespace Game1
 				}
 				Char targetChar = castSkill == null ? charFocus : focusedAttackChar;
 				Mob targetMob = castSkill == null ? mobFocus : focusedAttackMob;
+				Skill attackSkill = castSkill ?? myskill;
+				if (targetChar != null && attackSkill?.template?.isAttackSkill() == true
+					&& !canAttackOtherPlayer(targetChar, attackSkill))
+				{
+					hasSendAttack = true;
+					clearFocusedAttack();
+					return;
+				}
 				MyVector myVector = new MyVector();
 				MyVector myVector2 = new MyVector();
 				if (targetChar != null)
@@ -7066,11 +7074,25 @@ namespace Game1
 
 		public bool isMeCanAttackOtherPlayer(Char cAtt)
 		{
-			if (cAtt != null && myCharz().myskill != null && myCharz().myskill.template.type != 2 && (myCharz().myskill.template.type != 4 || cAtt.statusMe == 14 || cAtt.statusMe == 5) && ((cAtt.cTypePk == 3 && myCharz().cTypePk == 3) || myCharz().cTypePk == 5 || cAtt.cTypePk == 5 || (myCharz().cTypePk == 1 && cAtt.cTypePk == 1) || (myCharz().cTypePk == 4 && cAtt.cTypePk == 4) || (myCharz().testCharId >= 0 && myCharz().testCharId == cAtt.charID) || (myCharz().killCharId >= 0 && myCharz().killCharId == cAtt.charID && !isLang()) || (cAtt.killCharId >= 0 && cAtt.killCharId == myCharz().charID && !isLang()) || (myCharz().cFlag == 8 && cAtt.cFlag != 0) || (myCharz().cFlag != 0 && cAtt.cFlag == 8) || (myCharz().cFlag != cAtt.cFlag && myCharz().cFlag != 0 && cAtt.cFlag != 0)) && cAtt.statusMe != 14)
+			return canAttackOtherPlayer(cAtt, myCharz().myskill);
+		}
+
+		private bool canAttackOtherPlayer(Char target, Skill skill)
+		{
+			SkillTemplate template = skill?.template;
+			if (target == null || template == null || template.isBuffToPlayer() || template.isSkillSpec()
+				|| target.statusMe == 14 || target.statusMe == 5)
 			{
-				return cAtt.statusMe != 5;
+				return false;
 			}
-			return false;
+			Char local = myCharz();
+			return local.cTypePk == 5 || target.cTypePk == 5
+				|| local.cTypePk == target.cTypePk && (local.cTypePk == 1 || local.cTypePk == 3 || local.cTypePk == 4)
+				|| local.testCharId >= 0 && local.testCharId == target.charID
+				|| (!isLang() && (local.killCharId >= 0 && local.killCharId == target.charID
+					|| target.killCharId >= 0 && target.killCharId == local.charID))
+				|| (local.cFlag > 0 && target.cFlag > 0
+					&& (local.cFlag == 8 || target.cFlag == 8 || local.cFlag != target.cFlag));
 		}
 
 		public void clearTask()
@@ -7195,36 +7217,12 @@ namespace Game1
 			}
 		}
 
-		public bool isGetFlagImage(sbyte getFlag)
-		{
-			bool result = true;
-			for (int i = 0; i < GameScr.vFlag.size(); i++)
-			{
-				PKFlag pKFlag = (PKFlag)GameScr.vFlag.elementAt(i);
-				if (pKFlag != null)
-				{
-					if (pKFlag.cflag == getFlag)
-					{
-						return true;
-					}
-					result = false;
-				}
-			}
-			return result;
-		}
-
 		private void paintPKFlag(mGraphics g)
 		{
-			if (cdir == 1)
+			if (cFlag > 0 && flagImage > 0)
 			{
-				if (cFlag != 0 && cFlag != -1)
-				{
-					SmallImage.drawSmallImage(g, flagImage, cx - 10, cy - ch - ((!me) ? 30 : 30) + ((GameCanvas.gameTick % 20 > 10) ? (GameCanvas.gameTick % 4 / 2) : 0), 2, 0);
-				}
-			}
-			else if (cFlag != 0 && cFlag != -1)
-			{
-				SmallImage.drawSmallImage(g, flagImage, cx, cy - ch - ((!me) ? 30 : 30) + ((GameCanvas.gameTick % 20 > 10) ? (GameCanvas.gameTick % 4 / 2) : 0), 0, 0);
+				SmallImage.drawSmallImage(g, flagImage, cdir == 1 ? cx - 10 : cx,
+					cy - ch - 30 + (GameCanvas.gameTick % 20 > 10 ? GameCanvas.gameTick % 4 / 2 : 0), cdir == 1 ? 2 : 0, 0);
 			}
 		}
 

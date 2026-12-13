@@ -13,7 +13,6 @@ import nro.models.utils.Util;
 public final class AiBlackFlag {
 
     private static final int BLACK_FLAG = 8;
-    private static final int FLAG_COOLDOWN_MS = 60_000;
     private static final int ENTRY_GRACE_MS = 5_000;
     private static final int REVIVE_GRACE_MS = 8_000;
     private static final int STAGE_RETRY_MS = 8_000;
@@ -83,14 +82,13 @@ public final class AiBlackFlag {
             lastEngagementAt = now;
         }
         lastObservedHp = actor.nPoint.hp;
-        if (actor.cFlag != BLACK_FLAG && now - actor.idMark.getLastTimeChangeFlag() >= FLAG_COOLDOWN_MS) {
-            int previousFlag = actor.cFlag;
-            Service.gI().chooseFlag(actor, BLACK_FLAG);
-            if (actor.cFlag == BLACK_FLAG && flagToRestore < 0) {
-                flagToRestore = previousFlag;
+        if (actor.cFlag != BLACK_FLAG) {
+            if (flagToRestore < 0) {
+                flagToRestore = actor.cFlag;
             }
+            Service.gI().changeFlag(actor, BLACK_FLAG);
         }
-        if (isReadyVillageBot(actor, now) && pursue(actor, combat, now)) {
+        if (isReadyVillageBot(actor) && pursue(actor, combat, now)) {
             return true;
         }
         releaseTarget(actor);
@@ -130,34 +128,27 @@ public final class AiBlackFlag {
         assignedSlot = -1;
     }
 
-    static boolean canRaisePk(Player actor) {
-        return canRaisePk(actor, System.currentTimeMillis());
-    }
-
-    private static boolean canRaisePk(Player actor, long now) {
-        return isReadyVillageBot(actor, now) && isOpenPosition(actor);
+    public static boolean isVillagePvpMap(int mapId) {
+        return AiVillagePatrol.isVillageId(mapId);
     }
 
     public static boolean canFight(Player actor, Player opponent) {
         long now = System.currentTimeMillis();
-        return isReadyVillageBot(actor, now) && eligibleOpponent(actor, opponent, now);
+        return isReadyVillageBot(actor) && eligibleOpponent(actor, opponent, now);
     }
 
-    private static boolean isReadyVillageBot(Player actor, long now) {
+    private static boolean isReadyVillageBot(Player actor) {
         return ordinaryPlayer(actor) && actor.cFlag == BLACK_FLAG && actor.getSession() instanceof AiPlayerSession session
                 && session.isVillagePvp() && session.getVillagePvpMap() == actor.zone.map.mapId
-                && AiVillagePatrol.isVillage(actor.zone.map) && readyPosition(actor, now);
+                && AiVillagePatrol.isVillage(actor.zone.map) && isPlayablePosition(actor);
     }
 
     private static boolean eligibleOpponent(Player actor, Player opponent, long now) {
-        if (opponent == actor || !ordinaryPlayer(opponent) || opponent.zone != actor.zone || !readyPosition(opponent, now)) {
+        if (opponent == actor || !ordinaryPlayer(opponent) || opponent.zone != actor.zone
+                || !Service.isPublicPvpFlag(opponent.cFlag) || !isPlayablePosition(opponent)) {
             return false;
         }
-        // A player who chooses a flag can engage the black-flag bot near a village entrance or NPC.
-        if (isHuman(opponent) && opponent.cFlag > 0) {
-            return true;
-        }
-        return actor.typePk == ConstPlayer.PK_ALL && isOpenPosition(actor) && isOpenPosition(opponent);
+        return isHuman(opponent) || (isOpenAfterGrace(actor, now) && isOpenAfterGrace(opponent, now));
     }
 
     private static boolean ordinaryPlayer(Player actor) {
@@ -168,14 +159,14 @@ public final class AiBlackFlag {
                 && (actor.typePk == ConstPlayer.NON_PK || actor.typePk == ConstPlayer.PK_ALL);
     }
 
-    private static boolean readyPosition(Player actor, long now) {
-        return now - actor.timeChangeZone >= ENTRY_GRACE_MS && now - actor.lastTimeRevived >= REVIVE_GRACE_MS
-                && actor.zone.map.isInside(actor.location.x, actor.location.y)
+    private static boolean isPlayablePosition(Player actor) {
+        return actor.zone.map.isInside(actor.location.x, actor.location.y)
                 && actor.zone.map.isPlayablePosition(actor.location.x, actor.location.y);
     }
 
-    private static boolean isOpenPosition(Player actor) {
-        return AiVillagePatrol.isOpenPosition(actor.zone.map, actor.location.x, actor.location.y);
+    private static boolean isOpenAfterGrace(Player actor, long now) {
+        return now - actor.timeChangeZone >= ENTRY_GRACE_MS && now - actor.lastTimeRevived >= REVIVE_GRACE_MS
+                && AiVillagePatrol.isOpenPosition(actor.zone.map, actor.location.x, actor.location.y);
     }
 
     private static boolean isHuman(Player player) {
@@ -206,7 +197,7 @@ public final class AiBlackFlag {
             return false;
         }
         schedulePrimaryCheck(actor, now);
-        if (now - lastEngagementAt < QUIET_RECHECK_MS || !canRaisePk(actor, now)
+        if (now - lastEngagementAt < QUIET_RECHECK_MS || !isReadyVillageBot(actor) || !isOpenAfterGrace(actor, now)
                 || actor.effectSkill == null || actor.effectSkill.isHaveEffectSkill()
                 || actor.newSkill != null && actor.newSkill.isStartSkillSpecial
                 || AiPvpTargets.pressure(actor, actor, now) > 0) {
@@ -320,7 +311,7 @@ public final class AiBlackFlag {
     }
 
     void renewPursuit(Player actor, long now) {
-        if (target != null && isHuman(target) && isReadyVillageBot(actor, now) && eligibleOpponent(actor, target, now)
+        if (target != null && isHuman(target) && isReadyVillageBot(actor) && eligibleOpponent(actor, target, now)
                 && Util.getDistance(actor, target) <= searchRange(target)) {
             AiPvpTargets.track(actor, target, now);
         }

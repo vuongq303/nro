@@ -891,9 +891,6 @@ public class ChangeMapService {
 
     private void detachFromZone(Player player, Zone current) {
         try {
-            if (player.getSession() instanceof AiPlayerSession session) {
-                session.clearVillagePk(player);
-            }
             if (player.pvp != null) {
                 player.pvp.lose(player, TYPE_LOSE_PVP.RUNS_AWAY);
             }

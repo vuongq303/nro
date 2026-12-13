@@ -9369,11 +9369,11 @@ else
 
         private void doFireChangeFlag()
         {
-            if (selected >= 0)
+            if (selected >= 0 && selected < vFlag.size())
             {
                 MyVector myVector = new MyVector();
                 currInfoItem = selected;
-                myVector.addElement(new Command(mResources.change_flag, this, 10030, null));
+                myVector.addElement(new Command(mResources.change_flag, this, 10030, selected));
                 myVector.addElement(new Command(mResources.BACK, this, 10031, null));
                 GameCanvas.menu.startAt(myVector, X, (selected + 1) * ITEM_HEIGHT - cmy + yScroll);
             }
@@ -10651,12 +10651,15 @@ else
             }
             if (idAction == 10030)
             {
-                Service.gI().getFlag(1, (sbyte)selected);
-                GameCanvas.panel.hideNow();
+                if (p is int flagIndex && flagIndex >= 0 && flagIndex < vFlag.size())
+                {
+                    Service.gI().getFlag(1, (sbyte)flagIndex);
+                    GameCanvas.panel.hideNow();
+                }
             }
             if (idAction == 10031)
             {
-                Session_ME.gI().close();
+                GameCanvas.menu.showMenu = false;
             }
             if (idAction == 11000)
             {

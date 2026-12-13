@@ -30,6 +30,7 @@ import nro.models.task.TaskPlayer;
 import nro.models.network.Message;
 import nro.models.server.Client;
 import nro.models.services.EffectSkillService;
+import nro.models.services.SkillService;
 import nro.models.services.FriendAndEnemyService;
 import nro.models.map.service.MapService;
 import nro.models.services.PetService;
@@ -89,7 +90,7 @@ public class Player {
     public short leg;
     public int deltaTime;
     public byte typePk;
-    public byte cFlag;
+    public volatile byte cFlag;
     public boolean haveTennisSpaceShip;
     public Badges badges;
     public boolean isBot;
@@ -1038,6 +1039,9 @@ public class Player {
     private int injured(Player plAtt, Player skillAttacker, long damage, boolean piercing, boolean isMobAttack) {
         if (damage > 0 && !this.isDie()) {
             if (plAtt != null && !plAtt.equals(this)) {
+                if (!SkillService.canAffectVillageTarget(plAtt, this)) {
+                    return 0;
+                }
                 setTemporaryEnemies(plAtt);
             }
 

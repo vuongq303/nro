@@ -358,6 +358,8 @@ public class Controller implements IMessageHandler {
                                 Service.gI().openFlagUI(player);
                             case 1 ->
                                 Service.gI().chooseFlag(player, _msg.reader().readByte());
+                            case 2 ->
+                                Service.gI().sendFlagIconToPlayer(player, _msg.reader().readByte());
                         }
                     }
                     break;

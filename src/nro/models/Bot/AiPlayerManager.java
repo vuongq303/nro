@@ -270,9 +270,7 @@ public final class AiPlayerManager implements AutoCloseable {
 
     private void play(Actor actor, long now) {
         Player player = actor.player;
-        AiPlayerSession session = (AiPlayerSession) player.getSession();
         if (!actor.blackFlagEnabled && actor.blackFlag != null) {
-            session.clearVillagePk(player);
             actor.blackFlag.disable(player);
             actor.blackFlag = null;
             actor.combat.setBlackFlagEnabled(false);
@@ -289,9 +287,6 @@ public final class AiPlayerManager implements AutoCloseable {
             return;
         }
         actor.diedAt = 0;
-        if (actor.blackFlag != null) {
-            session.syncVillagePk(player);
-        }
         if (actor.combat.advancePvpCast(now)) {
             if (actor.blackFlag != null) {
                 actor.blackFlag.renewPursuit(player, now);
@@ -307,7 +302,6 @@ public final class AiPlayerManager implements AutoCloseable {
         AiVillageRoster.Placement placement = actor.placement;
         if (actor.blackFlag != null && placement != null
                 && actor.blackFlag.update(player, actor.combat, now, placement.village(), placement.zone(), placement.slot())) {
-            session.syncVillagePk(player);
             return;
         }
         if (now >= actor.nextEquipmentAt) {

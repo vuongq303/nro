@@ -6381,52 +6381,66 @@ namespace Game1
 			}
 		}
 
-		public void getFlagImage(int charID, sbyte cflag)
+		internal static void updatePlayerFlag(int charId, sbyte flag)
 		{
-			if (vFlag.size() == 0)
+			Char local = Char.myCharz();
+			Char actor = local.charID == charId ? local : findCharInMap(charId);
+			if (actor == null)
 			{
-				Service.gI().getFlag(2, cflag);
+				return;
 			}
-			else if (charID == Char.myCharz().charID)
+			actor.cFlag = flag;
+			actor.flagImage = 0;
+			if (flag <= 0)
 			{
-				if (Char.myCharz().isGetFlagImage(cflag))
-				{
-					for (int i = 0; i < vFlag.size(); i++)
-					{
-						PKFlag pKFlag = (PKFlag)vFlag.elementAt(i);
-						if (pKFlag != null && pKFlag.cflag == cflag)
-						{
-							Char.myCharz().flagImage = pKFlag.IDimageFlag;
-						}
-					}
-				}
-				else if (!Char.myCharz().isGetFlagImage(cflag))
-				{
-					Service.gI().getFlag(2, cflag);
-				}
+				return;
 			}
-			else
+			PKFlag cached = findFlagImage(flag);
+			if (cached != null)
 			{
-				if (findCharInMap(charID) == null)
+				actor.flagImage = cached.IDimageFlag;
+				return;
+			}
+			Service.gI().getFlag(2, flag);
+		}
+
+		internal static void updateFlagImage(sbyte flag, int iconId)
+		{
+			if (flag <= 0 || iconId <= 0)
+			{
+				return;
+			}
+			PKFlag cached = findFlagImage(flag);
+			if (cached == null)
+			{
+				cached = new PKFlag { cflag = flag };
+				vFlag.addElement(cached);
+			}
+			cached.IDimageFlag = iconId;
+			for (int i = 0; i < vCharInMap.size(); i++)
+			{
+				if (vCharInMap.elementAt(i) is Char actor && actor.cFlag == flag)
 				{
-					return;
-				}
-				if (findCharInMap(charID).isGetFlagImage(cflag))
-				{
-					for (int j = 0; j < vFlag.size(); j++)
-					{
-						PKFlag pKFlag2 = (PKFlag)vFlag.elementAt(j);
-						if (pKFlag2 != null && pKFlag2.cflag == cflag)
-						{
-							findCharInMap(charID).flagImage = pKFlag2.IDimageFlag;
-						}
-					}
-				}
-				else if (!findCharInMap(charID).isGetFlagImage(cflag))
-				{
-					Service.gI().getFlag(2, cflag);
+					actor.flagImage = iconId;
 				}
 			}
+			Char local = Char.myCharz();
+			if (local.cFlag == flag)
+			{
+				local.flagImage = iconId;
+			}
+		}
+
+		private static PKFlag findFlagImage(sbyte flag)
+		{
+			for (int i = 0; i < vFlag.size(); i++)
+			{
+				if (vFlag.elementAt(i) is PKFlag cached && cached.cflag == flag)
+				{
+					return cached;
+				}
+			}
+			return null;
 		}
 
 		public void actionPerform(int idAction, object p)

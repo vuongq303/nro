@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 import lombok.Setter;
 import nro.models.services.EffectSkillService;
+import nro.models.services.SkillService;
 import nro.models.skill.Skill;
 
 /**
@@ -181,6 +182,9 @@ public class EffectSkin {
                             }
                         }
                         for (Player pl : players) {
+                            if (!SkillService.canAffectVillageTarget(this.player, pl)) {
+                                continue;
+                            }
                             int subHp = (int) ((long) pl.nPoint.hpMax * param / 100);
                             int subMp = (int) ((long) pl.nPoint.mpMax * param / 100);
                             if (subHp >= pl.nPoint.hp) {
@@ -218,7 +222,8 @@ public class EffectSkin {
                         for (int i = playersMap.size() - 1; i >= 0; i--) {
                             Player pl = playersMap.get(i);
                             if (pl != null && pl.nPoint != null && !this.player.equals(pl) && !pl.isBoss && !pl.isDie()
-                                    && Util.getDistance(this.player, pl) <= 200) {
+                                    && Util.getDistance(this.player, pl) <= 200
+                                    && SkillService.canAffectVillageTarget(this.player, pl)) {
                                 int subHp = (int) ((long) pl.nPoint.hpMax * param / 100);
                                 if (subHp >= pl.nPoint.hp) {
                                     subHp = pl.nPoint.hp - 1;
@@ -354,7 +359,8 @@ public class EffectSkin {
                     for (int i = playersMap.size() - 1; i >= 0; i--) {
                         Player pl = playersMap.get(i);
                         if (pl != null && pl.nPoint != null && !this.player.equals(pl) && !pl.isBoss && !pl.isDie()
-                                && Util.getDistance(this.player, pl) <= 200) {
+                                && Util.getDistance(this.player, pl) <= 200
+                                && SkillService.canAffectVillageTarget(this.player, pl)) {
                             EffectSkillService.gI().setIsStone(pl, 6000);
                         }
 
@@ -376,7 +382,8 @@ public class EffectSkin {
                     for (int i = playersMap.size() - 1; i >= 0; i--) {
                         Player pl = playersMap.get(i);
                         if (pl != null && pl.nPoint != null && !this.player.equals(pl) && !pl.isBoss && !pl.isDie()
-                                && Util.getDistance(this.player, pl) <= 200) {
+                                && Util.getDistance(this.player, pl) <= 200
+                                && SkillService.canAffectVillageTarget(this.player, pl)) {
                             Service.gI().chat(pl, "Nặng quá!");
                             EffectSkillService.gI().setIsLamCham(pl, 5000);
                         }
@@ -406,15 +413,20 @@ public class EffectSkin {
     private void updateMaPhongBa() {
         try {
             if (this.player.effectSkill != null && this.player.effectSkill.isBinh && this.player.effectSkill.playerUseMafuba != null) {
-                if (Util.canDoWithTime(lastTimeMaPhongBa, 500) && this.player.effectSkill.playerUseMafuba.playerSkill != null) {
-                    double param = this.player.effectSkill.playerUseMafuba.playerSkill.getSkillbyId(Skill.MA_PHONG_BA).point * (this.player.effectSkill.typeBinh == 0 ? 1 : 2);
-                    int subHp = (int) ((long) this.player.effectSkill.playerUseMafuba.nPoint.hpMax * param / 100);
+                Player caster = this.player.effectSkill.playerUseMafuba;
+                if (!SkillService.canAffectVillageTarget(caster, this.player)) {
+                    EffectSkillService.gI().BinhDown(this.player);
+                    return;
+                }
+                if (Util.canDoWithTime(lastTimeMaPhongBa, 500) && caster.playerSkill != null) {
+                    double param = caster.playerSkill.getSkillbyId(Skill.MA_PHONG_BA).point * (this.player.effectSkill.typeBinh == 0 ? 1 : 2);
+                    int subHp = (int) ((long) caster.nPoint.hpMax * param / 100);
                     if (subHp >= this.player.nPoint.hp) {
                         subHp = Math.abs(this.player.nPoint.hp - 100);
                     }
                     PlayerService.gI().sendInfoHpMpMoney(this.player);
                     Service.gI().Send_Info_NV(this.player);
-                    this.player.injured(this.player.effectSkill.playerUseMafuba, subHp, true, false);
+                    this.player.injured(caster, subHp, true, false);
                     this.lastTimeMaPhongBa = System.currentTimeMillis();
                 }
             }

@@ -974,7 +974,7 @@ public class SkillService {
                     }
                     int hpAfter;
                     synchronized (plAtt) {
-                        if (damePST <= 0 || plAtt.nPoint.hp <= 1) {
+                        if (damePST <= 0 || plAtt.nPoint.hp <= 1 || !canReflectVillageDamage(plAtt, plTarget)) {
                             return;
                         }
                         int hpBefore = plAtt.nPoint.hp;
@@ -1036,7 +1036,7 @@ public class SkillService {
         int hpLost = 0;
         if (!miss && dameAttack > 0) {
             synchronized (plInjure) {
-                if (plInjure.zone != plAtt.zone || plInjure.isDie()) {
+                if (plInjure.zone != plAtt.zone || plInjure.isDie() || !canAffectVillageTarget(plAtt, plInjure)) {
                     return;
                 }
                 int hpBefore = plInjure.nPoint.hp;
@@ -1396,6 +1396,18 @@ public class SkillService {
 
     private static boolean isVillageBot(Player player) {
         return player.getSession() instanceof AiPlayerSession session && session.isVillagePvp();
+    }
+
+    private static boolean canReflectVillageDamage(Player attacker, Player defender) {
+        Player source = playerOwner(attacker);
+        Player victim = playerOwner(defender);
+        if (source == null || victim == null || !source.isPl() || !victim.isPl()
+                || (!isVillageBot(source) && !isVillageBot(victim))) {
+            return true;
+        }
+        // Reflection belongs to the admitted hit even if the defender died from it.
+        return attacker.zone != null && attacker.zone == defender.zone && source.zone == victim.zone
+                && Service.isPublicPvpFlag(source.cFlag) && Service.isPublicPvpFlag(victim.cFlag);
     }
 
     private static Player playerOwner(Player player) {

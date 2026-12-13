@@ -365,7 +365,8 @@ public class Pet extends Player {
                                     && Util.isTrue(1, 5)
                                     && playerAttack.nPoint.hp < 1_000_000_000
                                     && !playerAttack.nPoint.islinhthuydanhbac
-                                    && !playerAttack.isBoss) {
+                                    && !playerAttack.isBoss
+                                    && SkillService.canAffectVillageTarget(this, playerAttack)) {
                                 playerAttack.setDie(this);
                                 Service.gI().chat(this, "HAKAI " + playerAttack.name + "!");
                                 Service.gI().sendThongBao(playerAttack, "Bạn đã bị Hakai!");

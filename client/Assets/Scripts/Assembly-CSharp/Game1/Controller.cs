@@ -4376,7 +4376,7 @@ namespace Game1
 						Res.outz("cmd: -5 err: " + ex33.StackTrace);
 					}
 					char10.isTichXanh = msg.reader().readByte() == 1;
-					GameScr.gI().getFlagImage(char10.charID, char10.cFlag);
+					GameScr.updatePlayerFlag(char10.charID, char10.cFlag);
 					break;
 				}
 			}

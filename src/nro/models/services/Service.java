@@ -25,6 +25,7 @@ import java.io.DataOutputStream;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import nro.models.Bot.AiBlackFlag;
 import nro.models.Bot.BotAttackplayer;
 import nro.models.database.PlayerDAO;
 import nro.models.map.Map;
@@ -1396,13 +1397,14 @@ public class Service {
     }
 
     public void changeFlag(Player pl, int index) {
+        if (pl == null || pl.idMark == null || index < 0 || index >= flagIconId.length) {
+            return;
+        }
         Message msg;
         try {
             pl.cFlag = (byte) index;
-            msg = new Message(-103);
-            msg.writer().writeByte(1);
-            msg.writer().writeInt((int) pl.id);
-            msg.writer().writeByte(index);
+            pl.idMark.setLastTimeChangeFlag(System.currentTimeMillis());
+            msg = flagChangeMessage(pl, index);
             Service.gI().sendMessAllPlayerInMap(pl, msg);
             msg.cleanup();
 
@@ -1415,10 +1417,7 @@ public class Service {
 
             if (pl.pet != null) {
                 pl.pet.cFlag = (byte) index;
-                msg = new Message(-103);
-                msg.writer().writeByte(1);
-                msg.writer().writeInt((int) pl.pet.id);
-                msg.writer().writeByte(index);
+                msg = flagChangeMessage(pl.pet, index);
                 Service.gI().sendMessAllPlayerInMap(pl.pet, msg);
                 msg.cleanup();
 
@@ -1429,38 +1428,87 @@ public class Service {
                 Service.gI().sendMessAllPlayerInMap(pl.pet, msg);
                 msg.cleanup();
             }
-            pl.idMark.setLastTimeChangeFlag(System.currentTimeMillis());
         } catch (Exception e) {
             Logger.logException(Service.class, e);
         }
     }
 
-    public void sendFlagPlayerToMe(Player me, Player pl) {
-        Message msg;
+    private Message flagChangeMessage(Player player, int index) throws IOException {
+        Message msg = new Message(-103);
+        msg.writer().writeByte(1);
+        msg.writer().writeInt((int) player.id);
+        msg.writer().writeByte(index);
+        return msg;
+    }
+
+    private void resendCurrentFlag(Player player) {
+        Message msg = null;
         try {
-            msg = new Message(-103);
-            msg.writer().writeByte(2);
-            msg.writer().writeByte(pl.cFlag);
-            msg.writer().writeShort(flagIconId[pl.cFlag]);
-            me.sendMessage(msg);
-            msg.cleanup();
-        } catch (Exception e) {
-            e.printStackTrace();
+            msg = flagChangeMessage(player, player.cFlag);
+            player.sendMessage(msg);
+            sendFlagPlayerToMe(player, player);
+        } catch (IOException e) {
+            Logger.logException(Service.class, e);
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
+    public void sendFlagPlayerToMe(Player me, Player pl) {
+        sendFlagIconToPlayer(me, pl.cFlag);
+    }
+
+    public void sendFlagIconToPlayer(Player player, int flag) {
+        if (flag < 0 || flag >= flagIconId.length) {
+            return;
+        }
+        Message msg = null;
+        try {
+            msg = new Message(-103);
+            msg.writer().writeByte(2);
+            msg.writer().writeByte(flag);
+            msg.writer().writeShort(flagIconId[flag]);
+            player.sendMessage(msg);
+        } catch (IOException e) {
+            Logger.logException(Service.class, e);
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
+        }
+    }
+
+    public static boolean isPublicPvpFlag(int index) {
+        return index > 0 && index < flagIconId.length && index != 9 && index != 10;
+    }
+
     public void chooseFlag(Player pl, int index) {
-        if (index < 0) {
+        if (pl == null || pl.zone == null || pl.idMark == null || index < 0 || index >= flagIconId.length) {
             return;
         }
-        if (MapService.gI().isMapBlackBallWar(pl.zone.map.mapId) || MapService.gI().isMapMaBu(pl.zone.map.mapId)) {
+        int mapId = pl.zone.map.mapId;
+        if (pl.cFlag == index) {
+            resendCurrentFlag(pl);
+            return;
+        }
+        if (MapService.gI().isMapBlackBallWar(mapId) || MapService.gI().isMapMaBu(mapId)) {
             sendThongBao(pl, "Không được đổi cờ lúc này");
+            resendCurrentFlag(pl);
             return;
         }
-        if (Util.canDoWithTime(pl.idMark.getLastTimeChangeFlag(), 60000)) {
+        boolean village = AiBlackFlag.isVillagePvpMap(mapId);
+        if (village && index != 0 && !isPublicPvpFlag(index)) {
+            sendThongBao(pl, "Cờ này chỉ dùng trong sự kiện Ma Bư");
+            resendCurrentFlag(pl);
+            return;
+        }
+        if ((village && (index == 0 || pl.cFlag == 0)) || Util.canDoWithTime(pl.idMark.getLastTimeChangeFlag(), 60000)) {
             changeFlag(pl, index);
         } else {
             sendThongBao(pl, "Chỉ được đổi cờ sau " + TimeUtil.getTimeLeft(pl.idMark.getLastTimeChangeFlag(), 60) + " nữa");
+            resendCurrentFlag(pl);
         }
     }
 
