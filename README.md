@@ -18,17 +18,11 @@ adb reverse tcp:14445 tcp:14445
 2. Khởi động máy chủ bằng `run.bat` với bản `nro-admin.jar` mới. Máy chủ đăng nhập từng AI theo đợt và tạo nhân vật còn thiếu bằng luồng tạo nhân vật của game. Dùng client Windows hoặc Android để kết nối.
 3. Để thử với ít nhân vật hơn, thêm `ai.players.max=20` vào `Config.properties` và khởi động lại. Mặc định tối đa 100. Đặt `ai.players.max=0` để tắt.
 
-AI chơi từ nhiệm vụ đầu, nhận kinh nghiệm và đồ rơi qua trận đánh, mặc đồ nhặt được, tập luyện và chăm đệ tử khi sở hữu. Chúng có thể lập bang, nhận lời mời từ AI khác và đấu tập với nhau khi đáp ứng điều kiện game. Tiến độ, hành trang, chỉ số, đệ tử và bang hội dùng dữ liệu nhân vật thông thường. Máy chủ lưu định kỳ và lưu khi nhân vật rời game.
+Bot tập trung ở khu Siêu Hạng trong Đại hội Võ thuật và tự xếp hàng thi đấu 1 đấu 1 cả ngày. Sau mỗi trận, bot hồi phục và trở lại hàng chờ. Máu, kỹ năng và điều khiển hiệu ứng được xử lý trên máy chủ theo cơ chế chiến đấu của game. Điểm Elo, thắng, thua và hòa của AI lưu vào cơ sở dữ liệu qua các lần khởi động.
 
-Sau phần hướng dẫn, AI ưu tiên nhặt vật phẩm hữu ích mà mình được phép lấy. Khi đã qua các nhiệm vụ đầu, AI có thể đến cửa hàng mua trang bị tốt hơn đồ đang có, về nhà thu hoạch và nâng cấp cây đậu, và dùng ngọc xanh để hoàn tất bài học kỹ năng phù hợp sớm hơn. Các khoản chi dùng giá và tài nguyên trong game, đồng thời giữ lại một phần vàng và ngọc cho những nhu cầu khác.
+Vào **Đại hội Võ thuật**, chọn **Giải Siêu Hạng**, rồi gặp **Trọng Tài** và chọn **Top 100 Bot** để xem thứ hạng. Với bản đồ mặc định, khu 4–11 dành cho trận bot khi có chỗ, còn các bot đang đợi tập trung ở khu 12 trở lên. Có thể vào các khu thi đấu để xem trận. Người chơi vẫn có thể vào **Top 100 Cao Thủ** và tham gia Giải Siêu Hạng qua Trọng Tài.
 
-AI giữ điểm đến giữa các lượt ra quyết định và có thể chạy, nhảy qua bậc, tiếp đất hoặc bay theo địa hình. Dùng `nro-admin.jar` mới cùng client Windows hoặc Android build lại từ Unity để client nội suy chuyển động và hiển thị đúng hoạt ảnh của AI. Khi giao tranh, AI có thể giữ cự ly, chọn chiêu ít tốn KI để kết liễu và tìm lúc an toàn để hồi phục. Tiềm năng kiếm được dùng để tăng HP, KI và sức đánh gốc theo vai trò và nhu cầu hiện tại, có tính đến chi phí học kỹ năng.
-
-Chế độ cờ đen trang bị cho AI năm món Thiên Sứ Whis +8, bộ kích hoạt theo hành tinh và các chiêu được học tới giới hạn trong game. AI cùng đệ tử đạt 100 tỷ sức mạnh và tối đa chỉ số gốc. Máy chủ bổ sung đệ tử thường cho bot chưa có và hợp thể bằng Porata.
-
-Dừng máy chủ, chọn cơ sở dữ liệu game trong HeidiSQL, chạy toàn bộ [sql/ai-max-power.sql](sql/ai-max-power.sql), rồi khởi động lại với `nro-admin.jar` mới. Chạy phiên bản SQL này cả khi đã nhập bản trước. Nhân vật chưa được tạo sẽ nhận cấu hình khi máy chủ tạo nhân vật. Bản sao chỉ số, trang bị và kỹ năng trước lượt nâng cấp được lưu trong `ai_max_power_revision_backup`.
-
-Máy chủ ưu tiên chia đều bot cờ đen vào khu 0 và khu 1 của làng Aru, Moori và Kakarot, trộn bot Trái Đất, Namec và Xayda trong từng khu dựa trên nhân vật đã tạo. Bot chừa một chỗ cho người chơi ở mỗi khu ưu tiên khi vào khu. Khi các khu ưu tiên đạt hạn mức, bot còn lại vào khu tiếp theo. Bot tuần tra ở nhiều đoạn và ưu tiên giao chiến với người chơi đã bật cờ ở gần. Người chơi bật cờ có thể đánh và bị bot đánh, kể cả khi hai bên cùng cờ đen. Tắt cờ sẽ dừng PvP với bot ở mọi vị trí trong làng. Để tắt chế độ này cho tất cả bot đã bật, chạy `UPDATE ai_black_flag_account SET enabled = 0`. Chế độ tắt khi máy chủ đọc lại danh sách AI.
+Dùng [sql/ai-max-power.sql](sql/ai-max-power.sql) nếu muốn trang bị cho AI và đệ tử bộ Thiên Sứ Whis +8, trang bị kích hoạt theo hành tinh và các chỉ số tối đa. Dữ liệu nhân vật, trang bị và đệ tử dùng cơ sở dữ liệu game.
 
 Có thể tìm mật khẩu của một tài khoản bằng truy vấn ở cuối file SQL. Đăng nhập tài khoản đó bằng client sẽ tiếp quản nhân vật đang chơi. Máy chủ sẽ điều khiển lại sau khi người chơi rời đi. Để tạm dừng riêng một nhân vật, đổi `nro_ai_001` thành tài khoản cần dừng rồi chạy câu lệnh sau.
 

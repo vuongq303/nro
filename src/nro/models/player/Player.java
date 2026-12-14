@@ -1,6 +1,7 @@
 package nro.models.player;
 
 import java.time.LocalDateTime;
+import nro.models.Bot.AiTournamentMatch;
 import nro.models.npc.NonInteractiveNPC;
 import nro.models.radar.Card;
 import nro.models.radar.RadarCard;
@@ -161,7 +162,7 @@ public class Player {
     public boolean isNewPet1;
     public boolean isBoss;
     public boolean isPlayer;
-    public IPVP pvp;
+    public volatile IPVP pvp;
     public byte maxTime = 30;
     public byte type = 0;
     public boolean isOffline = false;
@@ -1159,7 +1160,8 @@ public class Player {
     }
 
     protected void setDie(Player plAtt) {
-        if (this.isPl()) {
+        boolean tournament = this.pvp instanceof AiTournamentMatch;
+        if (this.isPl() && !tournament) {
             long vangtru = this.nPoint.power / 1000000;
             if (vangtru > 32000) {
                 vangtru = 32000;
@@ -1181,9 +1183,9 @@ public class Player {
         }
         int mapid = this.zone.map.mapId;
         double PhanTramSucManhBiTru = 0.0;
-        if (MapService.gI().isMapTuongLai(mapid)) {
+        if (!tournament && MapService.gI().isMapTuongLai(mapid)) {
             PhanTramSucManhBiTru = 0.001;
-        } else if (MapService.gI().isMapCold(mapid)) {
+        } else if (!tournament && MapService.gI().isMapCold(mapid)) {
             PhanTramSucManhBiTru = 0.001;
         }
         if (PhanTramSucManhBiTru > 0) {
@@ -1214,7 +1216,8 @@ public class Player {
             this.mobMe = null;
         }
         Service.gI().charDie(this);
-        if (!this.isPet && !this.isBot && !this.isNewPet && !this.isNewPet1 && !this.isBoss && plAtt != null && !plAtt.isPet && !plAtt.isNewPet && !plAtt.isNewPet1 && !plAtt.isBoss) {
+        if (!tournament && !this.isPet && !this.isBot && !this.isNewPet && !this.isNewPet1 && !this.isBoss
+                && plAtt != null && !plAtt.isPet && !plAtt.isNewPet && !plAtt.isNewPet1 && !plAtt.isBoss) {
             if (!plAtt.itemTime.isUseAnDanh) {
                 FriendAndEnemyService.gI().addEnemy(this, plAtt);
             }

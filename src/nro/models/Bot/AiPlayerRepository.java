@@ -17,7 +17,7 @@ public final class AiPlayerRepository {
         return connect(accountId, false);
     }
 
-    static Player connect(int accountId, boolean blackFlag) {
+    static Player connect(int accountId, boolean maxLoadout) {
         synchronized (Client.PLAYER_STATE_LOCK) {
             Client client = Client.gI();
             if (accountId <= 0 || Manager.LOCAL || Maintenance.isRunning || client.getPlayerByUser(accountId) != null) {
@@ -26,18 +26,18 @@ public final class AiPlayerRepository {
             AiPlayerSession session = new AiPlayerSession(accountId);
             Player player = null;
             try {
-                player = MrBlue.loadAiPlayer(session, blackFlag);
+                player = MrBlue.loadAiPlayer(session, maxLoadout);
                 if (player != null && player.zone != null && client.getPlayer(player.id) == null
                         && client.getPlayer(player.name) == null) {
-                    boolean updatedDisciple = blackFlag && AiArenaDisciple.prepare(player);
+                    boolean updatedDisciple = maxLoadout && AiArenaDisciple.prepare(player);
                     player.setClothes.setup();
                     if (player.pet != null) {
                         player.pet.setClothes.setup();
                     }
-                    session.setVillagePvp(blackFlag);
+                    session.enterTournament();
                     session.join(player);
                     ChangeMapService.gI().finishLoadMap(player);
-                    if (blackFlag && (AiArenaDisciple.fuse(player) || updatedDisciple)) {
+                    if (maxLoadout && (AiArenaDisciple.fuse(player) || updatedDisciple)) {
                         save(player);
                     }
                     return player;

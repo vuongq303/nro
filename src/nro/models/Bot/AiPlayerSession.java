@@ -7,6 +7,7 @@ public final class AiPlayerSession extends MySession {
 
     private volatile boolean villagePvp;
     private volatile int villagePvpMap = -1;
+    private volatile boolean tournament;
 
     AiPlayerSession(int accountId) {
         super("server-ai");
@@ -35,5 +36,13 @@ public final class AiPlayerSession extends MySession {
 
     void setVillagePvpMap(int mapId) {
         villagePvpMap = mapId;
+    }
+
+    public boolean isTournament() {
+        return tournament;
+    }
+
+    void enterTournament() {
+        tournament = true;
     }
 }

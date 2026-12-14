@@ -2,6 +2,7 @@ package nro.models.services;
 
 import nro.models.Bot.AiCombat;
 import nro.models.Bot.AiPlayerSession;
+import nro.models.Bot.AiTournamentMatch;
 import nro.models.consts.ConstPlayer;
 import nro.models.boss.Broly.Broly;
 import nro.models.boss.Broly.SuperBroly;
@@ -734,6 +735,9 @@ public class SkillService {
                         if (!player.isBoss) {
                             List<Player> playersMap = player.zone.getHumanoids();
                             for (Player pl : playersMap) {
+                                if (!canShareTournamentBenefit(player, pl)) {
+                                    continue;
+                                }
                                 if (pl.effectSkill.useTroi) {
                                     EffectSkillService.gI().removeUseTroi(pl);
                                 }
@@ -900,16 +904,18 @@ public class SkillService {
             Skill selected = player.playerSkill.skillSelect;
             int point = selected.point;
             int percentTriThuong = selected.effectPercent(SkillUtil.getPercentTriThuong(point));
-            boolean villageSelfHeal = player == plTarget && isVillageBot(player);
-            if (villageSelfHeal || canHsPlayer(player, plTarget)) {
+            AiTournamentMatch tournament = tournamentMatch(playerOwner(player), playerOwner(plTarget));
+            boolean soloHeal = player == plTarget && (tournament != null ? tournament.isActive() : isVillageBot(player));
+            if (soloHeal || canShareTournamentBenefit(player, plTarget) && canHsPlayer(player, plTarget)) {
                 players.add(plTarget);
-                List<Player> playersMap = villageSelfHeal ? List.of() : player.zone.getNotBosses();
+                List<Player> playersMap = soloHeal ? List.of() : player.zone.getNotBosses();
                 for (Player pl : playersMap) {
                     if (players.size() >= selected.getTargetLimit()) {
                         break;
                     }
                     if (!pl.equals(plTarget) && point > 1) {
-                        if (canHsPlayer(player, plTarget) && Util.getDistance(player, pl) <= 300) {
+                        if (canHsPlayer(player, plTarget) && canShareTournamentBenefit(player, pl)
+                                && Util.getDistance(player, pl) <= 300) {
                             players.add(pl);
                         }
                     }
@@ -1382,12 +1388,19 @@ public class SkillService {
         return canAttackPlayer2(p1, p2);
     }
 
-    /** Delayed attacks use the same village boundaries as direct attacks. */
+    /** Direct and delayed effects respect village flags and managed tournament pairings. */
     public static boolean canAffectVillageTarget(Player attacker, Player target) {
         Player source = playerOwner(attacker);
         Player victim = playerOwner(target);
+        AiTournamentMatch tournament = tournamentMatch(source, victim);
+        if (tournament != null) {
+            return canAffectTournamentTarget(tournament, attacker, target, source, victim);
+        }
         if (source == null || victim == null || !source.isPl() || !victim.isPl()) {
             return true;
+        }
+        if (isTournamentPlayer(source) || isTournamentPlayer(victim)) {
+            return false;
         }
         boolean sameZone = attacker.zone != null && attacker.zone == target.zone;
         return (!isVillageBot(source) || sameZone && AiCombat.canAttackInVillage(source, victim))
@@ -1401,8 +1414,17 @@ public class SkillService {
     private static boolean canReflectVillageDamage(Player attacker, Player defender) {
         Player source = playerOwner(attacker);
         Player victim = playerOwner(defender);
-        if (source == null || victim == null || !source.isPl() || !victim.isPl()
-                || (!isVillageBot(source) && !isVillageBot(victim))) {
+        AiTournamentMatch tournament = tournamentMatch(source, victim);
+        if (tournament != null) {
+            return canAffectTournamentTarget(tournament, attacker, defender, source, victim);
+        }
+        if (source == null || victim == null || !source.isPl() || !victim.isPl()) {
+            return true;
+        }
+        if (isTournamentPlayer(source) || isTournamentPlayer(victim)) {
+            return false;
+        }
+        if (!isVillageBot(source) && !isVillageBot(victim)) {
             return true;
         }
         // Reflection belongs to the admitted hit even if the defender died from it.
@@ -1414,6 +1436,30 @@ public class SkillService {
         return player instanceof Pet pet ? pet.master : player;
     }
 
+    private static boolean isTournamentPlayer(Player player) {
+        return player != null && player.getSession() instanceof AiPlayerSession session && session.isTournament();
+    }
+
+    public static boolean canShareTournamentBenefit(Player first, Player second) {
+        Player source = playerOwner(first);
+        Player target = playerOwner(second);
+        return source == target || tournamentMatch(source, target) == null
+                && !isTournamentPlayer(source) && !isTournamentPlayer(target);
+    }
+
+    private static AiTournamentMatch tournamentMatch(Player first, Player second) {
+        if (first != null && first.pvp instanceof AiTournamentMatch match) {
+            return match;
+        }
+        return second != null && second.pvp instanceof AiTournamentMatch match ? match : null;
+    }
+
+    private static boolean canAffectTournamentTarget(AiTournamentMatch match, Player attacker, Player target,
+            Player source, Player victim) {
+        return attacker != null && target != null && attacker.zone != null && attacker.zone == target.zone
+                && match.allows(source, victim);
+    }
+
     public boolean canAttackPlayer2(Player p1, Player p2) {
 
         if (p1.isNewPet || p2.isNewPet || (p1 instanceof NonInteractiveNPC) || (p2 instanceof NonInteractiveNPC)) {
@@ -1422,8 +1468,12 @@ public class SkillService {
 
         Player source = playerOwner(p1);
         Player victim = playerOwner(p2);
+        AiTournamentMatch tournament = tournamentMatch(source, victim);
+        if (tournament != null) {
+            return canAffectTournamentTarget(tournament, p1, p2, source, victim);
+        }
         if (source != null && victim != null && source.isPl() && victim.isPl()
-                && (isVillageBot(source) || isVillageBot(victim))) {
+                && (isTournamentPlayer(source) || isTournamentPlayer(victim) || isVillageBot(source) || isVillageBot(victim))) {
             return canAffectVillageTarget(p1, p2);
         }
 

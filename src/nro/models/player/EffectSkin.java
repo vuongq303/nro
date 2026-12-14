@@ -120,7 +120,8 @@ public class EffectSkin {
             players.add(player);
             try {
                 for (Player pl : player.zone.getNotBosses()) {
-                    if (!player.equals(pl) && pl.setClothes.ctHaiTac != -1 && Util.getDistance(player, pl) <= 300) {
+                    if (!player.equals(pl) && pl.setClothes.ctHaiTac != -1 && Util.getDistance(player, pl) <= 300
+                            && SkillService.canShareTournamentBenefit(player, pl)) {
                         cts[pl.setClothes.ctHaiTac - 618] = pl.setClothes.ctHaiTac;
                         players.add(pl);
                     }
@@ -278,7 +279,8 @@ public class EffectSkin {
             List<Player> playersMap = this.player.zone.getPlayers();
             for (Player pl : playersMap) {
                 if (pl != null && pl.nPoint != null && !pl.isDie()
-                        && Util.getDistance(this.player, pl) <= 200) {
+                        && Util.getDistance(this.player, pl) <= 200
+                        && SkillService.canShareTournamentBenefit(this.player, pl)) {
 
                     int baseNeDon = pl.nPoint.tlNeDon;
 
@@ -321,7 +323,8 @@ public class EffectSkin {
                     for (int i = playersMap.size() - 1; i >= 0; i--) {
                         Player pl = playersMap.get(i);
                         if (pl != null && pl.nPoint != null && !this.player.equals(pl) && !pl.isBoss && !pl.isDie()
-                                && Util.getDistance(this.player, pl) <= 120) {
+                                && Util.getDistance(this.player, pl) <= 120
+                                && SkillService.canShareTournamentBenefit(this.player, pl)) {
                             if (player.nPoint.isThoBulma) {
                                 Service.gI().chat(pl, textThoBulma[Util.nextInt(0, textThoBulma.length - 1)]);
                             } else {

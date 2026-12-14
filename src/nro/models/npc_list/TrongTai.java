@@ -24,7 +24,7 @@ public class TrongTai extends Npc {
                 String ticketMsg = player.superRank.ticket > 0 ? "Miễn phí\nCòn " + player.superRank.ticket + " vé" : "Thi đấu";
                 createOtherMenu(player, ConstNpc.BASE_MENU,
                         "Đại hội võ thuật Siêu Hạng\ndiễn ra 24/7 kể cả ngày lễ và chủ nhật\nHãy thi đấu ngay để khẳng định đẳng cấp của mình nhé",
-                        "Top 100\nCao Thủ", "Hướng\ndẫn\nthêm", ticketMsg, "Ưu tiên\nđấu ngay", "Về\nĐại Hội\nVõ Thuật");
+                        "Top 100\nCao Thủ", "Hướng\ndẫn\nthêm", ticketMsg, "Ưu tiên\nđấu ngay", "Về\nĐại Hội\nVõ Thuật", "Top 100\nBot");
             }
         } else {
             super.openBaseMenu(player);
@@ -49,6 +49,7 @@ public class TrongTai extends Npc {
                 case 2 -> SuperRankService.gI().topList(player, 1);
                 case 3 -> SuperRankService.gI().topList(player, 2);
                 case 4 -> ChangeMapService.gI().changeMapNonSpaceship(player, 52, player.location.x, 336);
+                case 5 -> SuperRankService.gI().showBotTop(player);
             }
         }
     }

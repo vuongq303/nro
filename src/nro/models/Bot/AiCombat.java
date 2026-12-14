@@ -119,6 +119,20 @@ public final class AiCombat {
         return blackFlagEnabled;
     }
 
+    boolean usesPvpTactics() {
+        if (actor.pvp instanceof AiTournamentMatch match) {
+            return match.isActive();
+        }
+        return blackFlagEnabled && actor.cFlag == 8;
+    }
+
+    boolean canUsePvpTacticsAgainst(Player opponent) {
+        if (actor.pvp instanceof AiTournamentMatch match) {
+            return match.allows(actor, opponent);
+        }
+        return blackFlagEnabled && AiBlackFlag.canFight(actor, opponent);
+    }
+
     boolean advancePvpCast(long now) {
         return fighting.advancePvpCast(now);
     }

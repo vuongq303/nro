@@ -13,9 +13,6 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 import nro.models.data.LocalManager;
-import nro.models.map.service.ChangeMapService;
-import nro.models.map.service.MapService;
-import nro.models.player.Pet;
 import nro.models.player.Player;
 import nro.models.server.Client;
 import nro.models.server.Maintenance;
@@ -33,7 +30,7 @@ public final class AiPlayerManager implements AutoCloseable {
     private static final int DECISIONS_PER_TICK = 7;
     private static final int SAVE_SPACING_MS = 100;
     private static final String ROSTER_SQL = """
-            SELECT ai.account_id, ai.profile, %s AS black_flag, %s AS gender
+            SELECT ai.account_id, %s AS max_loadout
             FROM ai_player_account AS ai
             JOIN account AS a ON a.id = ai.account_id
             %s
@@ -43,15 +40,13 @@ public final class AiPlayerManager implements AutoCloseable {
             """;
     private static final String BLACK_FLAG_ROSTER_SQL = ROSTER_SQL.formatted(
             "IF(flag.applied_loadout_version IS NULL, 0, flag.enabled)",
-            "COALESCE((SELECT p.gender FROM player p WHERE p.account_id = ai.account_id ORDER BY p.id LIMIT 1), ai.preferred_gender)",
             "LEFT JOIN ai_black_flag_account AS flag ON flag.account_id = ai.account_id");
-    private static final String ORIGINAL_ROSTER_SQL = ROSTER_SQL.formatted("0", "0", "");
+    private static final String ORIGINAL_ROSTER_SQL = ROSTER_SQL.formatted("0", "");
 
     private final int capacity;
     private final ScheduledExecutorService worker;
     private final Map<Integer, Actor> actors = new LinkedHashMap<>();
-    private final AiClans clans = new AiClans();
-    private final AiInventory inventory = new AiInventory();
+    private final AiTournament tournament = new AiTournament();
     private List<Actor> rotation = List.of();
     private int cursor;
     private long nextRefreshAt;
@@ -94,6 +89,9 @@ public final class AiPlayerManager implements AutoCloseable {
                 cursor = (cursor + 1) % rotation.size();
                 saveAvailable = tickActor(actor, now, saveAvailable);
             }
+            synchronized (Client.PLAYER_STATE_LOCK) {
+                tournament.update(now);
+            }
         } catch (Exception e) {
             Logger.logException(AiPlayerManager.class, e);
         }
@@ -123,7 +121,7 @@ public final class AiPlayerManager implements AutoCloseable {
     }
 
     private void refreshRoster() throws SQLException {
-        Map<Integer, RosterEntry> enabled;
+        Map<Integer, Boolean> enabled;
         try (Connection connection = LocalManager.getConnection()) {
             try {
                 enabled = readRoster(connection, BLACK_FLAG_ROSTER_SQL);
@@ -144,22 +142,9 @@ public final class AiPlayerManager implements AutoCloseable {
         for (Actor actor : actors.values()) {
             actor.enabled = enabled.containsKey(actor.accountId);
         }
-        Map<Integer, Integer> races = new LinkedHashMap<>();
         for (var row : enabled.entrySet()) {
-            RosterEntry entry = row.getValue();
             Actor actor = actors.computeIfAbsent(row.getKey(), Actor::new);
-            actor.profile = entry.profile() == null ? "adventurer" : entry.profile();
-            actor.blackFlagEnabled = entry.blackFlag();
-            if (actor.blackFlagEnabled) {
-                races.put(actor.accountId, entry.gender());
-            }
-        }
-        Map<Integer, AiVillageRoster.Placement> placements = AiVillageRoster.assign(races, AiVillagePatrol::botSeatsByZone);
-        for (Actor actor : actors.values()) {
-            actor.placement = placements.get(actor.accountId);
-            if (actor.player != null && actor.player.getSession() instanceof AiPlayerSession session) {
-                session.setVillagePvpMap(actor.placement == null ? -1 : actor.placement.village());
-            }
+            actor.maxLoadout = row.getValue();
         }
         actors.values().removeIf(actor -> !actor.enabled && actor.player == null);
         rotation = new ArrayList<>(actors.values());
@@ -168,14 +153,13 @@ public final class AiPlayerManager implements AutoCloseable {
         }
     }
 
-    private Map<Integer, RosterEntry> readRoster(Connection connection, String sql) throws SQLException {
-        Map<Integer, RosterEntry> enabled = new LinkedHashMap<>();
+    private Map<Integer, Boolean> readRoster(Connection connection, String sql) throws SQLException {
+        Map<Integer, Boolean> enabled = new LinkedHashMap<>();
         try (PreparedStatement query = connection.prepareStatement(sql)) {
             query.setInt(1, capacity);
             try (ResultSet rows = query.executeQuery()) {
                 while (rows.next()) {
-                    enabled.put(rows.getInt("account_id"),
-                            new RosterEntry(rows.getString("profile"), rows.getBoolean("black_flag"), rows.getInt("gender")));
+                    enabled.put(rows.getInt("account_id"), rows.getBoolean("max_loadout"));
                 }
             }
         }
@@ -190,11 +174,12 @@ public final class AiPlayerManager implements AutoCloseable {
             try {
                 Player current = Client.gI().getPlayerByUser(actor.accountId);
                 if (actor.player != null && current != actor.player) {
+                    tournament.withdraw(actor.player, now);
                     actor.clear();
                     actor.nextActionAt = now + TAKEOVER_GRACE_MS;
                 }
                 if (!actor.enabled) {
-                    disconnect(actor);
+                    disconnect(actor, now);
                     return saveAvailable;
                 }
                 if (actor.player == null) {
@@ -202,7 +187,7 @@ public final class AiPlayerManager implements AutoCloseable {
                     return saveAvailable;
                 }
                 if (actor.player.beforeDispose || actor.player.zone == null) {
-                    disconnect(actor);
+                    disconnect(actor, now);
                     actor.nextActionAt = now + TAKEOVER_GRACE_MS;
                     return saveAvailable;
                 }
@@ -216,7 +201,7 @@ public final class AiPlayerManager implements AutoCloseable {
                     actor.nextActionAt = now + delay(450, 1_100);
                     actor.combat.beginDecision();
                     try {
-                        play(actor, now);
+                        tournament.play(actor.player, now);
                     } finally {
                         actor.combat.finishDecision();
                     }
@@ -243,155 +228,25 @@ public final class AiPlayerManager implements AutoCloseable {
             return;
         }
         nextLoginAt = now + LOGIN_SPACING_MS;
-        Player joined = AiPlayerRepository.connect(actor.accountId, actor.blackFlagEnabled);
+        Player joined = AiPlayerRepository.connect(actor.accountId, actor.maxLoadout);
         if (joined == null) {
             actor.nextActionAt = now + TAKEOVER_GRACE_MS;
             return;
         }
         actor.player = joined;
         actor.combat = new AiCombat(joined);
-        if (actor.blackFlagEnabled) {
-            actor.blackFlag = new AiBlackFlag();
-            actor.combat.setBlackFlagEnabled(true);
-            ((AiPlayerSession) joined.getSession()).setVillagePvpMap(actor.placement.village());
-        }
-        actor.progression = new AiProgression();
-        actor.magicTree = new AiMagicTree();
-        actor.equipmentShop = new AiEquipmentShop();
-        actor.nextActionAt = now + delay(500, 3_000);
+        tournament.enroll(joined, actor.combat, now);
+        tournament.play(joined, now);
+        actor.nextActionAt = now + delay(500, 1_200);
         actor.nextSaveAt = now + delay(25_000, 75_000);
-        actor.nextEquipmentAt = now + delay(3_000, 15_000);
-        actor.nextTrainingAt = now + delay(6_000, 12_000);
-        actor.nextSocialAt = now + delay(10_000, 35_000);
-        actor.nextDuelAt = now + delay(45_000, 150_000);
-        actor.nextFarmAt = now + delay(15_000, 30_000);
-        actor.farmUntil = 0;
     }
 
-    private void play(Actor actor, long now) {
-        Player player = actor.player;
-        if (!actor.blackFlagEnabled && actor.blackFlag != null) {
-            actor.blackFlag.disable(player);
-            actor.blackFlag = null;
-            actor.combat.setBlackFlagEnabled(false);
-        }
-        if (player.isDie()) {
-            if (actor.diedAt == 0) {
-                actor.diedAt = now;
+    private void disconnect(Actor actor, long now) {
+        if (actor.player != null) {
+            tournament.withdraw(actor.player, now);
+            if (Client.gI().getPlayerByUser(actor.accountId) == actor.player) {
+                Client.gI().kickSession(actor.player.getSession());
             }
-            if (now - actor.diedAt > 4_000) {
-                int home = MapService.gI().isMapMaBu(player.zone.map.mapId) ? 114 : player.gender + 21;
-                ChangeMapService.gI().changeMapBySpaceShip(player, home, 0, -1);
-                actor.nextActionAt = now + delay(3_000, 6_000);
-            }
-            return;
-        }
-        actor.diedAt = 0;
-        if (actor.combat.advancePvpCast(now)) {
-            if (actor.blackFlag != null) {
-                actor.blackFlag.renewPursuit(player, now);
-            }
-            return;
-        }
-        if (actor.blackFlag != null) {
-            AiArenaDisciple.fuse(player);
-        }
-        if (actor.combat.recover() || actor.combat.fightDuel()) {
-            return;
-        }
-        AiVillageRoster.Placement placement = actor.placement;
-        if (actor.blackFlag != null && placement != null
-                && actor.blackFlag.update(player, actor.combat, now, placement.village(), placement.zone(), placement.slot())) {
-            return;
-        }
-        if (now >= actor.nextEquipmentAt) {
-            actor.nextEquipmentAt = now + delay(7_000, 18_000);
-            if (player.pet != null && player.pet.typePet == 0 && player.pet.getStatus() == Pet.FOLLOW
-                    && !MapService.gI().isMapOffline(player.zone.map.mapId)) {
-                player.pet.changeStatus(Pet.ATTACK);
-            }
-            if (actor.blackFlag == null && inventory.equip(player, actor.profile)) {
-                return;
-            }
-        }
-        if (now >= actor.nextTrainingAt) {
-            actor.nextTrainingAt = now + delay(5_000, 11_000);
-            if (actor.progression.train(player, actor.combat, actor.profile) != null) {
-                return;
-            }
-        }
-        if (now >= actor.nextSocialAt) {
-            actor.nextSocialAt = now + delay(20_000, 45_000);
-            clans.update(player, activePlayers());
-        }
-        int mainTask = player.playerTask == null || player.playerTask.taskMain == null ? -1 : player.playerTask.taskMain.id;
-        boolean starter = mainTask < 3;
-        if (mainTask > 0 && actor.combat.loot(actor.profile)) {
-            return;
-        }
-        if (!starter && (actor.magicTree.update(player, actor.combat, actor.profile)
-                || actor.blackFlag == null && actor.equipmentShop.update(player, actor.combat, actor.profile))) {
-            return;
-        }
-        if (!starter && now >= actor.nextDuelAt && "fighter".equals(actor.profile)) {
-            if (tryDuel(actor, now)) {
-                return;
-            }
-        }
-        if (!starter && actor.progression.seekDisciple(player, actor.combat)) {
-            return;
-        }
-        if (!starter && "support".equals(actor.profile) && clans.task(player, actor.combat)) {
-            return;
-        }
-        if (!starter && "farmer".equals(actor.profile) && farmSession(actor, now) && actor.combat.farm()) {
-            return;
-        }
-        if (actor.progression.main(player, actor.combat) != null) {
-            return;
-        }
-        if (!starter && actor.progression.daily(player, actor.combat) != null) {
-            return;
-        }
-        actor.combat.farm();
-    }
-
-    private boolean farmSession(Actor actor, long now) {
-        if (now >= actor.nextFarmAt) {
-            actor.farmUntil = now + delay(12_000, 25_000);
-            actor.nextFarmAt = actor.farmUntil + delay(35_000, 70_000);
-        }
-        return now < actor.farmUntil;
-    }
-
-    private boolean tryDuel(Actor actor, long now) {
-        actor.nextDuelAt = now + delay(20_000, 45_000);
-        for (Actor opponent : rotation) {
-            if (opponent != actor && opponent.enabled && opponent.player != null
-                    && opponent.player.zone == actor.player.zone && now >= opponent.nextDuelAt
-                    && Client.gI().getPlayerByUser(opponent.accountId) == opponent.player
-                    && actor.combat.duel(opponent.combat)) {
-                actor.nextDuelAt = now + delay(90_000, 180_000);
-                opponent.nextDuelAt = actor.nextDuelAt;
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private List<Player> activePlayers() {
-        List<Player> available = new ArrayList<>();
-        for (Actor actor : rotation) {
-            if (actor.enabled && actor.player != null && Client.gI().getPlayerByUser(actor.accountId) == actor.player) {
-                available.add(actor.player);
-            }
-        }
-        return available;
-    }
-
-    private void disconnect(Actor actor) {
-        if (actor.player != null && Client.gI().getPlayerByUser(actor.accountId) == actor.player) {
-            Client.gI().kickSession(actor.player.getSession());
         }
         actor.clear();
     }
@@ -401,9 +256,11 @@ public final class AiPlayerManager implements AutoCloseable {
         closed = true;
         worker.shutdown();
         synchronized (Client.PLAYER_STATE_LOCK) {
+            long now = System.currentTimeMillis();
+            tournament.close(now);
             for (Actor actor : actors.values()) {
                 try {
-                    disconnect(actor);
+                    disconnect(actor, now);
                 } catch (Exception e) {
                     Logger.logException(AiPlayerManager.class, e);
                 }
@@ -417,48 +274,26 @@ public final class AiPlayerManager implements AutoCloseable {
         return ThreadLocalRandom.current().nextInt(min, max + 1);
     }
 
-    private record RosterEntry(String profile, boolean blackFlag, int gender) {}
-
     private static final class Actor {
         final int accountId;
         boolean enabled = true;
-        boolean blackFlagEnabled;
-        AiVillageRoster.Placement placement;
-        String profile;
+        boolean maxLoadout;
         Player player;
         AiCombat combat;
-        AiBlackFlag blackFlag;
-        AiProgression progression;
-        AiMagicTree magicTree;
-        AiEquipmentShop equipmentShop;
         long nextActionAt;
         long nextSaveAt;
-        long nextEquipmentAt;
-        long nextTrainingAt;
-        long nextSocialAt;
-        long nextDuelAt;
-        long nextFarmAt;
-        long farmUntil;
-        long diedAt;
 
         Actor(int accountId) {
             this.accountId = accountId;
         }
 
         void clear() {
-            if (player != null) {
-                AiPvpTargets.release(player);
-            }
             if (combat != null) {
                 combat.releaseMob();
+                combat.stopMoving();
             }
             player = null;
             combat = null;
-            blackFlag = null;
-            progression = null;
-            magicTree = null;
-            equipmentShop = null;
-            diedAt = 0;
         }
     }
 }

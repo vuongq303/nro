@@ -1,18 +1,18 @@
 package nro.models.matches.dai_hoi_vo_thuat;
-import nro.models.consts.ConstSuperRank;
+
+import java.io.IOException;
+import java.sql.SQLException;
 import java.util.List;
+import nro.models.consts.ConstMap;
+import nro.models.consts.ConstSuperRank;
 import nro.models.consts.ConstTaskBadges;
+import nro.models.database.AiTournamentRankDAO;
 import nro.models.database.MrBlue;
 import nro.models.database.SuperRankDAO;
 import nro.models.managers.SuperRankManager;
-import nro.models.matches.dai_hoi_vo_thuat.SuperRank;
-import nro.models.matches.dai_hoi_vo_thuat.SuperRankBuilder;
-import nro.models.map.Map;
-import nro.models.map.Zone;
 import nro.models.network.Message;
 import nro.models.player.Player;
 import nro.models.server.Client;
-import nro.models.map.service.MapService;
 import nro.models.services.Service;
 import nro.models.task.BadgesTaskService;
 import nro.models.utils.Logger;
@@ -31,7 +31,7 @@ public class SuperRankService {
     }
 
     public void competing(Player player, long id) {
-        if (player.zone.map.mapId != 113 || id == -1) {
+        if (player.zone == null || player.zone.map.mapId != ConstMap.DAI_HOI_VO_THUAT_113 || id == -1) {
             return;
         }
         int menuType = player.idMark.getMenuType();
@@ -69,16 +69,51 @@ public class SuperRankService {
             case 0 -> {
                 Service.gI().sendThongBao(player, ConstSuperRank.TEXT_TOP_100);
             }
-            case 1 -> {
-                if (SuperRankManager.gI().SPRCheck(player.zone)) {
+            case 1, 2 -> {
+                SuperRankManager.Admission admission = SuperRankManager.gI().enter(player, id, menuType == 2);
+                if (admission == SuperRankManager.Admission.QUEUED) {
                     Service.gI().sendThongBao(player, ConstSuperRank.TEXT_CHO_IT_PHUT);
-                    SuperRankManager.gI().addWSPR(player.id, pl.id);
-                } else {
-                    SuperRankManager.gI().addSPR(new SuperRank(player, id, player.zone));
+                } else if (admission == SuperRankManager.Admission.UNAVAILABLE) {
+                    Service.gI().sendThongBao(player, "Chưa thể vào võ đài lúc này. Vui lòng thử lại.");
                 }
             }
-            case 2 -> {
-                SuperRankManager.gI().addSPR(new SuperRank(player, id, getZone(113)));
+        }
+    }
+
+    public void showBotTop(Player player) {
+        if (player.getSession() == null) {
+            return;
+        }
+        Message msg = null;
+        try {
+            List<AiTournamentRankDAO.Entry> leaders = AiTournamentRankDAO.top(100);
+            player.idMark.setMenuType(0);
+            msg = new Message(-96);
+            // The ordinary leaderboard wire mode opens without a challenge action.
+            msg.writer().writeByte(1);
+            msg.writer().writeUTF("Top 100 Bot");
+            msg.writer().writeByte(leaders.size());
+            for (int i = 0; i < leaders.size(); i++) {
+                AiTournamentRankDAO.Entry leader = leaders.get(i);
+                msg.writer().writeInt(i + 1);
+                msg.writer().writeInt(leader.playerId());
+                msg.writer().writeShort(leader.head());
+                if (player.getSession().version > 214) {
+                    msg.writer().writeShort(-1);
+                }
+                msg.writer().writeShort(leader.body());
+                msg.writer().writeShort(leader.leg());
+                msg.writer().writeUTF(leader.name());
+                msg.writer().writeUTF(leader.rating() + " điểm · " + leader.wins() + "/" + leader.losses() + "/" + leader.draws());
+                msg.writer().writeUTF("Thắng " + leader.wins() + " | Thua " + leader.losses() + " | Hòa " + leader.draws());
+            }
+            player.sendMessage(msg);
+        } catch (SQLException | IOException e) {
+            Logger.logException(SuperRankService.class, e);
+            Service.gI().sendThongBao(player, "Chưa thể mở bảng xếp hạng Bot. Vui lòng thử lại.");
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
             }
         }
     }
@@ -212,25 +247,6 @@ public class SuperRankService {
             rw = 1;
         }
         return rw;
-    }
-
-    public Zone getZone(int mapId) {
-        Map map = MapService.gI().getMapById(mapId);
-        try {
-            if (map != null) {
-                int zoneId = 0;
-                while (zoneId < map.zones.size()) {
-                    Zone zonez = map.zones.get(zoneId);
-                    if (!SuperRankManager.gI().SPRCheck(zonez)) {
-                        return zonez;
-                    }
-                    zoneId++;
-                }
-            }
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-        return null;
     }
 
 }

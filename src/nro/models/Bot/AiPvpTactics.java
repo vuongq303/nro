@@ -1,6 +1,7 @@
 package nro.models.Bot;
 
 import nro.models.consts.ConstPlayer;
+import nro.models.interfaces.IPVP;
 import nro.models.map.Zone;
 import nro.models.player.Player;
 import nro.models.services.SkillService;
@@ -9,7 +10,7 @@ import nro.models.skill.Skill;
 import nro.models.utils.SkillUtil;
 import nro.models.utils.Util;
 
-/** Chooses race abilities for the opted-in flag fighter using the ordinary skill engine. */
+/** Chooses race abilities for AI PvP using the ordinary skill engine. */
 final class AiPvpTactics {
 
     private static final int CLOSE_THREAT = 300;
@@ -23,7 +24,7 @@ final class AiPvpTactics {
     private final AiCombat movement;
     private Preparation preparation;
 
-    private record Preparation(Skill skill, Player target, PlayerSkill learned, Zone zone, long transfer,
+    private record Preparation(Skill skill, Player target, PlayerSkill learned, Zone zone, IPVP match, long transfer,
             long started, int duration, int x, int y) {}
 
     AiPvpTactics(Player actor, AiCombat movement) {
@@ -34,9 +35,9 @@ final class AiPvpTactics {
     boolean advance(long now) {
         if (preparation != null) {
             Preparation cast = preparation;
-            if (!movement.isBlackFlagEnabled() || !canCast() || actor.zone != cast.zone()
+            if (!canCast() || actor.zone != cast.zone() || actor.pvp != cast.match()
                     || actor.timeChangeZone != cast.transfer() || actor.playerSkill != cast.learned()
-                    || !AiBlackFlag.canFight(actor, cast.target()) || preparationTime(cast.skill()) != cast.started()
+                    || !movement.canUsePvpTacticsAgainst(cast.target()) || preparationTime(cast.skill()) != cast.started()
                     || Math.abs(actor.location.x - cast.x()) > 12 || Math.abs(actor.location.y - cast.y()) > 12
                     || now - cast.started() > cast.duration() + PREPARATION_GRACE_MS) {
                 cancel(cast);
@@ -51,13 +52,13 @@ final class AiPvpTactics {
             }
             return true;
         }
-        return movement.isBlackFlagEnabled() && !actor.isDie() && actor.effectSkill != null
+        return movement.usesPvpTactics() && !actor.isDie() && actor.effectSkill != null
                 && (actor.newSkill != null && actor.newSkill.isStartSkillSpecial
                 || actor.effectSkill.isUseMafuba || actor.effectSkill.isUseSkillMonkey);
     }
 
     boolean act(Player enemy) {
-        if (!canCast() || !AiBlackFlag.canFight(actor, enemy) || enemy.effectSkill == null) {
+        if (!canCast() || !movement.canUsePvpTacticsAgainst(enemy) || enemy.effectSkill == null) {
             return false;
         }
         int distance = Util.getDistance(actor, enemy);
@@ -162,6 +163,9 @@ final class AiPvpTactics {
     }
 
     private boolean safeWhistle() {
+        if (actor.pvp instanceof AiTournamentMatch) {
+            return true;
+        }
         for (Player other : actor.zone.getHumanoids()) {
             if (other != actor && other.zone == actor.zone && !other.beforeDispose && other.effectSkill != null
                     && (other.effectSkill.useTroi || other.isPl() && other.cFlag == actor.cFlag)) {
@@ -191,7 +195,7 @@ final class AiPvpTactics {
         if (started == 0) {
             return false;
         }
-        preparation = new Preparation(skill, enemy, actor.playerSkill, actor.zone, actor.timeChangeZone,
+        preparation = new Preparation(skill, enemy, actor.playerSkill, actor.zone, actor.pvp, actor.timeChangeZone,
                 started, duration, actor.location.x, actor.location.y);
         return true;
     }

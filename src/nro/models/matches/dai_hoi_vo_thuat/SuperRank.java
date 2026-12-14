@@ -28,7 +28,8 @@ public final class SuperRank implements Runnable {
     private Player player;
     private Boss rival;
     private long playerId, rivalId;
-    private boolean isCompeting, win;
+    private volatile boolean isCompeting;
+    private boolean win;
     private int timeUp = 0, timeDown = 180, error = 0;
     private int rankWin, rankLose;
     private static final ExecutorService threadPool = Executors.newFixedThreadPool(1);
